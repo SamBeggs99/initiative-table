@@ -1570,6 +1570,90 @@ html[data-theme='night'] {
     text-decoration: line-through;
   }
 
+  /*
+   * Legendary resources, lit so they are not forgotten. Both are things a DM
+   * owns and routinely never spends, for the same reason: neither happens on
+   * the creature's own turn, which is the only moment its row has the DM's
+   * attention. Gold, because it is the one colour left on a combat row that is
+   * not already saying damage, healing, a condition or a dying PC.
+   */
+  .pip-legendary {
+    border-color: color-mix(in srgb, var(--color-amber) 60%, var(--color-border));
+    background: color-mix(in srgb, var(--color-amber) 14%, var(--color-panel));
+    color: color-mix(in srgb, var(--color-amber) 80%, var(--color-text));
+  }
+
+  .pip-legendary:hover {
+    border-color: var(--color-amber);
+    color: color-mix(in srgb, var(--color-amber) 95%, var(--color-text));
+  }
+
+  /*
+   * The loud form: a slow breath, and a shimmer that crosses the pip and then
+   * waits. Earned only by a resource that is spendable this instant and has
+   * not been spent — a glow that is always on is wallpaper inside a round, and
+   * the eye stops reporting it.
+   */
+  .pip-legendary-live {
+    position: relative;
+    overflow: hidden;
+    animation: pip-legendary-breath 2400ms ease-in-out infinite;
+  }
+
+  @keyframes pip-legendary-breath {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-amber) 25%, transparent);
+    }
+    50% {
+      box-shadow: 0 0 7px 1px color-mix(in srgb, var(--color-amber) 60%, transparent);
+    }
+  }
+
+  .pip-legendary-live::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--color-amber) 55%, transparent) 50%,
+      transparent 70%
+    );
+    animation: pip-legendary-shimmer 2400ms ease-in-out infinite;
+  }
+
+  @keyframes pip-legendary-shimmer {
+    0% {
+      transform: translateX(-130%);
+    }
+    /* Crosses in the first half, then holds offscreen, so it reads as a
+       glint rather than a barber's pole. */
+    55%,
+    100% {
+      transform: translateX(130%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /*
+     * Substitute, do not remove. A DM who has asked for less motion forgets
+     * their legendary actions exactly as often as anyone else, so the cue
+     * stays and only the movement goes: a steady gold ring, no breath, no
+     * glint. Without this the blanket rule in the base layer would fire the
+     * sweep once at 0.01ms and leave the pip looking like every other.
+     */
+    .pip-legendary-live {
+      animation: none !important;
+      box-shadow: 0 0 0 1px var(--color-amber) !important;
+    }
+
+    .pip-legendary-live::after {
+      display: none !important;
+    }
+  }
+
   .badge-soft {
     border-radius: 999px;
     padding: 0.05rem 0.45rem;

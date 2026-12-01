@@ -969,6 +969,7 @@ export function InitiativeTracker({
                   settings.hideHpByDefault || settings.sharedScreen || c.hidden
                 }
                 showInitiative={combat.started}
+                combatStarted={combat.started}
                 sharedScreen={sharedScreen}
                 flash={flashes.get(c.id)}
                 turnPulse={pulseTurn}

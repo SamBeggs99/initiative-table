@@ -47,6 +47,7 @@ export function CombatantRow({
   form,
   hideHp,
   showInitiative = true,
+  combatStarted = false,
   sharedScreen = false,
   reorderable = false,
   dragging = false,
@@ -84,6 +85,12 @@ export function CombatantRow({
   hideHp: boolean;
   /** Initiative is collected at Start combat — hide the pill until then. */
   showInitiative?: boolean;
+  /**
+   * Initiative is running. Distinct from `active`, which is true only for the
+   * one row taking its turn: a resource cue needs to tell "not yet in a fight"
+   * apart from "somebody else's turn", and those are the same `!active`.
+   */
+  combatStarted?: boolean;
   sharedScreen?: boolean;
   /** Show the drag grip that hand-sorts the turn order. */
   reorderable?: boolean;
@@ -431,6 +438,8 @@ export function CombatantRow({
               <ResourcePips
                 combatant={combatant}
                 form={form}
+                active={active}
+                combatStarted={combatStarted}
                 onToggleReaction={() =>
                   onUpdate({ reactionUsed: !combatant.reactionUsed })
                 }
@@ -445,6 +454,25 @@ export function CombatantRow({
                         combatant.legendaryActions.max,
                         combatant.legendaryActions.used + 1,
                       ),
+                    },
+                  })
+                }
+                onSpendResistance={() =>
+                  onUpdate({
+                    legendaryResistance: {
+                      ...combatant.legendaryResistance,
+                      used: Math.min(
+                        combatant.legendaryResistance.max,
+                        combatant.legendaryResistance.used + 1,
+                      ),
+                    },
+                  })
+                }
+                onRestoreResistance={() =>
+                  onUpdate({
+                    legendaryResistance: {
+                      ...combatant.legendaryResistance,
+                      used: Math.max(0, combatant.legendaryResistance.used - 1),
                     },
                   })
                 }

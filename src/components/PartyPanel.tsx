@@ -1,4 +1,11 @@
-import { useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from 'react';
 import { parseDamageField, applyTempHp } from '../lib/combat';
 import { hueHex, pcHueId } from '../lib/identity';
 import { importDdbJson } from '../lib/import/ddb';
@@ -876,6 +883,26 @@ export function PartyPanel() {
   const [levelUpId, setLevelUpId] = useState<string | null>(null);
   const [importKind, setImportKind] = useState<'ddb' | 'pathbuilder' | null>(null);
   const [pendingDelete, setPendingDelete] = useState(false);
+  const [restOpen, setRestOpen] = useState(false);
+  const restRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!restOpen) return;
+    const onDoc = (e: globalThis.MouseEvent) => {
+      if (restRef.current && !restRef.current.contains(e.target as Node)) {
+        setRestOpen(false);
+      }
+    };
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') setRestOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [restOpen]);
 
   if (!campaign) return null;
 
@@ -931,20 +958,52 @@ export function PartyPanel() {
         >
           All to combat
         </button>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={shortRest}
-        >
-          Short rest
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={longRest}
-        >
-          Long rest
-        </button>
+        {/*
+          Rests are a between-fights action, and five buttons wrapped to two
+          rows in a 14rem rail every time the roster was open. The three a DM
+          reaches for mid-session stay on the line; these go one click away,
+          the same bargain the tracker's own More menu makes.
+        */}
+        <div ref={restRef} className="relative">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            aria-expanded={restOpen}
+            aria-haspopup="menu"
+            onClick={() => setRestOpen((v) => !v)}
+          >
+            More ▾
+          </button>
+          {restOpen && (
+            <div
+              role="menu"
+              className="card absolute right-0 z-40 mt-1 min-w-[9rem] p-1 shadow-2xl"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                className="btn btn-ghost w-full justify-start"
+                onClick={() => {
+                  setRestOpen(false);
+                  shortRest();
+                }}
+              >
+                Short rest
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="btn btn-ghost w-full justify-start"
+                onClick={() => {
+                  setRestOpen(false);
+                  longRest();
+                }}
+              >
+                Long rest
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {campaign.party.length > 0 && (
@@ -976,9 +1035,18 @@ export function PartyPanel() {
       */}
       <ul className="space-y-0.5 text-sm">
         {campaign.party.length === 0 ? (
-          <li className="flex items-center gap-2 rounded border border-dashed border-border p-3 text-xs text-muted">
+          <li className="flex items-start gap-2 rounded border border-dashed border-border p-3 text-xs text-muted">
             <Sprig />
-            No player characters yet. Add a sheet manually or import a character.
+            {/*
+              Only what is true with nobody on the roster. How live HP and
+              sheet max HP differ is already printed on a selected character's
+              own card, which is where it is needed and where it can be acted
+              on — saying it to someone who has no characters is advice about
+              a screen they cannot reach yet.
+            */}
+            <span>
+              No player characters yet. Add a sheet by hand, or paste one in.
+            </span>
           </li>
         ) : (
           campaign.party.map((p) => {

@@ -52,6 +52,19 @@ const SignOutDialog = lazy(() =>
 
 type SessionMode = 'setup' | 'combat' | 'downtime';
 type RosterSection = 'players' | 'npcs' | 'shops' | 'library' | 'notes';
+
+/**
+ * The name the pane no longer prints. A sighted DM reads it off the selected
+ * tab; a screen-reader user has no strip to glance at, so the region keeps
+ * saying what it is.
+ */
+const SECTION_LABELS: Record<RosterSection, string> = {
+  players: 'Players & characters',
+  npcs: 'NPC roster',
+  shops: 'Shops & merchants',
+  library: 'Library',
+  notes: 'Session notes',
+};
 type LibraryPane = 'creatures' | 'spells';
 /** Below `md` the app shows one of these at a time, chosen from a bottom bar. */
 type MobilePane = 'roster' | 'combat' | 'log';
@@ -346,10 +359,15 @@ function LeftColumn({
             role="tablist"
             aria-label="Roster sections"
           >
+            {/*
+              A count only when there is something to count. Zero is the least
+              informative thing a badge can say, and it said it on the very
+              screen — a fresh campaign — with the least room to spare.
+            */}
             {(
               [
-                ['players', 'Players', active.party.length],
-                ['npcs', 'NPCs', active.npcs.length],
+                ['players', 'Players', active.party.length || null],
+                ['npcs', 'NPCs', active.npcs.length || null],
                 ['shops', 'Shops', (active.vendors ?? []).length || null],
                 ['library', 'Library', null],
                 [
@@ -395,45 +413,22 @@ function LeftColumn({
             </button>
           </div>
         ) : (
-          <section className="flex min-h-0 flex-1 flex-col">
-            {section === 'players' && (
-              <>
-                <div className="mb-3">
-                  <h2 className="text-sm font-semibold text-text">Players & characters</h2>
-                  <p className="mt-0.5 text-xs text-muted">
-                    Always tracked — they stay on the combat canvas even between
-                    fights. Adjust live HP there or on this roster. Sheet max HP
-                    stays under Edit sheet.
-                  </p>
-                </div>
-                <PartyPanel />
-              </>
-            )}
-            {section === 'npcs' && (
-              <>
-                <div className="mb-3">
-                  <h2 className="text-sm font-semibold text-text">NPC roster</h2>
-                  <p className="mt-0.5 text-xs text-muted">
-                    Recurring allies, rivals, and named creatures.
-                  </p>
-                </div>
-                <NpcPanel />
-              </>
-            )}
-            {section === 'shops' && (
-              <>
-                <div className="mb-3">
-                  <h2 className="text-sm font-semibold text-text">
-                    Shops & merchants
-                  </h2>
-                  <p className="mt-0.5 text-xs text-muted">
-                    Their wares, what is left on the shelf, and what the party
-                    has spent.
-                  </p>
-                </div>
-                <VendorPanel />
-              </>
-            )}
+          <section
+            className="flex min-h-0 flex-1 flex-col"
+            aria-label={SECTION_LABELS[section]}
+          >
+            {/*
+              No heading, and no standing paragraph of explanation. The tab
+              above already names the section, and a blurb that restates it
+              cost three lines of a 14rem rail, for the whole life of the
+              campaign, to say something a DM needs once. What was worth
+              keeping now lives in each panel's empty state, where it is read
+              at the moment it helps and goes away as soon as there is
+              anything real to look at.
+            */}
+            {section === 'players' && <PartyPanel />}
+            {section === 'npcs' && <NpcPanel />}
+            {section === 'shops' && <VendorPanel />}
             {section === 'library' && (
               <>
                 <div
@@ -463,18 +458,7 @@ function LeftColumn({
                 {libraryPane === 'creatures' ? <BestiaryPanel /> : <SpellsPanel />}
               </>
             )}
-            {section === 'notes' && (
-              <>
-                <div className="mb-3">
-                  <h2 className="text-sm font-semibold text-text">Session notes</h2>
-                  <p className="mt-0.5 text-xs text-muted">
-                    This session&apos;s beats plus pinned campaign notes you want
-                    always on hand.
-                  </p>
-                </div>
-                <NotesPanel />
-              </>
-            )}
+            {section === 'notes' && <NotesPanel />}
           </section>
         )}
       </div>

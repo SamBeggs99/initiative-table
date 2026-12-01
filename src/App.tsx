@@ -3,6 +3,7 @@ import { LazyOverlay } from './components/ui/LazyOverlay';
 import { BestiaryPanel } from './components/BestiaryPanel';
 import { SpellsPanel } from './components/SpellsPanel';
 import { NpcPanel } from './components/NpcPanel';
+import { VendorPanel } from './components/VendorPanel';
 import { PartyPanel } from './components/PartyPanel';
 import { InitiativeTracker } from './components/combat/InitiativeTracker';
 import { CommandPalette } from './components/CommandPalette';
@@ -50,7 +51,7 @@ const SignOutDialog = lazy(() =>
 );
 
 type SessionMode = 'setup' | 'combat' | 'downtime';
-type RosterSection = 'players' | 'npcs' | 'library' | 'notes';
+type RosterSection = 'players' | 'npcs' | 'shops' | 'library' | 'notes';
 type LibraryPane = 'creatures' | 'spells';
 /** Below `md` the app shows one of these at a time, chosen from a bottom bar. */
 type MobilePane = 'roster' | 'combat' | 'log';
@@ -298,6 +299,7 @@ function LeftColumn({
           [
             ['players', 'P', 'Players'],
             ['npcs', 'N', 'NPCs'],
+            ['shops', 'S', 'Shops'],
             ['library', 'L', 'Library'],
             ['notes', 'Nt', 'Notes'],
           ] as const
@@ -340,7 +342,7 @@ function LeftColumn({
         </div>
         {active && (
           <div
-            className="seg grid-cols-4"
+            className="seg grid-cols-5"
             role="tablist"
             aria-label="Roster sections"
           >
@@ -348,6 +350,7 @@ function LeftColumn({
               [
                 ['players', 'Players', active.party.length],
                 ['npcs', 'NPCs', active.npcs.length],
+                ['shops', 'Shops', (active.vendors ?? []).length || null],
                 ['library', 'Library', null],
                 [
                   'notes',
@@ -415,6 +418,20 @@ function LeftColumn({
                   </p>
                 </div>
                 <NpcPanel />
+              </>
+            )}
+            {section === 'shops' && (
+              <>
+                <div className="mb-3">
+                  <h2 className="text-sm font-semibold text-text">
+                    Shops & merchants
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted">
+                    Their wares, what is left on the shelf, and what the party
+                    has spent.
+                  </p>
+                </div>
+                <VendorPanel />
               </>
             )}
             {section === 'library' && (

@@ -111,11 +111,43 @@ function campaignAsImport(
     };
   });
 
+  const vendorIds = new Map<string, string>();
+  const itemIds = new Map<string, string>();
+
+  const vendors = (c.vendors ?? []).map((v) => {
+    const id = crypto.randomUUID();
+    vendorIds.set(v.id, id);
+    return {
+      ...v,
+      id,
+      campaignId,
+      npcId: v.npcId ? npcIds.get(v.npcId) : undefined,
+      stock: (v.stock ?? []).map((item) => {
+        const itemId = crypto.randomUUID();
+        itemIds.set(item.id, itemId);
+        return { ...item, id: itemId };
+      }),
+    };
+  });
+
+  // Ledger lines keep their money and their name snapshots either way; only
+  // the links are re-keyed, and a link that cannot be remapped is dropped
+  // rather than left pointing at whoever later takes that uuid.
+  const ledger = (c.ledger ?? []).map((e) => ({
+    ...e,
+    id: crypto.randomUUID(),
+    vendorId: vendorIds.get(e.vendorId) ?? e.vendorId,
+    itemId: e.itemId ? itemIds.get(e.itemId) : undefined,
+    buyerId: e.buyerId ? partyIds.get(e.buyerId) : undefined,
+  }));
+
   return {
     campaign: {
       ...c,
       id: campaignId,
       lastOpened: Date.now(),
+      vendors,
+      ledger,
       sessionNotes: Array.isArray(c.sessionNotes)
         ? c.sessionNotes.map((n) => ({
             ...n,

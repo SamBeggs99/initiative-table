@@ -8,6 +8,7 @@ import {
   useStore,
 } from './store';
 import { createCombatant, emptyCombatState } from './types';
+import { blankVendor, blankVendorItem } from './lib/vendors';
 
 /**
  * Session-lifecycle coverage. The pure libs are well tested individually; these
@@ -617,5 +618,141 @@ describe('a mid-fight arrival', () => {
     );
     expect(combat().combatants[0]!.name).toBe('Hawk');
     expect(combat().combatants[combat().turnIndex]!.name).toBe('Wolf');
+  });
+});
+
+describe('shops and the party ledger', () => {
+  function openShop() {
+    const campaignId = seatCampaign();
+    const vendor = {
+      ...blankVendor(campaignId, 'Hammer & Tongs'),
+      stock: [
+        { ...blankVendorItem('Longsword', 1500), id: 'i-sword', quantity: 2 },
+      ],
+    };
+    useStore.getState().upsertVendor(vendor);
+    return vendor;
+  }
+
+  const shelf = () =>
+    useStore.getState().getActiveCampaign()!.vendors![0]!.stock[0]!;
+  const ledger = () => useStore.getState().getActiveCampaign()!.ledger ?? [];
+
+  it('takes stock off the shelf and records what the party paid', () => {
+    const vendor = openShop();
+    const pcId = useStore.getState().createBlankPartyMember('Vera');
+
+    const result = useStore.getState().buyFromVendor({
+      vendorId: vendor.id,
+      itemId: 'i-sword',
+      itemName: 'Longsword',
+      unitCp: 1500,
+      quantity: 1,
+      buyer: { id: pcId, name: 'Vera' },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(shelf().quantity).toBe(1);
+    expect(ledger()).toHaveLength(1);
+    expect(ledger()[0]!.totalCp).toBe(1500);
+    expect(ledger()[0]!.buyerId).toBe(pcId);
+    expect(useStore.getState().log.at(-1)!.message).toContain('Vera bought');
+  });
+
+  it('refuses a sale the shelf cannot cover, and changes nothing', () => {
+    const vendor = openShop();
+
+    const result = useStore.getState().buyFromVendor({
+      vendorId: vendor.id,
+      itemId: 'i-sword',
+      itemName: 'Longsword',
+      unitCp: 1500,
+      quantity: 5,
+      buyer: { name: 'The party' },
+    });
+
+    expect(result.ok).toBe(false);
+    expect(shelf().quantity).toBe(2);
+    expect(ledger()).toHaveLength(0);
+  });
+
+  it('pays the party out and shelves what they sold', () => {
+    const vendor = openShop();
+
+    useStore.getState().sellToVendor({
+      vendorId: vendor.id,
+      itemName: 'Ogre-hide cloak',
+      listCp: 2000,
+      quantity: 1,
+      seller: { name: 'The party' },
+      restock: true,
+    });
+
+    const stock = useStore.getState().getActiveCampaign()!.vendors![0]!.stock;
+    expect(stock).toHaveLength(2);
+    expect(ledger()[0]!.kind).toBe('sell');
+    // Half of list, the default buyback rate.
+    expect(ledger()[0]!.totalCp).toBe(1000);
+  });
+
+  it('undoing a line puts the shelf and the totals back', () => {
+    const vendor = openShop();
+    useStore.getState().buyFromVendor({
+      vendorId: vendor.id,
+      itemId: 'i-sword',
+      itemName: 'Longsword',
+      unitCp: 1500,
+      quantity: 2,
+      buyer: { name: 'The party' },
+    });
+    expect(shelf().quantity).toBe(0);
+
+    useStore.getState().undoLedgerEntry(ledger()[0]!.id);
+
+    expect(shelf().quantity).toBe(2);
+    expect(ledger()).toHaveLength(0);
+  });
+
+  it('keeps the spend history when a shop closes', () => {
+    const vendor = openShop();
+    useStore.getState().buyFromVendor({
+      vendorId: vendor.id,
+      itemId: 'i-sword',
+      itemName: 'Longsword',
+      unitCp: 1500,
+      quantity: 1,
+      buyer: { name: 'The party' },
+    });
+
+    useStore.getState().deleteVendor(vendor.id);
+
+    expect(useStore.getState().getActiveCampaign()!.vendors).toHaveLength(0);
+    expect(ledger()).toHaveLength(1);
+    expect(ledger()[0]!.vendorName).toBe('Hammer & Tongs');
+  });
+
+  it('carries shops and the ledger through an export and re-import', () => {
+    const vendor = openShop();
+    useStore.getState().buyFromVendor({
+      vendorId: vendor.id,
+      itemId: 'i-sword',
+      itemName: 'Longsword',
+      unitCp: 1500,
+      quantity: 1,
+      buyer: { name: 'The party' },
+    });
+
+    const json = useStore.getState().exportActiveCampaignJson()!;
+    const imported = useStore.getState().importCampaignJson(json);
+    expect(imported.ok).toBe(true);
+    if (!imported.ok) return;
+
+    const copy = useStore.getState().campaigns.find((c) => c.id === imported.id)!;
+    expect(copy.vendors).toHaveLength(1);
+    expect(copy.ledger).toHaveLength(1);
+    // Re-keyed, and the ledger line still points at the shop it came from.
+    expect(copy.vendors![0]!.id).not.toBe(vendor.id);
+    expect(copy.ledger![0]!.vendorId).toBe(copy.vendors![0]!.id);
+    expect(copy.ledger![0]!.itemId).toBe(copy.vendors![0]!.stock[0]!.id);
   });
 });

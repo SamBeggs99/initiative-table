@@ -6,6 +6,7 @@ import { pf2eBestiary } from './bestiary';
 import { pf2eSpells } from './spells';
 import { PF2E_CONDITIONS } from './conditions';
 import { pf2eEncounterBudget } from './encounter';
+import { PF2E_CURRENCY } from '../../lib/currency';
 
 function conditionDef(name: string): ConditionDef | undefined {
   const key = name.toLowerCase();
@@ -53,6 +54,7 @@ export const pf2eAdapter: SystemAdapter = {
   },
   downedModel: 'dying-wounded',
   conditionSet: PF2E_CONDITIONS,
+  currency: PF2E_CURRENCY,
   statBlockForm: {
     kind: 'pf2e',
     challengeLabel: 'Level',

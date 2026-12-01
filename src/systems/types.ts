@@ -1,4 +1,5 @@
 import type { Combatant, System } from '../types';
+import type { CurrencyModel } from '../lib/currency';
 
 export type TurnStructure = 'legendary' | 'three-action';
 export type DownedModel = 'death-saves' | 'dying-wounded';
@@ -118,6 +119,13 @@ export interface SystemAdapter {
   resources: ResourceModel;
   downedModel: DownedModel;
   conditionSet: ConditionDef[];
+  /**
+   * The coin ladder prices are written in. 5e mints electrum and Pathfinder
+   * does not, and that is the whole of the difference — but it is a real one,
+   * and a shop panel that hard-coded five coins would offer a PF2e DM a coin
+   * their world has never heard of.
+   */
+  currency: CurrencyModel;
   statBlockForm: StatBlockFormModel;
   /**
    * 5e: rolls d20 + dex mod.

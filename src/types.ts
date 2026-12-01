@@ -325,6 +325,77 @@ export interface NpcRecord {
   writeBackHp?: boolean;
 }
 
+/**
+ * A shop the party can walk into. Lives on the campaign, so it travels with
+ * an export and syncs with everything else the account owns.
+ */
+export interface Vendor {
+  id: string;
+  campaignId: string;
+  name: string;
+  /** Blacksmith, apothecary, fence — free text; a label, not a rule. */
+  trade: string;
+  location: string;
+  /** The shopkeeper, as an id into the campaign NPC roster. */
+  npcId?: string;
+  /**
+   * Haggling, as a multiplier on every shelf price. 1 is as written, 1.2 a
+   * caravan markup, 0.9 the discount for the party that saved the town. The
+   * shelf price stays as entered; this is applied at the till, and the price
+   * actually charged is what lands in the ledger.
+   */
+  priceModifier: number;
+  /**
+   * What this vendor pays for what the party sells, as a fraction of the
+   * asking price. 0.5 is the usual half.
+   */
+  buybackRate: number;
+  stock: VendorItem[];
+  notes: string;
+  createdAt: number;
+}
+
+export interface VendorItem {
+  id: string;
+  name: string;
+  /** Shelf price for one, in copper. The modifier is applied at the till. */
+  priceCp: number;
+  /**
+   * How many are on the shelf. `null` is an unlimited supply — rope and
+   * rations do not run out, and a counter ticking down to 0 would claim
+   * they had.
+   */
+  quantity: number | null;
+  /** Grouping on the shelf (weapons, potions…). Empty = ungrouped. */
+  category: string;
+  notes: string;
+}
+
+/**
+ * One line of the party's trade. Campaign-wide and append-only, newest last:
+ * it answers "how much have we spent in this town?", which no single shop can.
+ */
+export interface LedgerEntry {
+  id: string;
+  at: number;
+  sessionNumber: number;
+  /** 'buy' — the party paid. 'sell' — the party was paid. */
+  kind: 'buy' | 'sell';
+  vendorId: string;
+  /** Snapshot, so the line still reads right after the shop is deleted. */
+  vendorName: string;
+  /** Points back at the shelf row while there is still one to restock. */
+  itemId?: string;
+  itemName: string;
+  quantity: number;
+  /** What changed hands in total, in copper. Always positive. */
+  totalCp: number;
+  /** Party member id, or undefined when the whole party footed it. */
+  buyerId?: string;
+  buyerName: string;
+  note: string;
+}
+
 export interface Campaign {
   id: string;
   name: string;
@@ -341,6 +412,16 @@ export interface Campaign {
    * Optional for older persisted campaigns — treat missing as [].
    */
   sessionNotes?: SessionNote[];
+  /**
+   * Shops and merchants the party trades with. Optional for campaigns saved
+   * before shops existed — treat missing as [].
+   */
+  vendors?: Vendor[];
+  /**
+   * Every purchase and sale, newest last. Survives end-session: this is the
+   * campaign's spend history, not this evening's.
+   */
+  ledger?: LedgerEntry[];
   /** @deprecated Party-wide pool. Hero points live on each PartyMember. */
   heroPoints?: number;
 }

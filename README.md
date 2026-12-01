@@ -48,7 +48,7 @@ Optional later: Authentication → disable new sign-ups until you want other DMs
 
 | What | Where |
 |------|--------|
-| Campaigns, party, NPCs, combat, encounter library, settings | `localStorage` (Zustand persist), plus a per-user cloud row when Supabase env is set |
+| Campaigns, party, NPCs, shops & spend ledger, combat, encounter library, settings | `localStorage` (Zustand persist), plus a per-user cloud row when Supabase env is set |
 | Homebrew creatures / spells | IndexedDB, copied into the same cloud row (not the full SRD catalogs) |
 | Portraits | IndexedDB blobs keyed by content hash, copied into the cloud row (base64) so they follow the account |
 | Bestiary (synced + bundled SRD) | IndexedDB via Dexie — **Sync** on each device |
@@ -60,7 +60,8 @@ Optional later: Authentication → disable new sign-ups until you want other DMs
 - Encounter library is **global**, not campaign-owned. Tag encounters for Solamento, Uldir,
   both, or neither.
 - Campaign export/import re-keys party and NPC ids and remaps combat links + NPC relationships
-  so mid-fight exports still write HP back after import.
+  so mid-fight exports still write HP back after import. Shops, their shelf lines and every
+  ledger line are re-keyed the same way, so spend history survives the round trip.
 - See `OGL-NOTICE.txt` for SRD / OGL / ORC attribution of bundled and synced catalogs
   monsters and spells, and Archives of Nethys Player Core spells.
 
@@ -217,7 +218,7 @@ static import of a catalog shows up in the build output.
 
 ## Headline features
 
-- **Left roster** — Players, NPCs, **Library** (creatures + spells), and Notes. In combat
+- **Left roster** — Players, NPCs, **Shops**, **Library** (creatures + spells), and Notes. In combat
   the roster collapses to a rail; `/` or **L** opens creatures to add enemies. On a phone
   the app shows one pane at a time with a **Roster / Combat / Log** bar along the bottom.
 - **Quick party HP** — damage / heal / temp from the roster without opening the full sheet.
@@ -229,6 +230,18 @@ static import of a catalog shows up in the build output.
 - **Loot** — plan drops on the encounter; award from the tracker (or when ending / clearing).
   Awarded lines pin into Notes as `Loot — {encounter}`. Unawarded loot is discarded if you
   choose to continue without awarding.
+- **Shops & merchants** — a shop per smith, apothecary or fence: name, trade, location,
+  the NPC behind the counter, a markup (or a friend’s discount) applied at the till, and
+  the fraction of list it pays for what the party sells. Stock a shelf with prices typed
+  the way a book writes them (`15 gp`, `2 gp 5 sp`, a bare `12` meaning gold); leave the
+  count blank for an unlimited supply. Buying decrements the shelf, refuses to sell more
+  than is there, and logs the sale. Prices are stored in copper, so a haggled price never
+  drifts, and PF2e sees no electrum.
+- **Party spend** — every purchase and sale is a ledger line (who paid, which shop, which
+  session), kept for the life of the campaign and surviving end-session and a shop closing
+  down. Totals break down **by character**, **by shop** and **by session**. Any line can be
+  undone, which puts the shelf and the totals back. Selling to a shop pays the party out and
+  (optionally) shelves the goods for buy-back.
 - **Sheet vs live party** — combat never writes sheet `maxHp` / AC; persistent NPC HP
   write-back on end fight / end session.
 - **Ability scores** — D&D 5e and PF2e both use scores (not raw modifiers). Modifier is

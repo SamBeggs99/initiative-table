@@ -35,6 +35,7 @@ import type {
   Combatant,
   CombatState,
   ConcentrationPrompt,
+  LedgerEntry,
   LogEntry,
   NpcRecord,
   PartyMember,
@@ -44,6 +45,7 @@ import type {
   System,
   Tracker,
   UndoSnapshot,
+  Vendor,
 } from './types';
 import { createCombatant, emptyCombatState, UNDO_STACK_LIMIT } from './types';
 import { applyNpcHpWriteBack, npcFromStatBlock } from './lib/npc';
@@ -92,6 +94,16 @@ import {
   stripAwardedLoot,
 } from './lib/loot';
 import { encounterFromCombat } from './lib/encounter-library';
+import {
+  buyFromVendor as buyFromVendorPure,
+  findVendor,
+  formatTradeLog,
+  reverseStock,
+  sellToVendor as sellToVendorPure,
+  type BuyRequest,
+  type SellRequest,
+} from './lib/vendors';
+import { formatCoins } from './lib/currency';
 import { requestCloudFlush } from './lib/cloud/dirty';
 import { schedulePortraitGc } from './lib/portrait-gc';
 import {
@@ -377,6 +389,30 @@ const guardedStorage = createJSONStorage(() => ({
   },
 }));
 
+/**
+ * Commit a trade to the campaign: the vendor with its shelf already adjusted,
+ * and the ledger line that records what changed hands. One `set` so the shelf
+ * and the party's spend can never disagree about whether a sale happened.
+ */
+function withTrade(
+  campaigns: Campaign[],
+  campaignId: string,
+  vendor: Vendor,
+  entry: LedgerEntry,
+): Campaign[] {
+  return campaigns.map((c) =>
+    c.id === campaignId
+      ? {
+          ...c,
+          vendors: (c.vendors ?? []).map((v) =>
+            v.id === vendor.id ? vendor : v,
+          ),
+          ledger: [...(c.ledger ?? []), entry],
+        }
+      : c,
+  );
+}
+
 export function mergePersistedState(
   persisted: unknown,
   current: AppState,
@@ -389,6 +425,8 @@ export function mergePersistedState(
   const campaigns = (p.campaigns ?? current.campaigns).map((c) => ({
     ...c,
     sessionNotes: Array.isArray(c.sessionNotes) ? c.sessionNotes : [],
+    vendors: Array.isArray(c.vendors) ? c.vendors : [],
+    ledger: Array.isArray(c.ledger) ? c.ledger : [],
   }));
   const encounters = (p.encounters ?? current.encounters).map((e) => ({
     ...e,
@@ -577,6 +615,23 @@ export interface AppState {
   ) => string;
   addNpcToCombat: (npcId: string) => void;
 
+  upsertVendor: (vendor: Vendor) => void;
+  /**
+   * Close a shop. Its ledger lines stay: they carry a name snapshot, and the
+   * party's spend history should not shrink because a shop burned down.
+   */
+  deleteVendor: (id: string) => void;
+  /** Sell a shelf row to the party: stock down, ledger line written. */
+  buyFromVendor: (
+    req: Omit<BuyRequest, 'vendor' | 'sessionNumber'> & { vendorId: string },
+  ) => { ok: true } | { ok: false; error: string };
+  /** The party sells to the shop: paid out, and optionally back on the shelf. */
+  sellToVendor: (
+    req: Omit<SellRequest, 'vendor' | 'sessionNumber'> & { vendorId: string },
+  ) => { ok: true } | { ok: false; error: string };
+  /** Take a line back out — reverses the stock and drops it from the ledger. */
+  undoLedgerEntry: (id: string) => void;
+
   upsertPartyMember: (member: PartyMember) => void;
   deletePartyMember: (id: string) => void;
   upsertSessionNote: (note: SessionNote) => void;
@@ -669,6 +724,8 @@ export const useStore = create<AppState>()(
           trackers: [],
           notes: '',
           sessionNotes: [],
+          vendors: [],
+          ledger: [],
           lastOpened: Date.now(),
           sessionNumber: 1,
         };
@@ -2042,6 +2099,130 @@ export const useStore = create<AppState>()(
             initiative: null,
           }),
         );
+      },
+
+      upsertVendor: (vendor) => {
+        const { activeCampaignId } = get();
+        if (!activeCampaignId) return;
+        set((s) => ({
+          campaigns: s.campaigns.map((c) => {
+            if (c.id !== activeCampaignId) return c;
+            const vendors = c.vendors ?? [];
+            const idx = vendors.findIndex((v) => v.id === vendor.id);
+            if (idx === -1) return { ...c, vendors: [...vendors, vendor] };
+            const next = [...vendors];
+            next[idx] = vendor;
+            return { ...c, vendors: next };
+          }),
+        }));
+      },
+
+      deleteVendor: (id) => {
+        const { activeCampaignId } = get();
+        if (!activeCampaignId) return;
+        const vendor = findVendor(get().getActiveCampaign()?.vendors, id);
+        set((s) => ({
+          campaigns: s.campaigns.map((c) =>
+            c.id === activeCampaignId
+              ? { ...c, vendors: (c.vendors ?? []).filter((v) => v.id !== id) }
+              : c,
+          ),
+        }));
+        if (vendor) {
+          get().pushLog(`Closed shop “${vendor.name}”`, 'system');
+        }
+      },
+
+      buyFromVendor: (req) => {
+        const { activeCampaignId } = get();
+        const campaign = get().getActiveCampaign();
+        if (!campaign || !activeCampaignId) {
+          return { ok: false, error: 'No campaign open.' };
+        }
+        const vendor = findVendor(campaign.vendors, req.vendorId);
+        if (!vendor) return { ok: false, error: 'That shop is gone.' };
+        const result = buyFromVendorPure({
+          ...req,
+          vendor,
+          sessionNumber: campaign.sessionNumber ?? 1,
+        });
+        if (!result.ok) return result;
+        set((s) => ({
+          campaigns: withTrade(
+            s.campaigns,
+            activeCampaignId,
+            result.vendor,
+            result.entry,
+          ),
+        }));
+        const price = formatCoins(
+          result.entry.totalCp,
+          getSystemAdapter(campaign.system).currency,
+        );
+        get().pushLog(formatTradeLog(result.entry, price), 'system');
+        get().pushToast(`${result.entry.itemName} — ${price}`);
+        return { ok: true };
+      },
+
+      sellToVendor: (req) => {
+        const { activeCampaignId } = get();
+        const campaign = get().getActiveCampaign();
+        if (!campaign || !activeCampaignId) {
+          return { ok: false, error: 'No campaign open.' };
+        }
+        const vendor = findVendor(campaign.vendors, req.vendorId);
+        if (!vendor) return { ok: false, error: 'That shop is gone.' };
+        const result = sellToVendorPure({
+          ...req,
+          vendor,
+          sessionNumber: campaign.sessionNumber ?? 1,
+        });
+        if (!result.ok) return result;
+        set((s) => ({
+          campaigns: withTrade(
+            s.campaigns,
+            activeCampaignId,
+            result.vendor,
+            result.entry,
+          ),
+        }));
+        const price = formatCoins(
+          result.entry.totalCp,
+          getSystemAdapter(campaign.system).currency,
+        );
+        get().pushLog(formatTradeLog(result.entry, price), 'system');
+        get().pushToast(`Paid out ${price}`);
+        return { ok: true };
+      },
+
+      undoLedgerEntry: (id) => {
+        const { activeCampaignId } = get();
+        const campaign = get().getActiveCampaign();
+        if (!campaign || !activeCampaignId) return;
+        const entry = (campaign.ledger ?? []).find((e) => e.id === id);
+        if (!entry) return;
+        const vendor = findVendor(campaign.vendors, entry.vendorId);
+        const restored = vendor ? reverseStock(vendor, entry) : null;
+        set((s) => ({
+          campaigns: s.campaigns.map((c) => {
+            if (c.id !== activeCampaignId) return c;
+            return {
+              ...c,
+              vendors: restored
+                ? (c.vendors ?? []).map((v) =>
+                    v.id === restored.id ? restored : v,
+                  )
+                : (c.vendors ?? []),
+              ledger: (c.ledger ?? []).filter((e) => e.id !== id),
+            };
+          }),
+        }));
+        const price = formatCoins(
+          entry.totalCp,
+          getSystemAdapter(campaign.system).currency,
+        );
+        get().pushLog(`Reversed — ${formatTradeLog(entry, price)}`, 'system');
+        get().pushToast('Line removed; shelf and totals put back');
       },
 
       upsertPartyMember: (member) => {

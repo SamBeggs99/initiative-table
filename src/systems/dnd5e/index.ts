@@ -11,6 +11,7 @@ import type {
 import { dnd5eBestiary } from './bestiary';
 import { dnd5eSpells } from './spells';
 import { DND5E_CONDITIONS } from './conditions';
+import { DND5E_CURRENCY } from '../../lib/currency';
 
 export const dnd5eAdapter: SystemAdapter = {
   id: 'dnd5e',
@@ -26,6 +27,7 @@ export const dnd5eAdapter: SystemAdapter = {
   },
   downedModel: 'death-saves',
   conditionSet: DND5E_CONDITIONS,
+  currency: DND5E_CURRENCY,
   statBlockForm: {
     kind: 'dnd5e',
     challengeLabel: 'Challenge rating',

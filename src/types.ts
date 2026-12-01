@@ -97,7 +97,22 @@ export interface StatBlock {
    * the printed ability score — combat math adds this to the derived modifier.
    */
   abilityBonuses?: Partial<Record<Ability, number>>;
+  /**
+   * The save bonus as the sheet prints it — a total, not a proficiency waiting
+   * to be added to the ability modifier. An absent key means the sheet printed
+   * no save for it, and the roll falls back to the ability modifier.
+   *
+   * PF2e keeps the same three numbers here under `con` / `dex` / `wis`,
+   * mirrored from Fortitude / Reflex / Will on import, so one store serves
+   * both systems.
+   */
   saves: Partial<Record<Ability, number>>;
+  /**
+   * Flat bonus on the initiative roll, over and above the Dex modifier. Alert,
+   * a homebrew "+5 to initiative" rider — the book prints those in prose, and
+   * nothing else here reads prose.
+   */
+  initiativeBonus?: number;
   skills: Record<string, number>;
   vulnerabilities?: string;
   resistances?: string;
@@ -166,6 +181,12 @@ export interface Combatant {
   charClass?: string;
   initiative: number | null;
   dex: number;
+  /**
+   * Hoisted off the stat block when the combatant is built, so a shell with no
+   * stat block can carry one too and a mid-fight tweak does not have to reach
+   * through `statBlock` to be felt.
+   */
+  initiativeBonus?: number;
   ac: number;
   hp: number;
   maxHp: number;

@@ -1,4 +1,5 @@
 import { averageOf, rollExpression } from '../dice';
+import { resolveHpEntry, type HpEntry } from '../hp-entry';
 import { parseLegendaryCount, parseLimitedUses, parseSpellSlots } from '../parse';
 import type { Combatant, HpRollMode, LimitedUse, StatBlock } from '../../types';
 import { createCombatant } from '../../types';
@@ -70,6 +71,12 @@ export interface AddCreaturesOptions {
   hpMode: HpRollMode;
   nameOverride?: string;
   hpOverride?: number;
+  /**
+   * Hit points the DM typed on the way in — a number they rolled at the table,
+   * or an expression to roll here. Outranks `hpOverride` and `hpMode`, and a
+   * `rolled` entry is rolled once per copy so a pack is not eight clones.
+   */
+  hpEntry?: HpEntry;
 }
 
 /** Build combatants from a stat block (embedded copy — frozen vs later sync). */
@@ -85,10 +92,12 @@ export function buildCombatantsFromStatBlock(
   const combatants: Combatant[] = [];
   for (let i = 0; i < quantity; i++) {
     const suffix = quantity > 1 ? ` ${SUFFIXES[i] ?? String(i + 1)}` : '';
+    const fallback =
+      opts.hpOverride != null ? opts.hpOverride : rollHp(block, opts.hpMode);
     const hp =
-      opts.hpOverride != null
-        ? opts.hpOverride
-        : rollHp(block, opts.hpMode);
+      opts.hpEntry && opts.hpEntry.kind !== 'default'
+        ? resolveHpEntry(opts.hpEntry, fallback)
+        : fallback;
 
     /*
      * Deep embed — the fight is immune to mid-session sync.
@@ -109,6 +118,7 @@ export function buildCombatantsFromStatBlock(
         groupKey,
         initiative: null,
         dex: block.abilities.dex,
+        initiativeBonus: block.initiativeBonus,
         ac: block.ac,
         hp,
         maxHp: hp,

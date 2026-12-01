@@ -26,6 +26,7 @@ import type { Entry } from '../../types';
 import { LazyOverlay } from '../ui/LazyOverlay';
 import { BloomCluster } from '../ornament/Botanical';
 import { BulkSaveDialog } from './BulkSaveDialog';
+import { CombatantAdjust } from './CombatantAdjust';
 import { CombatantInspect } from './CombatantInspect';
 import { CombatantRow } from './CombatantRow';
 import { HpFieldLegend } from './HpFieldLegend';
@@ -126,11 +127,18 @@ export function InitiativeTracker({
   const [helpOpen, setHelpOpen] = useState(false);
   const [statBlockId, setStatBlockId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
   const [flashes, setFlashes] = useState<Map<string, { type?: string; n: number }>>(
     () => new Map(),
   );
   const [pulseTurn, setPulseTurn] = useState(false);
   const [conditionForId, setConditionForId] = useState<string | null>(null);
+
+  // Adjust is a per-visit mode, not a preference. Opening the next creature
+  // should show its stat block, not the form left open on the last one.
+  useEffect(() => {
+    setAdjusting(false);
+  }, [modalOpen, statBlockId]);
   /** Pending clear / end that needs a loot decision first. */
   const [lootExit, setLootExit] = useState<
     'end-fight' | 'clear' | 'end-session' | null
@@ -1132,30 +1140,49 @@ export function InitiativeTracker({
               <h2 className="text-sm font-semibold text-text">
                 {statBlockTarget.name}
               </h2>
-              <button
-                type="button"
-                className="btn btn-sm btn-ghost"
-                onClick={() => {
-                  setModalOpen(false);
-                  setStatBlockId(null);
-                }}
-              >
-                Esc
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className={`btn btn-sm ${adjusting ? 'btn-on' : 'btn-ghost'}`}
+                  aria-pressed={adjusting}
+                  title="Edit this creature's HP, AC, saves and initiative bonus — this fight only"
+                  onClick={() => setAdjusting((on) => !on)}
+                >
+                  Adjust
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => {
+                    setModalOpen(false);
+                    setStatBlockId(null);
+                  }}
+                >
+                  Esc
+                </button>
+              </div>
             </div>
-            <CombatantInspect
-              combatant={statBlockTarget}
-              form={form}
-              liveActions={
-                statBlockTarget.statBlock
-                  ? {
-                      remaining: statBlockTarget.actionsRemaining ?? 3,
-                      onUse: (entry, cost) =>
-                        applyCombatAction(statBlockTarget.id, entry, cost),
-                    }
-                  : undefined
-              }
-            />
+            {adjusting && campaign ? (
+              <CombatantAdjust
+                combatant={statBlockTarget}
+                system={campaign.system}
+                onPatch={(patch) => updateCombatant(statBlockTarget.id, patch)}
+              />
+            ) : (
+              <CombatantInspect
+                combatant={statBlockTarget}
+                form={form}
+                liveActions={
+                  statBlockTarget.statBlock
+                    ? {
+                        remaining: statBlockTarget.actionsRemaining ?? 3,
+                        onUse: (entry, cost) =>
+                          applyCombatAction(statBlockTarget.id, entry, cost),
+                      }
+                    : undefined
+                }
+              />
+            )}
           </div>
         </div>
       )}

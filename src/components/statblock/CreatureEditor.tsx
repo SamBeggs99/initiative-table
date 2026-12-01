@@ -28,6 +28,7 @@ import { ConfirmDialog } from '../ui/AskDialog';
 import { PortraitField } from '../ui/Portrait';
 import { EntryListEditor } from './EntryListEditor';
 import { SkillListEditor } from './SkillListEditor';
+import { SaveEditor } from './SaveEditor';
 import { AbilityBonusNudge } from './AbilityBonusNudge';
 import {
   DefenseTraitChips,
@@ -626,6 +627,37 @@ export function CreatureEditor({
                   );
                 })}
               </div>
+              {/*
+                * PF2e already has Fort / Ref / Will boxes further down, and
+                * those write through to the same six-ability store. Showing
+                * both would be two sets of boxes for three numbers.
+                */}
+              {!form.showPf2eBlock && (
+                <SaveEditor
+                  block={draft}
+                  system={system}
+                  onChange={(next) =>
+                    patch({ saves: next.saves, pf2e: next.pf2e })
+                  }
+                />
+              )}
+              <label className="block text-xs text-muted">
+                Initiative bonus
+                <NumberField
+                  min={-10}
+                  max={20}
+                  allowEmpty
+                  className="mt-0.5 w-full rounded border border-border bg-panel-2 px-2 py-1 font-mono-stats tabular-nums text-text"
+                  value={draft.initiativeBonus ?? 0}
+                  onChange={(n) =>
+                    patch({ initiativeBonus: n === 0 ? undefined : n })
+                  }
+                />
+                <span className="text-[11px] leading-snug text-muted">
+                  Added on top of the Dex modifier when initiative is rolled.
+                  Leave it empty unless the creature prints a bonus of its own.
+                </span>
+              </label>
               <SkillListEditor
                 system={system}
                 skills={draft.skills}

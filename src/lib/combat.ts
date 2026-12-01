@@ -27,7 +27,7 @@ export function fillMissingInitiatives(
     const groupRoll = rollExpression('d20').total;
     return combatants.map((c) =>
       c.initiative == null
-        ? { ...c, initiative: groupRoll + abilityModFromCombatant(c, 'dex') }
+        ? { ...c, initiative: groupRoll + initiativeModFromCombatant(c) }
         : c,
     );
   }
@@ -148,11 +148,46 @@ export function abilityModFromCombatant(c: Combatant, ability: Ability): number 
   return abilityModifier(score) + bonus;
 }
 
+/**
+ * What a save actually rolls at.
+ *
+ * A printed save is a total — "Dex +7" on an owlbear is the whole bonus, not a
+ * proficiency to stack on the Dex modifier — so it replaces the ability mod
+ * rather than adding to it. A manual overlay (Bless, a shield spell) is the
+ * one thing that does stack, because that is what the overlay is for.
+ */
+export function saveModFromCombatant(c: Combatant, ability: Ability): number {
+  const printed = c.statBlock?.saves?.[ability];
+  if (printed == null) return abilityModFromCombatant(c, ability);
+  return printed + (c.statBlock?.abilityBonuses?.[ability] ?? 0);
+}
+
+/**
+ * A new hit point ceiling, with the current total kept underneath it.
+ *
+ * Only ever called when the number has settled. Clamping on each keystroke
+ * reads the half-typed number as the real one: retyping a 42 ceiling as 50
+ * passes through 5, drags the current total down with it, and the second
+ * keystroke cannot put back what the first threw away.
+ */
+export function withMaxHp(
+  c: Pick<Combatant, 'hp' | 'maxHp'>,
+  maxHp: number,
+): { hp: number; maxHp: number } {
+  const next = Math.max(1, Math.floor(maxHp));
+  return { maxHp: next, hp: Math.min(c.hp, next) };
+}
+
+/** Dex modifier plus whatever flat initiative bonus the creature carries. */
+export function initiativeModFromCombatant(c: Combatant): number {
+  return abilityModFromCombatant(c, 'dex') + (c.initiativeBonus ?? 0);
+}
+
 export function rollAbilitySave(
   c: Combatant,
   ability: Ability,
 ): { roll: number; total: number; mod: number } {
-  const mod = abilityModFromCombatant(c, ability);
+  const mod = saveModFromCombatant(c, ability);
   const roll = rollExpression('d20').total;
   return { roll, mod, total: roll + mod };
 }

@@ -1,5 +1,5 @@
 import { rollWithAdvantage } from '../../lib/dice';
-import { abilityModFromCombatant } from '../../lib/combat';
+import { initiativeModFromCombatant } from '../../lib/combat';
 import type { ActiveCondition, Combatant } from '../../types';
 import type { ConditionDef, SystemAdapter } from '../types';
 import { pf2eBestiary } from './bestiary';
@@ -63,7 +63,7 @@ export const pf2eAdapter: SystemAdapter = {
   },
 
   initiative(c: Combatant): number {
-    return rollWithAdvantage(abilityModFromCombatant(c, 'dex'), 'flat').total;
+    return rollWithAdvantage(initiativeModFromCombatant(c), 'flat').total;
   },
   initiativeIsRolled: true,
 

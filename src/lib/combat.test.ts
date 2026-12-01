@@ -11,8 +11,12 @@ import {
   rollRecharge,
   resistanceTier,
   abilityModFromCombatant,
+  initiativeModFromCombatant,
+  rollAbilitySave,
+  saveModFromCombatant,
+  withMaxHp,
 } from './combat';
-import { createCombatant } from '../types';
+import { createCombatant, type StatBlock } from '../types';
 import { getSystemAdapter } from '../systems';
 
 describe('combatantRole', () => {
@@ -232,5 +236,171 @@ describe('damageAfterSave + resistances', () => {
     expect(applyResistance(21, 'vulnerable')).toBe(42);
     expect(applyResistance(21, 'immune')).toBe(0);
     expect(applyResistance(21, 'normal')).toBe(21);
+  });
+});
+
+function monster(overrides: Partial<StatBlock> = {}): StatBlock {
+  return {
+    id: 'owl',
+    system: 'dnd5e',
+    origin: 'homebrew',
+    slug: 'owlbear',
+    name: 'Owlbear',
+    size: 'Large',
+    type: 'monstrosity',
+    alignment: 'unaligned',
+    ac: 13,
+    hpAvg: 59,
+    hitDice: '7d10+21',
+    speed: { walk: 40 },
+    abilities: { str: 20, dex: 12, con: 17, int: 3, wis: 12, cha: 7 },
+    saves: {},
+    skills: {},
+    senses: '',
+    languages: '',
+    cr: '3',
+    traits: [],
+    actions: [],
+    bonusActions: [],
+    reactions: [],
+    legendaryActions: [],
+    source: 'Homebrew',
+    ...overrides,
+  };
+}
+
+describe('saveModFromCombatant', () => {
+  it('falls back to the ability modifier when the sheet prints no save', () => {
+    const c = createCombatant({ name: 'Owlbear', kind: 'npc', statBlock: monster() });
+    expect(saveModFromCombatant(c, 'dex')).toBe(1);
+  });
+
+  it('uses the printed save as a total, not a bonus on top of the modifier', () => {
+    const c = createCombatant({
+      name: 'Owlbear',
+      kind: 'npc',
+      statBlock: monster({ saves: { dex: 7 } }),
+    });
+    // 7, not 7 + 1.
+    expect(saveModFromCombatant(c, 'dex')).toBe(7);
+    // Abilities with no printed save are untouched.
+    expect(saveModFromCombatant(c, 'str')).toBe(5);
+  });
+
+  it('still stacks the manual overlay — that is what the overlay is for', () => {
+    const c = createCombatant({
+      name: 'Blessed owlbear',
+      kind: 'npc',
+      statBlock: monster({ saves: { dex: 7 }, abilityBonuses: { dex: 2 } }),
+    });
+    expect(saveModFromCombatant(c, 'dex')).toBe(9);
+  });
+
+  it('a combatant with no stat block rolls off bare ability modifiers', () => {
+    const c = createCombatant({ name: 'Shell', kind: 'npc', dex: 16 });
+    expect(saveModFromCombatant(c, 'dex')).toBe(3);
+    expect(saveModFromCombatant(c, 'wis')).toBe(0);
+  });
+
+  it('rollAbilitySave reports the printed save as the modifier it used', () => {
+    const c = createCombatant({
+      name: 'Owlbear',
+      kind: 'npc',
+      statBlock: monster({ saves: { con: 9 } }),
+    });
+    for (let i = 0; i < 20; i++) {
+      const { roll, total, mod } = rollAbilitySave(c, 'con');
+      expect(mod).toBe(9);
+      expect(total).toBe(roll + 9);
+    }
+  });
+});
+
+describe('initiativeModFromCombatant', () => {
+  it('is the Dex modifier when the creature carries no bonus', () => {
+    const c = createCombatant({ name: 'Owlbear', kind: 'npc', statBlock: monster() });
+    expect(initiativeModFromCombatant(c)).toBe(1);
+  });
+
+  it('adds the flat bonus on top of Dex', () => {
+    const c = createCombatant({
+      name: 'Alert goblin',
+      kind: 'npc',
+      initiativeBonus: 5,
+      statBlock: monster(),
+    });
+    expect(initiativeModFromCombatant(c)).toBe(6);
+  });
+
+  it('takes a penalty too', () => {
+    const c = createCombatant({
+      name: 'Sluggish',
+      kind: 'npc',
+      initiativeBonus: -3,
+      statBlock: monster(),
+    });
+    expect(initiativeModFromCombatant(c)).toBe(-2);
+  });
+
+  it('reaches the d20 roll both systems make', () => {
+    for (const system of ['dnd5e', 'pf2e'] as const) {
+      const adapter = getSystemAdapter(system);
+      const c = createCombatant({
+        name: 'Alert goblin',
+        kind: 'npc',
+        initiativeBonus: 5,
+        statBlock: monster(),
+      });
+      for (let i = 0; i < 40; i++) {
+        const total = adapter.initiative(c);
+        // d20 + 1 (Dex) + 5.
+        expect(total).toBeGreaterThanOrEqual(7);
+        expect(total).toBeLessThanOrEqual(26);
+      }
+    }
+  });
+
+  it('a group roll gives everyone the same die and their own bonus', () => {
+    const quick = createCombatant({
+      name: 'Quick',
+      kind: 'npc',
+      initiativeBonus: 4,
+      statBlock: monster(),
+    });
+    const slow = createCombatant({ name: 'Slow', kind: 'npc', statBlock: monster() });
+    const filled = fillMissingInitiatives(
+      [quick, slow],
+      'group',
+      getSystemAdapter('dnd5e'),
+    );
+    expect(filled[0]!.initiative! - filled[1]!.initiative!).toBe(4);
+  });
+});
+
+describe('withMaxHp', () => {
+  it('pulls the current total down when the ceiling drops below it', () => {
+    expect(withMaxHp({ hp: 42, maxHp: 42 }, 30)).toEqual({ hp: 30, maxHp: 30 });
+  });
+
+  it('leaves a wounded creature wounded when the ceiling rises', () => {
+    expect(withMaxHp({ hp: 12, maxHp: 42 }, 50)).toEqual({ hp: 12, maxHp: 50 });
+  });
+
+  it('raising the ceiling is not healing', () => {
+    expect(withMaxHp({ hp: 42, maxHp: 42 }, 50)).toEqual({ hp: 42, maxHp: 50 });
+  });
+
+  it('never leaves a creature with no hit points to have', () => {
+    expect(withMaxHp({ hp: 42, maxHp: 42 }, 0)).toEqual({ hp: 1, maxHp: 1 });
+    expect(withMaxHp({ hp: 42, maxHp: 42 }, -5)).toEqual({ hp: 1, maxHp: 1 });
+  });
+
+  it('settling once beats clamping per keystroke', () => {
+    // Retyping 42 as 50, digit by digit. Only the settled value is applied,
+    // so the 5 it passes through never reaches the current total.
+    const start = { hp: 42, maxHp: 42 };
+    expect(withMaxHp(start, 50)).toEqual({ hp: 42, maxHp: 50 });
+    // Clamping on the half-typed number is what the bug looked like.
+    expect(withMaxHp(start, 5)).toEqual({ hp: 5, maxHp: 5 });
   });
 });

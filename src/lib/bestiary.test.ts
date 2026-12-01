@@ -309,4 +309,76 @@ describe('buildCombatantsFromStatBlock', () => {
     const again = await getCreatureById(block.id);
     expect(again?.name).not.toBe('MUTATED');
   });
+
+  it('takes the hit points the DM typed, for every copy', () => {
+    const combatants = buildCombatantsFromStatBlock(homebrewGoblin(), {
+      quantity: 3,
+      hpMode: 'average',
+      hpEntry: { kind: 'fixed', value: 47 },
+    });
+    expect(combatants.map((c) => c.maxHp)).toEqual([47, 47, 47]);
+    expect(combatants.map((c) => c.hp)).toEqual([47, 47, 47]);
+  });
+
+  it('rolls a dice entry once per copy, so a pack is not eight clones', () => {
+    const combatants = buildCombatantsFromStatBlock(homebrewGoblin(), {
+      quantity: 8,
+      hpMode: 'average',
+      hpEntry: { kind: 'rolled', expr: '8d10+16' },
+    });
+    for (const c of combatants) {
+      expect(c.maxHp).toBeGreaterThanOrEqual(24);
+      expect(c.maxHp).toBeLessThanOrEqual(96);
+      expect(c.hp).toBe(c.maxHp);
+    }
+    expect(new Set(combatants.map((c) => c.maxHp)).size).toBeGreaterThan(1);
+  });
+
+  it('a default entry changes nothing — the campaign setting still decides', () => {
+    const block = homebrewGoblin();
+    const combatants = buildCombatantsFromStatBlock(block, {
+      quantity: 1,
+      hpMode: 'average',
+      hpEntry: { kind: 'default' },
+    });
+    expect(combatants[0]!.maxHp).toBe(block.hpAvg);
+  });
+
+  it('a typed entry outranks an encounter-saved hpOverride', () => {
+    const combatants = buildCombatantsFromStatBlock(homebrewGoblin(), {
+      quantity: 1,
+      hpMode: 'average',
+      hpOverride: 30,
+      hpEntry: { kind: 'fixed', value: 47 },
+    });
+    expect(combatants[0]!.maxHp).toBe(47);
+  });
+
+  it('carries the initiative bonus onto the combatant', () => {
+    const [c] = buildCombatantsFromStatBlock(
+      homebrewGoblin({ initiativeBonus: 5 }),
+      { quantity: 1, hpMode: 'average' },
+    );
+    expect(c!.initiativeBonus).toBe(5);
+  });
+
+  it('leaves the bonus off a creature that prints none', () => {
+    const [c] = buildCombatantsFromStatBlock(homebrewGoblin(), {
+      quantity: 1,
+      hpMode: 'average',
+    });
+    expect(c!.initiativeBonus).toBeUndefined();
+  });
+
+  it('keeps edited saves on the fight copy and off the catalog record', async () => {
+    const block = homebrewGoblin();
+    await saveHomebrewCreature(block);
+    const [c] = buildCombatantsFromStatBlock(
+      { ...block, saves: { dex: 7 } },
+      { quantity: 1, hpMode: 'average' },
+    );
+    expect(c!.statBlock!.saves).toEqual({ dex: 7 });
+    const stored = await getCreatureById(block.id);
+    expect(stored!.saves).toEqual({});
+  });
 });

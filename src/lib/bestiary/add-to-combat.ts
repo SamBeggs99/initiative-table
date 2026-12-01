@@ -1,6 +1,11 @@
 import { averageOf, rollExpression } from '../dice';
 import { resolveHpEntry, type HpEntry } from '../hp-entry';
-import { parseLegendaryCount, parseLimitedUses, parseSpellSlots } from '../parse';
+import { parseSpellSlots } from '../parse';
+import {
+  legendaryCountOf,
+  legendaryResistanceCountOf,
+  limitedUseOf,
+} from '../statblock-derived';
 import type { Combatant, HpRollMode, LimitedUse, StatBlock } from '../../types';
 import { createCombatant } from '../../types';
 import { newId } from '../uuid';
@@ -19,46 +24,32 @@ function rollHp(block: StatBlock, mode: HpRollMode): number {
 function hydrateLimitedUses(block: StatBlock): LimitedUse[] {
   const uses: LimitedUse[] = [];
   const seen = new Set<string>();
-  const scan = (name: string, desc: string) => {
-    const parsed = parseLimitedUses(`${name}. ${desc}`);
-    if (!parsed) return;
-    const key = parsed.name ?? name;
-    if (seen.has(key)) return;
-    seen.add(key);
-    uses.push({
-      name: key,
-      max: parsed.max,
-      used: 0,
-      recharge: parsed.recharge,
-    });
-  };
-  for (const t of [
+  for (const entry of [
     ...block.traits,
     ...block.actions,
     ...block.bonusActions,
     ...block.reactions,
   ]) {
-    scan(t.name, t.desc);
+    const resolved = limitedUseOf(entry);
+    if (!resolved) continue;
+    if (seen.has(resolved.name)) continue;
+    seen.add(resolved.name);
+    uses.push({
+      name: resolved.name,
+      max: resolved.max,
+      used: 0,
+      recharge: resolved.recharge,
+    });
   }
   return uses;
 }
 
 function hydrateLegendaryResistance(block: StatBlock): { max: number; used: number } {
-  for (const t of block.traits) {
-    const parsed = parseLimitedUses(`${t.name}. ${t.desc}`);
-    if (parsed?.name === 'Legendary Resistance') {
-      return { max: parsed.max, used: 0 };
-    }
-  }
-  return { max: 0, used: 0 };
+  return { max: legendaryResistanceCountOf(block), used: 0 };
 }
 
 function hydrateLegendaryActions(block: StatBlock): { max: number; used: number } {
-  if (!block.legendaryActions.length && !block.legendaryDesc) {
-    return { max: 0, used: 0 };
-  }
-  const max = parseLegendaryCount(block.legendaryDesc ?? '');
-  return { max, used: 0 };
+  return { max: legendaryCountOf(block), used: 0 };
 }
 
 function hydrateSpellSlots(block: StatBlock): Record<number, { max: number; used: number }> {

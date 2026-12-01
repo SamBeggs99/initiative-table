@@ -175,6 +175,44 @@ export function maxOf(expr: string): number {
 }
 
 /**
+ * `base` plus `times` lots of `add`, as one expression.
+ *
+ * Dice of the same size fold together — a 8d6 fireball upcast twice on 1d6 is
+ * 10d6 — and dice of different sizes do not, so a spell that deals d8s and
+ * scales on d6s reads `4d8+2d6` rather than collapsing into a die it never
+ * had. `times` of 0 just normalises `base`.
+ */
+export function addDice(base: string, add: string, times = 1): string {
+  const left = parseDiceExpr(base);
+  const reps = Math.max(0, Math.floor(times));
+
+  // Signed counts keyed by die size, in the order the sizes first appear, so
+  // the printed expression keeps the spell's own die in front.
+  const bySides = new Map<number, number>();
+  let mod = 0;
+  const absorb = ({ terms, mod: m }: ParsedExpr, factor: number) => {
+    for (const t of terms) {
+      bySides.set(t.sides, (bySides.get(t.sides) ?? 0) + t.sign * t.count * factor);
+    }
+    mod += m * factor;
+  };
+
+  absorb(left, 1);
+  if (reps > 0) absorb(parseDiceExpr(add), reps);
+
+  const terms: DiceTerm[] = [];
+  for (const [sides, net] of bySides) {
+    if (net === 0) continue;
+    terms.push({ sign: net < 0 ? -1 : 1, count: Math.abs(net), sides });
+  }
+
+  const dice = describeTerms(terms);
+  const out = `${dice}${formatMod(mod)}`;
+  // Everything cancelled: say 0 rather than an empty string.
+  return out || '0';
+}
+
+/**
  * Roll (or take) structured action damage. Accepts `2d6+3` or a flat `8`.
  */
 export function resolveDamageExpr(

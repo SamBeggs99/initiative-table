@@ -344,6 +344,18 @@ describe('parseLegendaryCount', () => {
     expect(parseLegendaryCount('The dragon can take 3 legendary actions')).toBe(3);
   });
 
+  it('reads a singular count rather than defaulting straight over it', () => {
+    expect(
+      parseLegendaryCount(
+        'The lich can take 1 legendary action at the end of another turn.',
+      ),
+    ).toBe(1);
+  });
+
+  it('parses a count between the two', () => {
+    expect(parseLegendaryCount('It can take 2 legendary actions.')).toBe(2);
+  });
+
   it('defaults to 3 when missing', () => {
     expect(parseLegendaryCount('Legendary Actions')).toBe(3);
   });

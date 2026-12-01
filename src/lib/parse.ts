@@ -264,8 +264,18 @@ export function parseLimitedUses(text: string): ParsedLimitedUse | null {
   return null;
 }
 
+/**
+ * How many legendary actions the prose states, or 3 when it states none.
+ *
+ * The plural was once required, so a stat block saying "1 legendary action"
+ * — singular, as the ones that get a single action are written — fell past
+ * the match and came out as three. A creature that states its own count
+ * should never be overruled by the fallback meant for creatures that don't.
+ */
 export function parseLegendaryCount(text: string): number {
-  const m = normalizeDashes(text).match(/can take\s+(\d+)\s+legendary actions/i);
+  const m = normalizeDashes(text).match(
+    /can take\s+(\d+)\s+legendary actions?/i,
+  );
   if (m) return Number(m[1]);
   return 3;
 }

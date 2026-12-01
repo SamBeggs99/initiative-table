@@ -22,6 +22,11 @@ import { resolveHpField, applyTempHp } from '../../lib/combat';
 import { resolveCombatantPortrait } from '../../lib/portrait';
 import { spendActionsRemaining, type ActionCost } from '../../lib/pf2e-actions';
 import { arrivalsAwaitingInitiative } from '../../lib/turn-order';
+import {
+  formatRoutine,
+  multiattackRoutine,
+  routineAttacks,
+} from '../../lib/multiattack';
 import type { Entry } from '../../types';
 import { LazyOverlay } from '../ui/LazyOverlay';
 import { BloomCluster } from '../ornament/Botanical';
@@ -385,17 +390,39 @@ export function InitiativeTracker({
        * the attack bonus and the damage expression for reference, and the
        * number lands via the row's HP field.
        */
-      const offense =
-        entry.attackBonus != null
-          ? ` ${entry.attackBonus >= 0 ? '+' : ''}${entry.attackBonus}`
-          : '';
-      const damageLine = formatDamageParts(entryDamageParts(entry));
-      pushLog(
-        `${actor.name} uses ${entry.name}${offense}${
-          damageLine ? ` — ${damageLine}` : ''
-        }`,
-        'info',
-      );
+      const reference = (e: Entry) => {
+        const offense =
+          e.attackBonus != null
+            ? ` ${e.attackBonus >= 0 ? '+' : ''}${e.attackBonus}`
+            : '';
+        const damageLine = formatDamageParts(entryDamageParts(e));
+        return `${e.name}${offense}${damageLine ? ` — ${damageLine}` : ''}`;
+      };
+
+      /*
+       * Multiattack writes out the routine it stands for.
+       *
+       * Same bargain as above, just repeated: the lines are reference, not
+       * results. One click saves the DM reading the sentence and clicking
+       * Beak then Claws themselves, and leaves them with every bonus and
+       * damage expression in front of them, in the order the attacks are
+       * made. A wording that names none of the creature's own actions gets
+       * the plain line it has always had.
+       */
+      const actions = actor.statBlock?.actions ?? [];
+      const routine = multiattackRoutine(entry, actions);
+      if (routine) {
+        pushLog(
+          `${actor.name} uses ${entry.name} — ${formatRoutine(routine)}`,
+          'info',
+        );
+        for (const swing of routineAttacks(routine, actions)) {
+          pushLog(`↳ ${reference(swing)}`, 'info');
+        }
+        return;
+      }
+
+      pushLog(`${actor.name} uses ${reference(entry)}`, 'info');
     },
     [
       combat.combatants,

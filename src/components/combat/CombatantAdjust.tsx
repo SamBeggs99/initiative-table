@@ -116,6 +116,114 @@ export function CombatantAdjust({
         </p>
       </section>
 
+      {system === 'dnd5e' && (
+        <section className="space-y-1.5">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
+            Legendary resistance
+          </h3>
+          <div className="grid grid-cols-3 gap-2">
+            <label className="block text-xs text-muted">
+              Per day
+              <NumberField
+                min={0}
+                max={10}
+                className="field mt-0.5 w-full py-1 font-mono-stats tabular-nums"
+                value={combatant.legendaryResistance.max}
+                onChange={(max) =>
+                  onPatch({
+                    legendaryResistance: {
+                      ...combatant.legendaryResistance,
+                      max,
+                    },
+                  })
+                }
+                onCommit={(max) =>
+                  onPatch({
+                    legendaryResistance: {
+                      max,
+                      used: Math.min(combatant.legendaryResistance.used, max),
+                    },
+                  })
+                }
+              />
+            </label>
+            <label className="block text-xs text-muted">
+              Used
+              <NumberField
+                min={0}
+                max={combatant.legendaryResistance.max}
+                className="field mt-0.5 w-full py-1 font-mono-stats tabular-nums"
+                value={combatant.legendaryResistance.used}
+                onChange={(used) =>
+                  onPatch({
+                    legendaryResistance: {
+                      ...combatant.legendaryResistance,
+                      used,
+                    },
+                  })
+                }
+              />
+            </label>
+          </div>
+          <p className="text-[11px] leading-snug text-muted">
+            Set Per day above zero to give a creature the pip when its trait is
+            worded in a way the sheet could not read.
+          </p>
+        </section>
+      )}
+
+      {system === 'dnd5e' && combatant.legendaryActions.max > 0 && (
+        <section className="space-y-1.5">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
+            Legendary actions
+          </h3>
+          <div className="grid grid-cols-3 gap-2">
+            <label className="block text-xs text-muted">
+              Per round
+              <NumberField
+                min={0}
+                max={10}
+                className="field mt-0.5 w-full py-1 font-mono-stats tabular-nums"
+                value={combatant.legendaryActions.max}
+                onChange={(max) =>
+                  onPatch({
+                    legendaryActions: { ...combatant.legendaryActions, max },
+                  })
+                }
+                onCommit={(max) =>
+                  onPatch({
+                    legendaryActions: {
+                      max,
+                      // Spending four and then being told the cap is three
+                      // must not leave a negative pool behind.
+                      used: Math.min(combatant.legendaryActions.used, max),
+                    },
+                  })
+                }
+              />
+            </label>
+            <label className="block text-xs text-muted">
+              Used
+              <NumberField
+                min={0}
+                max={combatant.legendaryActions.max}
+                className="field mt-0.5 w-full py-1 font-mono-stats tabular-nums"
+                value={combatant.legendaryActions.used}
+                onChange={(used) =>
+                  onPatch({
+                    legendaryActions: { ...combatant.legendaryActions, used },
+                  })
+                }
+              />
+            </label>
+          </div>
+          <p className="text-[11px] leading-snug text-muted">
+            Spent between turns and refilled at the start of this creature's
+            own turn. The LA pip on the row spends them one at a time.
+          </p>
+        </section>
+      )}
+
       {block ? (
         <section className="space-y-1.5">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">

@@ -1,5 +1,6 @@
 import { averageOf } from './dice';
-import type { Ability, StatBlock, System } from '../types';
+import { parseLegendaryCount, parseLimitedUses } from './parse';
+import type { Ability, Entry, StatBlock, System } from '../types';
 import { newHomebrewId, slugifyName } from './bestiary/ids';
 
 export function abilityModifier(score: number): number {
@@ -244,4 +245,89 @@ export const HOMEBREW_EXPORT_WARNING =
 
 export function abilityKeys(): Ability[] {
   return ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+}
+
+/** Whether this creature has a legendary block worth counting at all. */
+export function hasLegendaryActions(
+  block: Pick<StatBlock, 'legendaryActions' | 'legendaryDesc'>,
+): boolean {
+  return block.legendaryActions.length > 0 || !!block.legendaryDesc;
+}
+
+/**
+ * Legendary actions per round: what the DM set, else what the prose says.
+ *
+ * The prose parser only recognises the book's own phrasing and answers 3 to
+ * everything else, so a creature written by hand — or printed with a count
+ * in a sentence shaped differently — quietly ran on three. An explicit
+ * number outranks it, and 0 is a real answer, not a missing one.
+ */
+export function legendaryCountOf(
+  block: Pick<
+    StatBlock,
+    'legendaryActions' | 'legendaryDesc' | 'legendaryActionsPerRound'
+  >,
+): number {
+  if (block.legendaryActionsPerRound != null) {
+    return Math.max(0, Math.floor(block.legendaryActionsPerRound));
+  }
+  if (!hasLegendaryActions(block)) return 0;
+  return parseLegendaryCount(block.legendaryDesc ?? '');
+}
+
+/**
+ * How often an action may be used: what the DM set, else what its name says.
+ *
+ * `parseLimitedUses` reads the bracket the book puts in the name. An action
+ * that states its limit in prose instead comes back null, gets no pool, and
+ * shows no pip — a recharge the DM meant to track just is not tracked, and
+ * nothing says so. An explicit entry outranks the name, and an explicit max of
+ * 0 means genuinely unlimited.
+ */
+export function limitedUseOf(
+  entry: Pick<Entry, 'name' | 'desc' | 'limitedUse'>,
+): { name: string; max: number; recharge?: string } | null {
+  const set = entry.limitedUse;
+  if (set) {
+    if (set.max <= 0) return null;
+    return {
+      name: entry.name,
+      max: Math.floor(set.max),
+      ...(set.recharge?.trim() ? { recharge: set.recharge.trim() } : {}),
+    };
+  }
+  const parsed = parseLimitedUses(`${entry.name}. ${entry.desc}`);
+  if (!parsed) return null;
+  return {
+    name: parsed.name ?? entry.name,
+    max: parsed.max,
+    ...(parsed.recharge ? { recharge: parsed.recharge } : {}),
+  };
+}
+
+/** The count off a trait worded "Legendary Resistance (3/Day)", else 0. */
+export function parsedLegendaryResistance(block: Pick<StatBlock, 'traits'>): number {
+  for (const t of block.traits) {
+    const parsed = parseLimitedUses(`${t.name}. ${t.desc}`);
+    if (parsed?.name === 'Legendary Resistance') return parsed.max;
+  }
+  return 0;
+}
+
+/**
+ * Legendary Resistance uses per day: what the DM set, else what the trait says.
+ *
+ * The trait parser wants the book's exact bracket, so a creature whose trait
+ * spells the number out in a sentence comes back 0 — and 0 here does not look
+ * like a parse failure, it looks like a creature that simply has none. The pip
+ * never appears and nobody is told why. An explicit number outranks it, and an
+ * explicit 0 is a real answer: a creature that genuinely has no resistance.
+ */
+export function legendaryResistanceCountOf(
+  block: Pick<StatBlock, 'traits' | 'legendaryResistancePerDay'>,
+): number {
+  if (block.legendaryResistancePerDay != null) {
+    return Math.max(0, Math.floor(block.legendaryResistancePerDay));
+  }
+  return parsedLegendaryResistance(block);
 }

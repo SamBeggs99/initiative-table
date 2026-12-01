@@ -6,7 +6,7 @@ import {
   durationFromDesc,
   requirementsFromDesc,
 } from '../../lib/parse';
-import { formatModifier } from '../../lib/statblock-derived';
+import { formatModifier, limitedUseOf } from '../../lib/statblock-derived';
 import type { DamagePart, Entry } from '../../types';
 import { NullableNumberField } from '../ui/NumberField';
 
@@ -26,6 +26,8 @@ interface EntryListEditorProps {
   showDuration?: boolean;
   /** Attack-bonus field (Spell DC belongs on the Spells section). */
   showOffense?: boolean;
+  /** Uses-per-day / recharge pool for each entry. */
+  showLimitedUse?: boolean;
 }
 
 export function EntryListEditor({
@@ -39,6 +41,7 @@ export function EntryListEditor({
   showRequirements,
   showDuration,
   showOffense,
+  showLimitedUse,
 }: EntryListEditorProps) {
   const listRef = useRef<HTMLUListElement>(null);
   const [focusNew, setFocusNew] = useState(false);
@@ -329,6 +332,63 @@ export function EntryListEditor({
                 )}
               </div>
             )}
+
+            {showLimitedUse && (() => {
+              const parsed = limitedUseOf({
+                name: entry.name,
+                desc: entry.desc,
+              });
+              const set = entry.limitedUse;
+              return (
+                <div className="mb-1.5 flex flex-wrap items-end gap-1.5">
+                  <label className="w-[4.5rem] text-[10px] text-muted">
+                    Uses
+                    <NullableNumberField
+                      className="field mt-0.5 w-full py-1 font-mono-stats text-xs tabular-nums"
+                      // Blank defers to the name; an explicit 0 is "no limit",
+                      // which is not the same as having said nothing.
+                      value={set?.max ?? null}
+                      placeholder={parsed ? String(parsed.max) : '—'}
+                      onChange={(n) =>
+                        update(index, {
+                          limitedUse:
+                            n == null
+                              ? undefined
+                              : { max: n, recharge: set?.recharge },
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="w-[6.5rem] text-[10px] text-muted">
+                    Recharge
+                    <input
+                      className="field mt-0.5 w-full py-1 font-mono-stats text-xs tabular-nums"
+                      value={set?.recharge ?? ''}
+                      placeholder={parsed?.recharge ?? '5-6'}
+                      onChange={(e) =>
+                        update(index, {
+                          limitedUse: {
+                            max: set?.max ?? parsed?.max ?? 1,
+                            recharge: e.target.value || undefined,
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                  <span className="mb-1 text-[10px] leading-snug text-muted">
+                    {set
+                      ? set.max <= 0
+                        ? 'No limit.'
+                        : `${set.max}${set.recharge ? `, recharge ${set.recharge}` : ' per day'}.`
+                      : parsed
+                        ? `Read from the name: ${parsed.max}${
+                            parsed.recharge ? `, recharge ${parsed.recharge}` : ' per day'
+                          }.`
+                        : 'Unlimited — the name states no pool.'}
+                  </span>
+                </div>
+              );
+            })()}
 
             {showRequirements && (
               <div className="mb-1.5 space-y-1">

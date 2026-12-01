@@ -11,7 +11,12 @@ import {
   exportCreatureJson,
   formatAbilityScore,
   HOMEBREW_EXPORT_WARNING,
+  hasLegendaryActions,
   hpAvgFromHitDice,
+  legendaryCountOf,
+  legendaryResistanceCountOf,
+  limitedUseOf,
+  parsedLegendaryResistance,
   proficiencyBonusFromCr,
 } from './statblock-derived';
 import { parseStatBlockText } from './statblock-import';
@@ -116,5 +121,206 @@ describe('abilities per system', () => {
       // or a synced creature would change the moment it is opened.
       expect(score).toBe(pf2eModToScore(mod));
     }
+  });
+});
+
+describe('legendary actions per round', () => {
+  const legendary = (over: Partial<Parameters<typeof legendaryCountOf>[0]> = {}) => ({
+    legendaryActions: [{ name: 'Tail Attack', desc: 'The dragon makes a tail attack.' }],
+    legendaryDesc: undefined,
+    legendaryActionsPerRound: undefined,
+    ...over,
+  });
+
+  it('counts nothing for a creature with no legendary block', () => {
+    const plain = { legendaryActions: [], legendaryDesc: undefined };
+    expect(hasLegendaryActions(plain)).toBe(false);
+    expect(legendaryCountOf(plain)).toBe(0);
+  });
+
+  it('reads the count out of the book wording', () => {
+    expect(
+      legendaryCountOf(
+        legendary({
+          legendaryDesc:
+            'The dragon can take 3 legendary actions, choosing from the options below.',
+        }),
+      ),
+    ).toBe(3);
+    expect(
+      legendaryCountOf(
+        legendary({
+          legendaryDesc: 'The lich can take 1 legendary action at the end of another turn.',
+        }),
+      ),
+    ).toBe(1);
+  });
+
+  it('falls back to three when the prose is not the book wording', () => {
+    // This is the trap the explicit field exists for: a hand-written
+    // description reads as three whatever it actually says.
+    expect(
+      legendaryCountOf(legendary({ legendaryDesc: 'Acts twice between turns.' })),
+    ).toBe(3);
+    expect(legendaryCountOf(legendary())).toBe(3);
+  });
+
+  it('an explicit count beats the prose', () => {
+    expect(
+      legendaryCountOf(
+        legendary({
+          legendaryDesc: 'The dragon can take 3 legendary actions.',
+          legendaryActionsPerRound: 1,
+        }),
+      ),
+    ).toBe(1);
+  });
+
+  it('treats an explicit zero as a real answer, not a missing one', () => {
+    expect(
+      legendaryCountOf(
+        legendary({
+          legendaryDesc: 'The dragon can take 3 legendary actions.',
+          legendaryActionsPerRound: 0,
+        }),
+      ),
+    ).toBe(0);
+  });
+
+  it('an explicit count stands even with no legendary entries yet', () => {
+    expect(
+      legendaryCountOf({
+        legendaryActions: [],
+        legendaryDesc: undefined,
+        legendaryActionsPerRound: 2,
+      }),
+    ).toBe(2);
+  });
+
+  it('never returns a negative or fractional pool', () => {
+    expect(legendaryCountOf(legendary({ legendaryActionsPerRound: -2 }))).toBe(0);
+    expect(legendaryCountOf(legendary({ legendaryActionsPerRound: 2.7 }))).toBe(2);
+  });
+});
+
+describe('legendary resistance per day', () => {
+  const withTraits = (traits: { name: string; desc: string }[], over = {}) => ({
+    traits,
+    legendaryResistancePerDay: undefined,
+    ...over,
+  });
+
+  it('reads the bracket the book puts in the trait name', () => {
+    const block = withTraits([
+      { name: 'Legendary Resistance (3/Day)', desc: 'If it fails a save, it can succeed instead.' },
+    ]);
+    expect(parsedLegendaryResistance(block)).toBe(3);
+    expect(legendaryResistanceCountOf(block)).toBe(3);
+  });
+
+  it('comes out zero when the trait says it in words — the silent case', () => {
+    // Nothing is wrong on screen: the creature just quietly has no resistance.
+    const block = withTraits([
+      { name: 'Legendary Resistance', desc: 'Three times a day it can turn a failed save into a success.' },
+    ]);
+    expect(parsedLegendaryResistance(block)).toBe(0);
+    expect(legendaryResistanceCountOf(block)).toBe(0);
+  });
+
+  it('an explicit count rescues exactly that case', () => {
+    const block = withTraits(
+      [{ name: 'Legendary Resistance', desc: 'Three times a day…' }],
+      { legendaryResistancePerDay: 3 },
+    );
+    expect(legendaryResistanceCountOf(block)).toBe(3);
+  });
+
+  it('an explicit count beats a bracket that disagrees', () => {
+    const block = withTraits(
+      [{ name: 'Legendary Resistance (3/Day)', desc: '' }],
+      { legendaryResistancePerDay: 1 },
+    );
+    expect(legendaryResistanceCountOf(block)).toBe(1);
+  });
+
+  it('an explicit zero means a creature that really has none', () => {
+    const block = withTraits(
+      [{ name: 'Legendary Resistance (3/Day)', desc: '' }],
+      { legendaryResistancePerDay: 0 },
+    );
+    expect(legendaryResistanceCountOf(block)).toBe(0);
+  });
+
+  it('is zero for a creature with no such trait', () => {
+    expect(legendaryResistanceCountOf(withTraits([{ name: 'Keen Smell', desc: '' }]))).toBe(0);
+  });
+});
+
+describe('limitedUseOf', () => {
+  it('reads a recharge range off the name', () => {
+    expect(limitedUseOf({ name: 'Fire Breath (Recharge 5-6)', desc: '' })).toEqual({
+      name: 'Fire Breath (Recharge 5-6)',
+      max: 1,
+      recharge: '5-6',
+    });
+  });
+
+  it('reads a per-day pool off the name', () => {
+    expect(limitedUseOf({ name: 'Frightful Presence (1/Day)', desc: '' })).toEqual({
+      name: 'Frightful Presence (1/Day)',
+      max: 1,
+    });
+  });
+
+  it('finds nothing when the recharge is only described in prose', () => {
+    // The gap the explicit field exists for — no pool, no pip, no warning.
+    expect(
+      limitedUseOf({
+        name: 'Fire Breath',
+        desc: "It can't use this again until it recharges on a 5 or 6.",
+      }),
+    ).toBeNull();
+  });
+
+  it('an explicit entry rescues that action', () => {
+    expect(
+      limitedUseOf({
+        name: 'Fire Breath',
+        desc: 'Recharges on a 5 or 6.',
+        limitedUse: { max: 1, recharge: '5-6' },
+      }),
+    ).toEqual({ name: 'Fire Breath', max: 1, recharge: '5-6' });
+  });
+
+  it('an explicit entry beats the name', () => {
+    expect(
+      limitedUseOf({
+        name: 'Fire Breath (Recharge 5-6)',
+        desc: '',
+        limitedUse: { max: 3 },
+      }),
+    ).toEqual({ name: 'Fire Breath (Recharge 5-6)', max: 3 });
+  });
+
+  it('an explicit zero means unlimited, even when the name looks limited', () => {
+    expect(
+      limitedUseOf({
+        name: 'Fire Breath (Recharge 5-6)',
+        desc: '',
+        limitedUse: { max: 0 },
+      }),
+    ).toBeNull();
+  });
+
+  it('ignores a blank recharge string rather than tracking an empty one', () => {
+    expect(
+      limitedUseOf({ name: 'Smite', desc: '', limitedUse: { max: 2, recharge: '  ' } }),
+    ).toEqual({ name: 'Smite', max: 2 });
+  });
+
+  it('keeps the canonical name for Legendary Resistance', () => {
+    expect(
+      limitedUseOf({ name: 'Legendary Resistance (3/Day)', desc: '' })?.name,
+    ).toBe('Legendary Resistance');
   });
 });

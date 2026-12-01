@@ -7,6 +7,12 @@ const CreatureEditor = lazy(() =>
     default: m.CreatureEditor,
   })),
 );
+
+const AddToCombatDialog = lazy(() =>
+  import('./combat/AddToCombatDialog').then((m) => ({
+    default: m.AddToCombatDialog,
+  })),
+);
 import {
   buildCombatantsFromStatBlock,
   ensureBundledSeeded,
@@ -67,6 +73,7 @@ export function BestiaryPanel() {
   const [bestiaryReady, setBestiaryReady] = useState(false);
   const [portraitOpen, setPortraitOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [addDraft, setAddDraft] = useState<StatBlock | null>(null);
   const autoSyncRef = useRef(false);
 
   const adapter = campaign ? getSystemAdapter(campaign.system) : null;
@@ -221,6 +228,11 @@ export function BestiaryPanel() {
   const addSelected = () => {
     if (!selected) return;
     addCreature(selected.creature, quantity);
+  };
+
+  const openAddDialog = (creature: StatBlock) => {
+    setSheetOpen(false);
+    setAddDraft(creature);
   };
 
   const toNpc = () => {
@@ -430,6 +442,14 @@ export function BestiaryPanel() {
                 )}
               </p>
             </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-accent"
+              title="Roll or type hit points, saves and initiative bonus before adding"
+              onClick={() => openAddDialog(selected.creature)}
+            >
+              Add…
+            </button>
             <button type="button" className="btn btn-sm btn-ghost" onClick={toNpc}>
               To NPC
             </button>
@@ -492,6 +512,13 @@ export function BestiaryPanel() {
           onClose={() => setSheetOpen(false)}
           footer={
             <>
+              <button
+                type="button"
+                className="btn btn-sm btn-accent"
+                onClick={() => openAddDialog(selected.creature)}
+              >
+                Add…
+              </button>
               <button
                 type="button"
                 className="btn btn-sm btn-ghost"
@@ -565,6 +592,39 @@ export function BestiaryPanel() {
             void refreshStats();
           }}
         />
+        </LazyOverlay>
+      )}
+
+      {addDraft && (
+        <LazyOverlay>
+          <AddToCombatDialog
+            creature={addDraft}
+            system={campaign.system}
+            defaultQuantity={quantity}
+            onClose={() => setAddDraft(null)}
+            onAdd={({ block, quantity: count, hpEntry, nameOverride }) => {
+              const combatants = buildCombatantsFromStatBlock(block, {
+                quantity: count,
+                hpMode: settings.hpRollMode,
+                hpEntry,
+                nameOverride,
+              });
+              for (const c of combatants) addCombatant(c);
+              const label = nameOverride || block.name;
+              pushToast(
+                `${label}${count > 1 ? ` ×${count}` : ''} added to combat`,
+              );
+              if (hpEntry.kind === 'rolled') {
+                pushLog(
+                  `${label} entered on rolled HP (${hpEntry.expr}): ${combatants
+                    .map((c) => c.maxHp)
+                    .join(', ')}`,
+                  'system',
+                );
+              }
+              setAddDraft(null);
+            }}
+          />
         </LazyOverlay>
       )}
 

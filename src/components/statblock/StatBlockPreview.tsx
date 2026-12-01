@@ -250,6 +250,14 @@ export function StatBlockPreview({
             </span>
           </div>
         )}
+        {block.initiativeBonus != null && block.initiativeBonus !== 0 && (
+          <div>
+            <span className="text-muted">Initiative </span>
+            <span className="font-mono-stats tabular-nums text-text">
+              {formatModifier(block.initiativeBonus)} on top of Dex
+            </span>
+          </div>
+        )}
         {Object.keys(block.skills).length > 0 && (
           <div>
             <span className="text-muted">Skills </span>

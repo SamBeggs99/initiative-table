@@ -1,6 +1,6 @@
 import { rollWithAdvantage } from '../../lib/dice';
 import { encounterDifficulty } from '../../lib/encounter';
-import { abilityModFromCombatant } from '../../lib/combat';
+import { initiativeModFromCombatant } from '../../lib/combat';
 import type { Combatant } from '../../types';
 import type {
   BudgetMonster,
@@ -36,7 +36,7 @@ export const dnd5eAdapter: SystemAdapter = {
   },
 
   initiative(c: Combatant): number {
-    return rollWithAdvantage(abilityModFromCombatant(c, 'dex'), 'flat').total;
+    return rollWithAdvantage(initiativeModFromCombatant(c), 'flat').total;
   },
   initiativeIsRolled: true,
 

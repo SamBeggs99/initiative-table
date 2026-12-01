@@ -4,6 +4,8 @@ import {
   resistanceTier,
   rollAbilitySave,
 } from '../../lib/combat';
+import { PF2E_SAVE_ABILITY, type Pf2eSaveKey } from '../../lib/statblock-saves';
+import { selectActiveCampaign, useStore } from '../../store';
 import type { Ability, Combatant } from '../../types';
 import { NumberField } from '../ui/NumberField';
 
@@ -18,6 +20,28 @@ interface SaveRow {
 
 const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
+/**
+ * Pathfinder files its three saves under con / dex / wis, so the picker is the
+ * same six entries either way — but a PF2e DM is looking for "Reflex", not
+ * "DEX", and the three abilities that are not saves have no business being
+ * offered on a PF2e sheet.
+ */
+const PF2E_LABELS: Record<Pf2eSaveKey, string> = {
+  fortitude: 'Fortitude',
+  reflex: 'Reflex',
+  will: 'Will',
+};
+
+function saveOptions(pf2e: boolean): { ability: Ability; label: string }[] {
+  if (!pf2e) {
+    return ABILITIES.map((a) => ({ ability: a, label: a.toUpperCase() }));
+  }
+  return (Object.keys(PF2E_SAVE_ABILITY) as Pf2eSaveKey[]).map((key) => ({
+    ability: PF2E_SAVE_ABILITY[key],
+    label: PF2E_LABELS[key],
+  }));
+}
+
 export function BulkSaveDialog({
   combatants,
   onApply,
@@ -27,6 +51,8 @@ export function BulkSaveDialog({
   onApply: (results: { combatantId: string; damage: number }[]) => void;
   onClose: () => void;
 }) {
+  const campaign = useStore(selectActiveCampaign);
+  const options = saveOptions(campaign?.system === 'pf2e');
   const [dc, setDc] = useState(15);
   const [ability, setAbility] = useState<Ability>('dex');
   const [damage, setDamage] = useState(0);
@@ -101,9 +127,9 @@ export function BulkSaveDialog({
                 value={ability}
                 onChange={(e) => setAbility(e.target.value as Ability)}
               >
-                {ABILITIES.map((a) => (
-                  <option key={a} value={a}>
-                    {a.toUpperCase()}
+                {options.map((o) => (
+                  <option key={o.ability} value={o.ability}>
+                    {o.label}
                   </option>
                 ))}
               </select>

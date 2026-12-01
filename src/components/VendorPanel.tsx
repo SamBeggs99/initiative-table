@@ -77,7 +77,7 @@ export function VendorPanel() {
         {vendors.length === 0 ? (
           <li className="text-muted">
             {(campaign.vendors ?? []).length === 0
-              ? 'No shops yet. Add the smith, the apothecary, the fence.'
+              ? 'No shops yet — add the smith, the apothecary, the fence. Each keeps its own wares, what is left on the shelf, and what the party has spent there.'
               : 'No matches.'}
           </li>
         ) : (

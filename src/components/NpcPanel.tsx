@@ -534,7 +534,9 @@ export function NpcPanel() {
       <ul className="max-h-48 min-h-0 space-y-0.5 overflow-auto text-sm">
         {results.length === 0 ? (
           <li className="text-muted">
-            {campaign.npcs.length === 0 ? 'No NPCs yet.' : 'No matches.'}
+            {campaign.npcs.length === 0
+              ? 'No NPCs yet — recurring allies, rivals, and named creatures live here.'
+              : 'No matches.'}
           </li>
         ) : (
           results.map((npc) => {

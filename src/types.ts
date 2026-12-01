@@ -26,6 +26,18 @@ export interface Entry {
    */
   extraDamage?: DamagePart[];
   /**
+   * How often this action can be used, when the name does not say.
+   *
+   * The pool is otherwise read out of the name — "Fire Breath (Recharge 5-6)",
+   * "Frightful Presence (1/Day)". An action that states the same rule in its
+   * description instead gets no pool and no pip, and there is nothing on
+   * screen to show that tracking was silently skipped. Set here, this wins.
+   *
+   * `max: 0` is a real answer — an action with no limit at all, said out loud
+   * so a name that merely looks limited cannot put the pool back.
+   */
+  limitedUse?: { max: number; recharge?: string };
+  /**
    * Special conditions to use the ability (PF2e Requirements, 5e triggers,
    * “only while bloodied”, etc.). Empty/undefined = none.
    */
@@ -126,6 +138,24 @@ export interface StatBlock {
   bonusActions: Entry[];
   reactions: Entry[];
   legendaryDesc?: string;
+  /**
+   * How many legendary actions this creature spends per round.
+   *
+   * The count is otherwise read out of `legendaryDesc` prose, which works
+   * for a book creature and silently falls back to 3 for everyone else —
+   * a homebrew lieutenant meant to take one was handed three, and the sheet
+   * gave no sign of it. Set here, this wins over the prose.
+   */
+  legendaryActionsPerRound?: number;
+  /**
+   * How many times a day this creature can refuse a failed save.
+   *
+   * Otherwise read off a trait worded exactly "Legendary Resistance (3/Day)".
+   * A trait that says the same thing in other words matches nothing and the
+   * count comes out 0, which does not read as an error — the pip simply never
+   * appears and the resistance is quietly gone. Set here, this wins.
+   */
+  legendaryResistancePerDay?: number;
   legendaryActions: Entry[];
   /**
    * Catalog spells attached to this creature. Listed on the sheet and opened

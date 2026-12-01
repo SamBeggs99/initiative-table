@@ -3,6 +3,9 @@ import {
   abilityBonusOf,
   formatAbility,
   formatModifier,
+  hasLegendaryActions,
+  legendaryCountOf,
+  legendaryResistanceCountOf,
   proficiencyBonusFromCr,
 } from '../../lib/statblock-derived';
 import { entryDamageParts, formatDamageParts } from '../../lib/damage-types';
@@ -16,6 +19,7 @@ import {
 import type { StatBlockFormModel } from '../../systems';
 import type { Ability, Entry, StatBlock } from '../../types';
 import { canonicalSkillName } from '../../lib/statblock-skills';
+import { formatRoutine, multiattackRoutine } from '../../lib/multiattack';
 import { AbilityBonusNudge } from './AbilityBonusNudge';
 import { DefenseTraitRow } from './DefenseTraitChips';
 import { CreatureSpellList } from './CreatureSpellList';
@@ -27,6 +31,7 @@ function EntryBlock({
   actionCosts,
   showActionCosts,
   live,
+  routineActions,
 }: {
   title: string;
   entries: Entry[];
@@ -36,6 +41,11 @@ function EntryBlock({
     remaining: number;
     onUse: (entry: Entry, cost: ActionCost) => void;
   };
+  /**
+   * The creature's own actions, so a Multiattack in this block can be read
+   * as the routine it stands for. Only the Actions block needs them.
+   */
+  routineActions?: Entry[];
 }) {
   if (entries.length === 0) return null;
   return (
@@ -61,8 +71,14 @@ function EntryBlock({
           const offense = formatEntryOffense(e);
           const req = e.requirements?.trim();
           const time = e.duration?.trim();
+          const routine = routineActions
+            ? multiattackRoutine(e, routineActions)
+            : null;
+          // Multiattack has no damage of its own, so it never qualified for a
+          // Use button — the one action where a click now saves the most.
           const canUse =
-            live != null && (showActionCosts || damageParts.length > 0);
+            live != null &&
+            (showActionCosts || damageParts.length > 0 || routine != null);
 
           return (
             <li key={`${title}-${e.name}`} className="flex gap-2">
@@ -85,6 +101,11 @@ function EntryBlock({
                 {dmg && (
                   <span className="ml-1.5 font-mono-stats text-[11px] tabular-nums text-damage">
                     {dmg}
+                  </span>
+                )}
+                {routine && (
+                  <span className="ml-1.5 font-mono-stats text-[11px] tabular-nums text-accent">
+                    {formatRoutine(routine)}
                   </span>
                 )}{' '}
                 {time && (
@@ -250,6 +271,15 @@ export function StatBlockPreview({
             </span>
           </div>
         )}
+        {form.showLegendaryResistance &&
+          legendaryResistanceCountOf(block) > 0 && (
+            <div>
+              <span className="text-muted">Legendary Resistance </span>
+              <span className="font-mono-stats tabular-nums text-text">
+                {legendaryResistanceCountOf(block)}/day
+              </span>
+            </div>
+          )}
         {block.initiativeBonus != null && block.initiativeBonus !== 0 && (
           <div>
             <span className="text-muted">Initiative </span>
@@ -338,6 +368,7 @@ export function StatBlockPreview({
         showActionCosts={showCosts}
         actionCosts={costs}
         live={liveActions}
+        routineActions={block.actions}
       />
       <EntryBlock title="Bonus Actions" entries={block.bonusActions} />
       <EntryBlock
@@ -356,12 +387,15 @@ export function StatBlockPreview({
         }
         live={liveActions}
       />
-      {form.showLegendaryBlock && (
+      {form.showLegendaryBlock && hasLegendaryActions(block) && (
         <>
           {block.legendaryDesc && (
             <p className="mt-3 text-xs text-muted">{block.legendaryDesc}</p>
           )}
-          <EntryBlock title="Legendary Actions" entries={block.legendaryActions} />
+          <EntryBlock
+            title={`Legendary Actions (${legendaryCountOf(block)}/round)`}
+            entries={block.legendaryActions}
+          />
         </>
       )}
     </article>

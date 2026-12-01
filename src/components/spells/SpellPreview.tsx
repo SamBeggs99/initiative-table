@@ -1,8 +1,88 @@
+import { useEffect, useState } from 'react';
 import { actionCostGlyph } from '../../lib/pf2e-actions';
 import { spellLevelLabel } from '../../lib/spells';
 import { formatModifier } from '../../lib/statblock-derived';
 import { spellOffenseKind } from '../../lib/creature-spells';
+import { castLevels, upcastAt } from '../../lib/spell-upcast';
 import type { Spell } from '../../types';
+
+const ORDINALS = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
+
+/**
+ * Cast this spell at a higher level and watch the dice follow.
+ *
+ * Only shown when the spell states a rule we can actually compute — "1d6 for
+ * each slot level above 3rd" and the like. Magic Missile gains darts and Aid
+ * gains flat hit points; those print their prose and no picker, because a
+ * confidently wrong number on a spell sheet is worse than no number at all.
+ */
+function UpcastPicker({ spell }: { spell: Spell }) {
+  const [level, setLevel] = useState(Math.max(1, spell.level));
+
+  // A different spell in the same modal starts at its own level again.
+  useEffect(() => {
+    setLevel(Math.max(1, spell.level));
+  }, [spell.id, spell.level]);
+
+  const at = upcastAt(spell, level);
+  if (!at) return null;
+
+  const levels = castLevels(spell);
+  if (levels.length < 2) return null;
+
+  const rankWord = spell.system === 'pf2e' ? 'Rank' : 'Cast at';
+
+  /*
+   * Two shapes, because not every spell prints a number to add to.
+   *
+   * Fireball prints 8d6, so the headline is the whole sum and the increment
+   * goes in the aside as working. Cure Wounds heals "1d8 + your modifier",
+   * which is not damage and never parses, so the only honest number is what
+   * the upcast adds — and repeating it in an aside would say it twice.
+   */
+  const total = at.total;
+  const line = total ?? at.added;
+  const tail = total && at.steps > 0 ? `${ORDINALS[level] ?? level} — ${at.added} over base` : null;
+
+  return (
+    <div className="mt-3 border-t border-border pt-2">
+      <div
+        className="flex flex-wrap items-center gap-1"
+        role="group"
+        aria-label="Cast level"
+      >
+        <span className="mr-1 text-[11px] uppercase tracking-wider text-muted">
+          {rankWord}
+        </span>
+        {levels.map((l) => (
+          <button
+            key={l}
+            type="button"
+            aria-pressed={l === level}
+            className={`pip font-mono-stats tabular-nums ${
+              l === level ? 'pip-on' : ''
+            }`}
+            onClick={() => setLevel(l)}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+      {line ? (
+        <p className="mt-1.5 font-mono-stats text-sm tabular-nums text-text">
+          <span className="text-muted">{total ? 'Damage ' : 'Extra '}</span>
+          {line}
+          {at.type ? ` ${at.type}` : ''}
+          {tail && <span className="ml-2 text-[11px] text-muted">{tail}</span>}
+        </p>
+      ) : (
+        <p className="mt-1.5 text-[11px] text-muted">
+          Pick a higher slot to see what it adds.
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function SpellPreview({
   spell,
@@ -106,6 +186,7 @@ export function SpellPreview({
       </dl>
 
       <p className="mt-3 whitespace-pre-wrap text-sm text-text">{spell.desc}</p>
+      <UpcastPicker spell={spell} />
       {(spell.higherLevel || spell.pf2e?.heighten) && (
         <p className="mt-2 text-sm text-muted">
           <span className="font-semibold text-text">

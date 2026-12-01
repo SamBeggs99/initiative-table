@@ -36,7 +36,9 @@ import {
 } from './DefenseTraitChips';
 import { CreatureSpellPicker } from './CreatureSpellPicker';
 import { StatBlockPreview } from './StatBlockPreview';
-import { NumberField } from '../ui/NumberField';
+import { NullableNumberField, NumberField } from '../ui/NumberField';
+import { parseLegendaryCount } from '../../lib/parse';
+import { parsedLegendaryResistance } from '../../lib/statblock-derived';
 
 export type EditorMode = 'new' | 'clone' | 'import' | 'edit';
 
@@ -848,6 +850,7 @@ export function CreatureEditor({
 
             <EntryListEditor
               label="Traits"
+              showLimitedUse
               entries={draft.traits}
               onChange={(traits) => patch({ traits })}
               showDuration
@@ -861,6 +864,7 @@ export function CreatureEditor({
             />
             <EntryListEditor
               label="Actions"
+              showLimitedUse
               entries={draft.actions}
               onChange={(actions) => patch({ actions })}
               showActionCosts={form.showPf2eBlock}
@@ -885,6 +889,7 @@ export function CreatureEditor({
             />
             <EntryListEditor
               label="Bonus actions"
+              showLimitedUse
               entries={draft.bonusActions}
               onChange={(bonusActions) => patch({ bonusActions })}
               showDamage
@@ -894,6 +899,7 @@ export function CreatureEditor({
             />
             <EntryListEditor
               label="Reactions"
+              showLimitedUse
               entries={draft.reactions}
               onChange={(reactions) => patch({ reactions })}
               showRequirements
@@ -907,10 +913,24 @@ export function CreatureEditor({
                   Legendary
                 </h3>
                 {form.showLegendaryResistance && (
-                  <p className="text-[11px] text-muted">
-                    Put Legendary Resistance in Traits as “Legendary Resistance (3/Day)” — combat
-                    hydration reads it from there.
-                  </p>
+                  <label className="block text-xs text-muted">
+                    Legendary Resistance per day
+                    <NullableNumberField
+                      min={0}
+                      max={10}
+                      className="mt-0.5 w-full rounded border border-border bg-panel-2 px-2 py-1 font-mono-stats tabular-nums text-text"
+                      placeholder={String(parsedLegendaryResistance(draft))}
+                      value={draft.legendaryResistancePerDay ?? null}
+                      onChange={(n) =>
+                        patch({ legendaryResistancePerDay: n ?? undefined })
+                      }
+                    />
+                    <span className="text-[11px] leading-snug text-muted">
+                      Empty reads a trait worded exactly “Legendary Resistance
+                      (3/Day)”. Phrase it any other way and the count comes out
+                      zero and the pip never appears — so set it here instead.
+                    </span>
+                  </label>
                 )}
                 <label className="block text-xs text-muted">
                   Legendary description
@@ -921,6 +941,27 @@ export function CreatureEditor({
                       patch({ legendaryDesc: e.target.value || undefined })
                     }
                   />
+                </label>
+                <label className="block text-xs text-muted">
+                  Legendary actions per round
+                  <NullableNumberField
+                    min={0}
+                    max={10}
+                    className="mt-0.5 w-full rounded border border-border bg-panel-2 px-2 py-1 font-mono-stats tabular-nums text-text"
+                    placeholder={String(
+                      parseLegendaryCount(draft.legendaryDesc ?? ''),
+                    )}
+                    value={draft.legendaryActionsPerRound ?? null}
+                    onChange={(n) =>
+                      patch({ legendaryActionsPerRound: n ?? undefined })
+                    }
+                  />
+                  <span className="text-[11px] leading-snug text-muted">
+                    How many it spends between turns. Empty reads the count out
+                    of the description above, which only recognises the book's
+                    own wording and answers 3 to anything else — so set it here
+                    for a creature you wrote.
+                  </span>
                 </label>
                 <EntryListEditor
                   label="Legendary actions"

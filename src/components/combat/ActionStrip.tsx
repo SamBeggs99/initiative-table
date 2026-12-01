@@ -1,6 +1,11 @@
 import { formatEntryDamageLine } from '../../lib/damage-types';
 import { formatEntryOffense } from '../../lib/parse';
 import {
+  formatRoutine,
+  multiattackRoutine,
+  routineTotal,
+} from '../../lib/multiattack';
+import {
   actionCostGlyph,
   actionCostLabel,
   resolveActionCost,
@@ -48,6 +53,9 @@ export function ActionStrip({
         const offense = formatEntryOffense(a);
         const req = a.requirements?.trim();
         const time = a.duration?.trim();
+        // Multiattack carries no bonus or damage of its own, so the chip read
+        // as one that did nothing. The ×N says a click writes a whole routine.
+        const routine = multiattackRoutine(a, actions);
         return (
           <button
             key={a.name}
@@ -65,9 +73,11 @@ export function ActionStrip({
               // click resolves the attack rather than just dealing damage.
               a.attackBonus != null
                 ? `Click: roll ${offense} against each target's AC, then damage the hits`
-                : dmg
-                  ? 'Click: roll damage on every selected target'
-                  : 'Click: log the action'
+                : routine
+                  ? `Click: write out ${formatRoutine(routine)}`
+                  : dmg
+                    ? 'Click: roll damage on every selected target'
+                    : 'Click: log the action'
             }${a.desc ? `\n\n${a.desc}` : ''}`}
             onClick={() => onUse(a, cost)}
           >
@@ -79,6 +89,14 @@ export function ActionStrip({
               </>
             )}
             <span className="font-sans text-[10px] font-semibold">{a.name}</span>
+            {routine && (
+              <span
+                className="ml-1 text-[9px] tabular-nums text-accent"
+                aria-label={`Runs ${formatRoutine(routine)}`}
+              >
+                ×{routineTotal(routine)}
+              </span>
+            )}
             {offense && (
               <span className="ml-1 text-[9px] tabular-nums text-text">{offense}</span>
             )}

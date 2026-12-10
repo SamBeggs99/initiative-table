@@ -1,4 +1,5 @@
-import { lazy, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { lazyRetry } from '../lib/lazy-retry';
 import { LazyOverlay } from './ui/LazyOverlay';
 import { PromptDialog } from './ui/AskDialog';
 import { selectActiveCampaign, useStore } from '../store';
@@ -16,7 +17,7 @@ import {
   type TotalsRow,
 } from '../lib/vendors';
 
-const ShopDialog = lazy(() =>
+const ShopDialog = lazyRetry(() =>
   import('./vendors/ShopDialog').then((m) => ({ default: m.ShopDialog })),
 );
 

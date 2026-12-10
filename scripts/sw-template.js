@@ -32,9 +32,18 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(SHELL_CACHE);
       // Individually, so one 404 cannot fail the whole install.
       await Promise.all(
-        PRECACHE.map((url) =>
-          cache.add(new Request(url, { cache: 'reload' })).catch(() => {}),
-        ),
+        PRECACHE.map(async (url) => {
+          try {
+            const res = await fetch(new Request(url, { cache: 'reload' }));
+            // Not cache.add: it stores any 200, including the SPA fallback's
+            // index.html for a chunk the host no longer has.
+            if (res.ok && (url === '/' || url.endsWith('.html') || !isHtml(res))) {
+              await cache.put(url, res);
+            }
+          } catch {
+            /* offline during install: fill on demand later */
+          }
+        }),
       );
       await self.skipWaiting();
     })(),
@@ -62,6 +71,17 @@ self.addEventListener('message', (event) => {
 /** Vite emits content-hashed filenames, so those are safe to keep forever. */
 function isImmutable(url) {
   return /\/assets\/.+-[A-Za-z0-9_-]{8,}\.(js|css)$/.test(url.pathname);
+}
+
+/*
+ * A missing chunk does not 404 on an SPA host: the catch-all rewrite in
+ * _redirects answers with index.html and a 200. Caching that "forever" under
+ * the chunk's hashed URL left the panel broken on this device until the next
+ * deploy, even once the file was back. An HTML body is never a valid chunk,
+ * so it is neither stored nor served from cache.
+ */
+function isHtml(res) {
+  return (res.headers.get('content-type') ?? '').includes('text/html');
 }
 
 function isFont(url) {
@@ -112,9 +132,9 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         const cached = await caches.match(request, MATCH_OPTS);
-        if (cached) return cached;
+        if (cached && !isHtml(cached)) return cached;
         const fresh = await fetch(request);
-        if (fresh.ok) {
+        if (fresh.ok && !isHtml(fresh)) {
           const cache = await caches.open(RUNTIME_CACHE);
           cache.put(request, fresh.clone());
         }

@@ -36,6 +36,7 @@ import { ConfirmDialog } from './ui/AskDialog';
 import { HeroPointPips } from './combat/HeroPointPips';
 import { PortraitField, PortraitThumb } from './ui/Portrait';
 import { NumberField } from './ui/NumberField';
+import { useDialog } from './ui/useDialog';
 
 function PartyHpField({
   memberId,
@@ -244,6 +245,7 @@ function LevelUpDialog({
     updateSlots: boolean;
   }) => void;
 }) {
+  const dialog = useDialog({ onClose });
   const [acAfter, setAcAfter] = useState(member.ac);
   const [maxHpAfter, setMaxHpAfter] = useState(member.maxHp);
   const [note, setNote] = useState('');
@@ -253,7 +255,7 @@ function LevelUpDialog({
   const pb = proficiencyBonusForLevel(nextLevel);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4">
+    <div {...dialog} role="dialog" aria-modal="true" aria-label="Level up" className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4">
       <div className="my-8 w-full max-w-sm card p-4 shadow-2xl">
         <h3 className="mb-1 text-sm font-semibold text-text">
           Level up — {member.name}
@@ -344,6 +346,7 @@ function SheetForm({
   onSave: (m: PartyMember) => void;
   onCancel: () => void;
 }) {
+  const dialog = useDialog({ onClose: onCancel });
   const [draft, setDraft] = useState(() => structuredClone(member));
   // A Pathfinder sheet prints "Dex +2" and never a score. Storage keeps a
   // score either way; the style only decides what the DM reads and types, and
@@ -356,7 +359,7 @@ function SheetForm({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4">
+    <div {...dialog} role="dialog" aria-modal="true" aria-label="Character sheet" className="fixed inset-0 z-40 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4">
       <div className="my-4 w-full max-w-lg card p-4 shadow-2xl">
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-text">Character sheet</h3>
@@ -554,6 +557,7 @@ function ImportDialog({
   onClose: () => void;
   onCommit: (member: PartyMember) => void;
 }) {
+  const dialog = useDialog({ onClose });
   const abilityStyle = getSystemAdapter(system).statBlockForm.abilityStyle;
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -564,7 +568,7 @@ function ImportDialog({
   } | null>(null);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4">
+    <div {...dialog} role="dialog" aria-modal="true" aria-label="Import character" className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4">
       <div className="my-4 w-full max-w-lg card p-4 shadow-2xl">
         <h3 className="mb-2 text-sm font-semibold text-text">
           {kind === 'ddb' ? 'Import D&D Beyond (paste)' : 'Import Pathbuilder 2e'}

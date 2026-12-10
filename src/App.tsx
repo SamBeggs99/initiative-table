@@ -1,4 +1,5 @@
-import { lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { lazyRetry } from './lib/lazy-retry';
 import { LazyOverlay } from './components/ui/LazyOverlay';
 import { BestiaryPanel } from './components/BestiaryPanel';
 import { SpellsPanel } from './components/SpellsPanel';
@@ -42,25 +43,25 @@ import {
 } from './store';
 
 // Split out of the entry chunk: none of these are on screen at boot.
-const CampaignManager = lazy(() =>
+const CampaignManager = lazyRetry(() =>
   import('./components/CampaignManager').then((m) => ({
     default: m.CampaignManager,
   })),
 );
-const CampaignSettings = lazy(() =>
+const CampaignSettings = lazyRetry(() =>
   import('./components/CampaignSettings').then((m) => ({
     default: m.CampaignSettings,
   })),
 );
-const FirstCampaignWizard = lazy(() =>
+const FirstCampaignWizard = lazyRetry(() =>
   import('./components/FirstCampaignWizard').then((m) => ({
     default: m.FirstCampaignWizard,
   })),
 );
-const DevGallery = lazy(() =>
+const DevGallery = lazyRetry(() =>
   import('./components/DevGallery').then((m) => ({ default: m.DevGallery })),
 );
-const SignOutDialog = lazy(() =>
+const SignOutDialog = lazyRetry(() =>
   import('./components/SignOutDialog').then((m) => ({ default: m.SignOutDialog })),
 );
 
@@ -855,20 +856,33 @@ function TableApp() {
   const [mobilePane, setMobilePane] = useState<MobilePane>('combat');
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardForced, setWizardForced] = useState(false);
-  const combat = useStore(selectActiveCombat);
-  const campaign = useStore(selectActiveCampaign);
-  const campaigns = useStore((s) => s.campaigns);
-  const settings = useStore((s) => s.settings);
-  const sharedScreen = settings.sharedScreen;
+  /*
+   * Primitives only. This component frames the whole table, and it used to
+   * subscribe to the whole combat, campaign and settings objects, so every
+   * hit point, condition and note re-rendered the roster, tracker and log
+   * together. It only needs counts and flags; each of these selectors returns
+   * a number or boolean, so zustand skips the render unless that value moved.
+   */
+  const combatStarted = useStore((s) => selectActiveCombat(s).started);
+  const combatantCount = useStore((s) => selectActiveCombat(s).combatants.length);
+  const hasEnemy = useStore((s) =>
+    selectActiveCombat(s).combatants.some((c) => c.kind !== 'pc'),
+  );
+  const partyCount = useStore((s) => selectActiveCampaign(s)?.party.length ?? 0);
+  const campaignCount = useStore((s) => s.campaigns.length);
+  const onboardingComplete = useStore((s) => s.settings.onboardingComplete);
+  const density = useStore((s) => s.settings.density);
+  const theme = useStore((s) => s.settings.theme);
+  const sharedScreen = useStore((s) => s.settings.sharedScreen);
 
   // First launch: no campaigns and wizard not finished/skipped.
   // Runs after cloud hydrate (this tree only mounts once the gate is ready).
   useEffect(() => {
-    if (campaigns.length === 0 && !settings.onboardingComplete) {
+    if (campaignCount === 0 && !onboardingComplete) {
       setWizardOpen(true);
       setWizardForced(false);
     }
-  }, [campaigns.length, settings.onboardingComplete]);
+  }, [campaignCount, onboardingComplete]);
 
   const openNewCampaignWizard = () => {
     setWizardForced(true);
@@ -880,33 +894,23 @@ function TableApp() {
     setWizardForced(false);
   };
 
-  const hasEnemy = useMemo(
-    () => combat.combatants.some((c) => c.kind !== 'pc'),
-    [combat.combatants],
-  );
-
-  const mode = deriveSessionMode(
-    combat.started,
-    combat.combatants.length,
-    campaign?.party.length ?? 0,
-    hasEnemy,
-  );
+  const mode = deriveSessionMode(combatStarted, combatantCount, partyCount, hasEnemy);
 
   useEffect(() => {
-    document.documentElement.dataset.density = settings.density;
-    document.documentElement.dataset.theme = settings.theme;
+    document.documentElement.dataset.density = density;
+    document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.shared = sharedScreen ? 'true' : 'false';
     document.documentElement.dataset.session = mode;
-  }, [settings.density, settings.theme, sharedScreen, mode]);
+  }, [density, theme, sharedScreen, mode]);
 
   // Session-mode emphasis: combat → library creatures; downtime → players.
   useEffect(() => {
-    if (mode === 'combat' || (mode === 'setup' && (campaign?.party.length ?? 0) > 0)) {
+    if (mode === 'combat' || (mode === 'setup' && partyCount > 0)) {
       setSection((s) => (s === 'players' ? 'library' : s));
     } else if (mode === 'downtime') {
       setSection((s) => (s === 'library' ? 'players' : s));
     }
-  }, [mode, campaign?.party.length]);
+  }, [mode, partyCount]);
 
   useEffect(() => {
     if (mode !== 'combat') setRosterExpanded(false);
@@ -991,8 +995,8 @@ function TableApp() {
         <MobileTabBar
           pane={mobilePane}
           onSelect={setMobilePane}
-          combatantCount={combat.combatants.length}
-          inCombat={combat.started}
+          combatantCount={combatantCount}
+          inCombat={combatStarted}
         />
         <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
         <ToastHost />

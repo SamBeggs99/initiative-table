@@ -21,6 +21,7 @@ import { ConfirmDialog, PromptDialog } from './ui/AskDialog';
 import type { EncounterLootLine, SavedEncounter, StatBlock } from '../types';
 import { blankLootLine, lootKindLabel } from '../lib/loot';
 import { NumberField } from './ui/NumberField';
+import { useDialog } from './ui/useDialog';
 
 function DepDialog({
   missing,
@@ -37,6 +38,7 @@ function DepDialog({
     omitNpcs: string[];
   }) => void;
 }) {
+  const dialog = useDialog({ onClose: onCancel });
   const [choices, setChoices] = useState<
     Record<string, 'promote' | 'copy' | 'omit'>
   >(() => {
@@ -49,20 +51,8 @@ function DepDialog({
   });
   const [busy, setBusy] = useState(false);
 
-  // Own Escape so the parent library listener does not unmount this mid-choice.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [onCancel]);
-
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4">
+    <div {...dialog} role="dialog" aria-modal="true" aria-label="Missing dependencies" className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4">
       <div className="my-8 w-full max-w-lg card p-4 shadow-2xl">
         <h3 className="mb-1 text-sm font-semibold text-text">Missing dependencies</h3>
         <p className="mb-3 text-xs text-muted">
@@ -174,6 +164,7 @@ function DepDialog({
 }
 
 export function EncounterLibrary({ onClose }: { onClose: () => void }) {
+  const dialog = useDialog({ onClose });
   const campaign = useStore((s) =>
     s.campaigns.find((c) => c.id === s.activeCampaignId) ?? null,
   );
@@ -339,7 +330,7 @@ export function EncounterLibrary({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4">
+    <div {...dialog} role="dialog" aria-modal="true" aria-label="Encounter library" className="fixed inset-0 z-40 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4">
       <div className="my-4 flex max-h-[90vh] w-full max-w-3xl flex-col card shadow-2xl">
         <div className="header-vine flex items-center justify-between border-b border-border px-4 py-3">
           <div>

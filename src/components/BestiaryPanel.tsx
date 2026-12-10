@@ -1,14 +1,15 @@
-import { lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazyRetry } from '../lib/lazy-retry';
 /** The panel renders this many rows; passing it down lets the search stop early. */
 const RESULT_LIMIT = 40;
 
-const CreatureEditor = lazy(() =>
+const CreatureEditor = lazyRetry(() =>
   import('./statblock/CreatureEditor').then((m) => ({
     default: m.CreatureEditor,
   })),
 );
 
-const AddToCombatDialog = lazy(() =>
+const AddToCombatDialog = lazyRetry(() =>
   import('./combat/AddToCombatDialog').then((m) => ({
     default: m.AddToCombatDialog,
   })),

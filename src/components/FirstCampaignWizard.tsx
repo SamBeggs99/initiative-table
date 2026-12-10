@@ -19,6 +19,7 @@ import { useStore } from '../store';
 import { getSystemAdapter } from '../systems';
 import type { System } from '../types';
 import { NumberField } from './ui/NumberField';
+import { useDialog } from './ui/useDialog';
 
 type Step = 'welcome' | 'party' | 'sample' | 'done';
 
@@ -36,6 +37,13 @@ export function FirstCampaignWizard({
   /** When true, user opened from “New campaign” even if campaigns already exist. */
   forceOpen?: boolean;
 }) {
+  const dialog = useDialog({ onClose,
+    // Escape cancels a New campaign; on first run it does nothing rather
+    // than silently skipping setup.
+    onEscape: () => {
+      if (forceOpen) skipAll();
+    },
+   });
   const createCampaign = useStore((s) => s.createCampaign);
   const updateCampaign = useStore((s) => s.updateCampaign);
   const deleteCampaign = useStore((s) => s.deleteCampaign);
@@ -197,7 +205,7 @@ export function FirstCampaignWizard({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/60 backdrop-blur-sm p-4">
+    <div {...dialog} role="dialog" aria-modal="true" aria-label="Campaign setup" className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/60 backdrop-blur-sm p-4">
       <div className="relative my-6 w-full max-w-xl card overflow-hidden shadow-2xl">
         <CornerVine size={92} className="ornament-soft" />
         <div className="relative border-b border-border px-5 py-4">

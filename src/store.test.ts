@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryStorage } from './test/setup';
 import {
+  discardPendingPersist,
+  flushPersist,
   applyPersistSlice,
   mergePersistedState,
   currentEditSeq,
@@ -54,6 +56,7 @@ const byName = (name: string) =>
   combat().combatants.find((c) => c.name === name);
 
 beforeEach(() => {
+  discardPendingPersist();
   memoryStorage.clear();
   memoryStorage.quotaAfterBytes = Number.POSITIVE_INFINITY;
   resetQuotaWarning();
@@ -375,6 +378,7 @@ describe('autosave failure is loud, not fatal', () => {
     // Wall off storage, then make a change bigger than the wall.
     memoryStorage.quotaAfterBytes = 10;
     addMonster('Ogre', 59);
+    flushPersist();
 
     // Flagged on a deferred tick: the flag is itself a store write, and writing
     // from inside a failing write would re-enter the storage adapter.
@@ -390,6 +394,7 @@ describe('autosave failure is loud, not fatal', () => {
     // fight would stop working, not just stop saving.
     expect(() => addMonster('Ogre', 59)).not.toThrow();
     expect(() => useStore.getState().nextTurn()).not.toThrow();
+    expect(() => flushPersist()).not.toThrow();
   });
 
   it('keeps the in-memory tape correct while storage is blocked', () => {
@@ -405,13 +410,40 @@ describe('autosave failure is loud, not fatal', () => {
     seatCampaign();
     memoryStorage.quotaAfterBytes = 10;
     addMonster('Ogre', 59);
+    flushPersist();
     await tick();
     expect(useStore.getState().storageBlocked).toBe('full');
 
     memoryStorage.quotaAfterBytes = Number.POSITIVE_INFINITY;
     addMonster('Goblin', 7);
+    flushPersist();
     await tick();
     expect(useStore.getState().storageBlocked).toBeNull();
+  });
+});
+
+describe('autosave batching', () => {
+  it('writes a burst of changes once, with the newest state', () => {
+    seatCampaign();
+    flushPersist();
+    const spy = vi.spyOn(memoryStorage, 'setItem');
+    const id = addMonster('Ogre', 59);
+    for (let i = 0; i < 5; i++) useStore.getState().applyDamage(id, 1);
+    expect(spy).not.toHaveBeenCalled();
+    flushPersist();
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(memoryStorage.getItem('initiative-table')).toContain('"hp":54');
+    spy.mockRestore();
+  });
+
+  it('skips the write when nothing persisted changed', () => {
+    seatCampaign();
+    flushPersist();
+    const spy = vi.spyOn(memoryStorage, 'setItem');
+    useStore.getState().pushToast('Just a toast');
+    flushPersist();
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 });
 

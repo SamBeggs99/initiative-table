@@ -1,5 +1,4 @@
 import {
-  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -7,6 +6,7 @@ import {
   useState,
   type PointerEvent,
 } from 'react';
+import { lazyRetry } from '../../lib/lazy-retry';
 import { getSystemAdapter } from '../../systems';
 import {
   selectActiveCampaign,
@@ -42,8 +42,9 @@ import { InitiativePrompt } from './InitiativePrompt';
 import { useRowDrag } from './useRowDrag';
 import { ConditionDialog } from '../ui/AskDialog';
 import { Modal } from '../ui/Modal';
+import { useDialog } from '../ui/useDialog';
 
-const EncounterLibrary = lazy(() =>
+const EncounterLibrary = lazyRetry(() =>
   import('../EncounterLibrary').then((m) => ({ default: m.EncounterLibrary })),
 );
 
@@ -103,7 +104,9 @@ export function InitiativeTracker({
   const updateSettings = useStore((s) => s.updateSettings);
   const pushToast = useStore((s) => s.pushToast);
   const pushLog = useStore((s) => s.pushLog);
-  const log = useStore((s) => s.log);
+  // Only the count: subscribing to the log itself re-rendered the tape on
+  // every narrated line. Export reads the full log when it is asked for.
+  const logCount = useStore((s) => s.log.length);
 
   const adapter = getSystemAdapter(campaign?.system ?? 'dnd5e');
   const form = adapter.statBlockForm;
@@ -434,7 +437,8 @@ export function InitiativeTracker({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
+      // A key sent to window or document has no element to inspect.
+      const el = e.target instanceof HTMLElement ? e.target : null;
       const tag = el?.tagName;
       const typing =
         tag === 'INPUT' ||
@@ -595,6 +599,15 @@ export function InitiativeTracker({
    * happens to be over — which is what lets the carried row travel the whole
    * list without the drag being dropped halfway.
    */
+  const statDialog = useDialog({
+    active: modalOpen,
+    onClose: () => {
+      setModalOpen(false);
+      setStatBlockId(null);
+    },
+  });
+  const helpDialog = useDialog({ active: helpOpen, onClose: () => setHelpOpen(false) });
+
   const gripProps = (index: number) => ({
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
       // Left button / touch / pen only: a right-click is not a grab.
@@ -612,7 +625,7 @@ export function InitiativeTracker({
   });
 
   const exportLog = () => {
-    const md = sessionLogToMarkdown(log, {
+    const md = sessionLogToMarkdown(useStore.getState().log, {
       campaignName: campaign?.name,
       sessionNumber: campaign?.sessionNumber,
     });
@@ -739,7 +752,7 @@ export function InitiativeTracker({
                   <button
                     type="button"
                     role="menuitem"
-                    disabled={log.length === 0}
+                    disabled={logCount === 0}
                     className="btn btn-ghost w-full justify-start"
                     onClick={() => {
                       exportLog();
@@ -1185,6 +1198,7 @@ export function InitiativeTracker({
           role="dialog"
           aria-modal="true"
           aria-label={`${statBlockTarget.name} stats`}
+          {...statDialog}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) {
               setModalOpen(false);
@@ -1250,6 +1264,7 @@ export function InitiativeTracker({
           role="dialog"
           aria-modal="true"
           aria-label="Keyboard shortcuts"
+          {...helpDialog}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setHelpOpen(false);
           }}

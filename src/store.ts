@@ -1,5 +1,11 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import {
+  createJSONStorage,
+  persist,
+  type PersistStorage,
+  type StorageValue,
+} from 'zustand/middleware';
+import { registerSaveFlush } from './lib/save-flush';
 import {
   applyResistance,
   concentrationDC,
@@ -393,6 +399,75 @@ const guardedStorage = createJSONStorage(() => ({
     }
   },
 }));
+
+/**
+ * Writes are batched. Persist calls setItem on every `set` — a toast, a log
+ * line, each target of an area effect — and each call serialised the whole
+ * store (campaigns, combat, the 200-line log) and wrote it to disk on the
+ * spot. Now the newest state waits up to SAVE_DELAY_MS and is written once;
+ * a set that changed nothing persisted (toasts, focus) writes nothing at all.
+ *
+ * The delay is a ceiling, not a reset-on-each-change debounce, so a busy fight
+ * cannot postpone the save indefinitely. Anything pending is flushed when the
+ * tab hides or unloads, which is the moment a tablet browser evicts it.
+ */
+const SAVE_DELAY_MS = 400;
+const jsonStorage = guardedStorage as PersistStorage<Record<string, unknown>>;
+let pendingSave: { name: string; value: StorageValue<Record<string, unknown>> } | null =
+  null;
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let lastSaved: Record<string, unknown> | null = null;
+
+function sameSlice(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((k) => a[k] === b[k]);
+}
+
+/** Write any batched save now. Safe to call when nothing is pending. */
+export function flushPersist(): void {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  const save = pendingSave;
+  pendingSave = null;
+  if (!save) return;
+  // After a failed write the disk is stale, so never skip as "unchanged".
+  if (!quotaWarned && lastSaved && sameSlice(lastSaved, save.value.state)) return;
+  void jsonStorage.setItem(save.name, save.value);
+  lastSaved = save.value.state;
+}
+
+/** Drop a batched save without writing it (the store is being wiped). */
+export function discardPendingPersist(): void {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  pendingSave = null;
+  lastSaved = null;
+}
+
+const batchedStorage: PersistStorage<Record<string, unknown>> = {
+  getItem: (name) => jsonStorage.getItem(name),
+  setItem: (name, value) => {
+    pendingSave = { name, value };
+    saveTimer ??= setTimeout(flushPersist, SAVE_DELAY_MS);
+  },
+  removeItem: (name) => {
+    discardPendingPersist();
+    return jsonStorage.removeItem(name);
+  },
+};
+
+registerSaveFlush(flushPersist);
+
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  window.addEventListener('pagehide', flushPersist);
+  window.addEventListener('beforeunload', flushPersist);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPersist();
+  });
+}
 
 /**
  * Commit a trade to the campaign: the vendor with its shelf already adjusted,
@@ -2541,7 +2616,7 @@ export const useStore = create<AppState>()(
     }),
     {
       name: 'initiative-table',
-      storage: guardedStorage,
+      storage: batchedStorage as unknown as PersistStorage<Partial<AppState>>,
       partialize: (state) => ({
         campaigns: state.campaigns,
         activeCampaignId: state.activeCampaignId,
@@ -2659,6 +2734,7 @@ export async function clearDeviceData(): Promise<void> {
     suppressDirtyMark = false;
   }
   resetQuotaWarning();
+  discardPendingPersist();
   try {
     localStorage.removeItem('initiative-table');
   } catch {

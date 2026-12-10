@@ -1,5 +1,6 @@
-import { lazy, useEffect, useMemo, useRef, useState } from 'react';
-const SpellEditor = lazy(() =>
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazyRetry } from '../lib/lazy-retry';
+const SpellEditor = lazyRetry(() =>
   import('./spells/SpellEditor').then((m) => ({ default: m.SpellEditor })),
 );
 import {

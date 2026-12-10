@@ -1,4 +1,6 @@
 import {
+  memo,
+  useRef,
   useState,
   type CSSProperties,
   type MouseEvent,
@@ -37,7 +39,7 @@ const ROLE_RAIL: Record<CombatantRole, string> = {
   lair: 'bg-amber',
 };
 
-export function CombatantRow({
+function CombatantRowView({
   combatant,
   hue,
   portrait,
@@ -627,4 +629,50 @@ export function CombatantRow({
       </div>
     </div>
   );
+}
+
+type CombatantRowProps = Parameters<typeof CombatantRowView>[0];
+type AnyFn = (...args: never[]) => unknown;
+type GripKey = keyof NonNullable<CombatantRowProps['gripProps']>;
+
+const MemoRow = memo(CombatantRowView);
+
+/**
+ * The tracker renders every row on every change, and hands each one about
+ * twenty fresh closures, so a plain memo never skipped anything: one goblin's
+ * hit point re-rendered the whole tape.
+ *
+ * This shell is cheap. It swaps every callback for a proxy whose identity is
+ * fixed for the row's life and which always calls the newest handler, then
+ * renders the memoised row. The row now re-renders only when its own data
+ * (combatant, active, selected, flash, …) changes, and still never runs a
+ * stale handler — shift-select, for one, reads the current roster.
+ */
+export function CombatantRow(props: CombatantRowProps) {
+  const latest = useRef(props);
+  latest.current = props;
+  const proxies = useRef<Record<string, AnyFn>>({});
+  const grip = useRef<CombatantRowProps['gripProps'] | null>(null);
+
+  const stable: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(props)) {
+    if (typeof value === 'function') {
+      stable[key] = proxies.current[key] ??= ((...args: unknown[]) =>
+        (latest.current as unknown as Record<string, (...a: unknown[]) => unknown>)[key]?.(
+          ...args,
+        )) as AnyFn;
+    } else {
+      stable[key] = value;
+    }
+  }
+  if (props.gripProps) {
+    grip.current ??= Object.fromEntries(
+      (Object.keys(props.gripProps) as GripKey[]).map((k) => [
+        k,
+        (e: ReactPointerEvent<HTMLElement>) => latest.current.gripProps?.[k]?.(e),
+      ]),
+    );
+    stable.gripProps = grip.current;
+  }
+  return <MemoRow {...(stable as CombatantRowProps)} />;
 }

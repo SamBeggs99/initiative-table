@@ -141,6 +141,9 @@ export function CombatantRow({
     combatant.kind !== 'lair' &&
     !outCold;
   const downedPc = combatant.kind === 'pc' && combatant.hp <= 0 && !outCold;
+  const deadPc = downedPc && combatant.deathSaves.failures >= 3;
+  const stablePc = downedPc && !deadPc && combatant.deathSaves.successes >= 3;
+  const dyingPc = downedPc && !deadPc && !stablePc;
   const canRevive = combatant.kind !== 'lair' && combatant.hp <= 0;
   const role = combatantRole(combatant);
   const identityLabel =
@@ -170,7 +173,7 @@ export function CombatantRow({
       className={`row-combat px-3 py-2 ${active ? 'row-active row-reveal' : ''} ${
         selected ? 'row-selected row-reveal' : ''
       } ${focused && !active ? 'row-focused' : ''} ${
-        deadMonster ? 'row-dead line-through' : ''
+        deadMonster ? 'row-dead' : ''
       } ${downedPc ? 'row-downed' : ''} ${outCold ? 'row-out-cold' : ''} ${
         turnPulse && active ? 'row-turn-pulse' : ''
       } ${dragging ? 'row-dragging' : ''}`}
@@ -273,7 +276,9 @@ export function CombatantRow({
 
             <button
               type="button"
-              className="row-name w-32 min-w-0 shrink-0 truncate text-left text-[0.95rem] lg:w-44"
+              className={`row-name w-32 min-w-0 shrink-0 truncate text-left text-[0.95rem] lg:w-44 ${
+                deadMonster ? 'line-through' : ''
+              }`}
               title={
                 sharedScreen
                   ? combatant.name
@@ -289,6 +294,59 @@ export function CombatantRow({
               {combatant.name}
             </button>
 
+            {/*
+              Down is a state the DM has to be able to undo in one tap — a
+              raise dead, a healing word on a dying hero — so the badge and the
+              way back sit beside the name and never fade with the row.
+            */}
+            {canRevive && (
+              <span className="revive-slot flex shrink-0 items-center gap-1.5">
+                {(deadMonster || deadPc) && (
+                  <span className="rounded-sm bg-damage/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-damage">
+                    Dead
+                  </span>
+                )}
+                {dyingPc && (
+                  <span className="rounded-sm bg-damage/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-damage">
+                    Dying
+                  </span>
+                )}
+                {stablePc && (
+                  <span className="rounded-sm bg-heal/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-heal">
+                    Stable
+                  </span>
+                )}
+                {outCold && (
+                  <span
+                    className="rounded-sm bg-amber/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber"
+                    title="Knocked out by non-lethal damage — stable, not dying"
+                  >
+                    Out cold
+                  </span>
+                )}
+                {!sharedScreen && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-heal btn-revive"
+                    title={
+                      outCold
+                        ? `Wake ${combatant.name} at 1 HP`
+                        : `Revive ${combatant.name} at 1 HP — clears death saves`
+                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRevive();
+                    }}
+                  >
+                    <span className="btn-revive-glyph" aria-hidden>
+                      ↺
+                    </span>{' '}
+                    {outCold ? 'Wake' : 'Revive'}
+                  </button>
+                )}
+              </span>
+            )}
+
             <div
               className={`order-last flex w-full min-w-0 flex-wrap items-center gap-1.5 md:order-none md:w-auto md:flex-1 ${
                 deadMonster ? 'pointer-events-none opacity-60' : ''
@@ -298,20 +356,6 @@ export function CombatantRow({
                 if (e.target !== e.currentTarget) e.stopPropagation();
               }}
             >
-              {deadMonster && (
-                <span className="shrink-0 rounded-sm bg-damage/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-damage">
-                  Dead
-                </span>
-              )}
-
-              {outCold && (
-                <span
-                  className="shrink-0 rounded-sm bg-amber/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber"
-                  title="Knocked out by non-lethal damage — stable, not dying"
-                >
-                  Out cold
-                </span>
-              )}
 
               {sharedScreen ? (
                 combatant.conditions.length > 0 && (
@@ -369,6 +413,21 @@ export function CombatantRow({
                           ...combatant.legendaryResistance,
                           used: Math.max(0, combatant.legendaryResistance.used - 1),
                         },
+                      })
+                    }
+                    onRestoreLegendary={() =>
+                      onUpdate({
+                        legendaryActions: {
+                          ...combatant.legendaryActions,
+                          used: Math.max(0, combatant.legendaryActions.used - 1),
+                        },
+                      })
+                    }
+                    onRestoreLimited={(name) =>
+                      onUpdate({
+                        limitedUses: combatant.limitedUses.map((u) =>
+                          u.name === name ? { ...u, used: Math.max(0, u.used - 1) } : u,
+                        ),
                       })
                     }
                     onSpendLimited={(name) =>
@@ -480,7 +539,7 @@ export function CombatantRow({
             )}
 
             <div
-              className={`flex items-center gap-2 ${
+              className={`row-dim flex items-center gap-2 ${
                 sharedScreen
                   ? 'min-w-[10rem] flex-1 sm:max-w-xs'
                   : 'min-w-[9rem] flex-1 md:w-48 md:flex-none md:shrink-0 lg:w-56'
@@ -543,40 +602,25 @@ export function CombatantRow({
               </div>
             )}
 
-          {canRevive && !sharedScreen && (
+          {downedPc && !sharedScreen && (
             <div
               className="mt-1.5 flex flex-wrap items-center gap-2"
               onClick={(e) => e.stopPropagation()}
             >
-              {downedPc && (
-                <>
-                  <span className="section-title">Death</span>
-                  <DeathSavePips
-                    successes={combatant.deathSaves.successes}
-                    failures={combatant.deathSaves.failures}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-ghost"
-                    onClick={onDeathSave}
-                  >
-                    Roll death save
-                  </button>
-                </>
+              <span className="section-title">Death</span>
+              <DeathSavePips
+                successes={combatant.deathSaves.successes}
+                failures={combatant.deathSaves.failures}
+              />
+              {dyingPc && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={onDeathSave}
+                >
+                  Roll death save
+                </button>
               )}
-              {outCold && (
-                <span className="text-[11px] text-amber">
-                  Stable — no death saves while they are out cold.
-                </span>
-              )}
-              <button
-                type="button"
-                className="btn btn-sm btn-heal"
-                title="Back on their feet at 1 HP — clears death saves and the knockout"
-                onClick={onRevive}
-              >
-                {outCold ? 'Wake' : 'Revive'}
-              </button>
             </div>
           )}
         </div>

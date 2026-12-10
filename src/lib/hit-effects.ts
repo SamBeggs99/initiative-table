@@ -84,6 +84,7 @@ const MOTION_BY_TYPE: Record<DamageType, HitMotion> = {
 export type HitKind =
   | DamageType
   | 'heal'
+  | 'revive'
   | 'temp'
   | 'slain'
   | 'downed'
@@ -215,6 +216,19 @@ export function hitEffect(type?: string): HitEffectSpec {
       color: 'var(--color-amber)',
       particles: 0,
       durationMs: dwell(MOTION_DURATION.collapse),
+      emphatic: true,
+    };
+  }
+
+  // Coming back from 0: pale holy light drifting up, slower and brighter than
+  // a heal, because a raise is the rarest good news the tape ever delivers.
+  if (key === 'revive') {
+    return {
+      kind: 'revive',
+      motion: 'rise',
+      color: '#ffe9a8',
+      particles: 8,
+      durationMs: dwell(1400),
       emphatic: true,
     };
   }

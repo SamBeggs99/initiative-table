@@ -516,6 +516,8 @@ export interface AppState {
   /** Change system; clears system-specific combatant/party resources. */
   changeCampaignSystem: (id: string, system: System) => void;
   deleteCampaign: (id: string) => void;
+  /** Archive or restore a campaign. Archiving the open one opens the next. */
+  setCampaignArchived: (id: string, archived: boolean) => void;
   setActiveCampaign: (id: string | null) => void;
 
   upsertEncounter: (encounter: SavedEncounter) => void;
@@ -832,7 +834,7 @@ export const useStore = create<AppState>()(
           void _removed;
           const nextActive = wasActive
             ? remaining
-                .slice()
+                .filter((c) => !c.archived)
                 .sort((a, b) => b.lastOpened - a.lastOpened)[0]?.id ?? null
             : s.activeCampaignId;
           return {
@@ -846,6 +848,19 @@ export const useStore = create<AppState>()(
           get().syncPartyToTape();
         }
         schedulePortraitGc();
+      },
+
+      setCampaignArchived: (id, archived) => {
+        const wasActive = get().activeCampaignId === id;
+        set((s) => ({
+          campaigns: s.campaigns.map((c) => (c.id === id ? { ...c, archived } : c)),
+        }));
+        if (archived && wasActive) {
+          const next = get()
+            .campaigns.filter((c) => !c.archived)
+            .sort((a, b) => b.lastOpened - a.lastOpened)[0];
+          get().setActiveCampaign(next?.id ?? null);
+        }
       },
 
       setActiveCampaign: (id) => {

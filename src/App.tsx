@@ -25,6 +25,10 @@ import { LocalOnlyBanner } from './components/LocalOnlyBanner';
 import { NARROW_QUERY, useMediaQuery } from './lib/use-media-query';
 import {
   SIDE_PANEL_DEFAULT,
+  SIDE_PANEL_MAX,
+  SIDE_PANEL_MIN,
+  clampSidePanelWidth,
+  shouldSnapClosed,
   useSidePanelPrefs,
   type SidePanelPrefs,
 } from './lib/side-panel';
@@ -38,6 +42,11 @@ import {
 } from './store';
 
 // Split out of the entry chunk: none of these are on screen at boot.
+const CampaignManager = lazy(() =>
+  import('./components/CampaignManager').then((m) => ({
+    default: m.CampaignManager,
+  })),
+);
 const CampaignSettings = lazy(() =>
   import('./components/CampaignSettings').then((m) => ({
     default: m.CampaignSettings,
@@ -97,6 +106,10 @@ function CampaignStrip({
   const setActiveCampaign = useStore((s) => s.setActiveCampaign);
   const active = campaigns.find((c) => c.id === activeCampaignId);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [managerOpen, setManagerOpen] = useState(false);
+  // The open campaign stays listed even if archived, so the select can show it.
+  const listed = campaigns.filter((c) => !c.archived || c.id === activeCampaignId);
+  const archivedCount = campaigns.filter((c) => c.archived).length;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -121,16 +134,23 @@ function CampaignStrip({
                   onNewCampaign();
                   return;
                 }
+                if (e.target.value === '__manage__') {
+                  setManagerOpen(true);
+                  return;
+                }
                 setActiveCampaign(e.target.value || null);
               }}
             >
               <option value="">Dungeon Master MultiTool</option>
-              {campaigns.map((c) => (
+              {listed.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
               <option value="__new__">+ New campaign…</option>
+              <option value="__manage__">
+                Manage campaigns…{archivedCount > 0 ? ` (${archivedCount} archived)` : ''}
+              </option>
             </select>
           </label>
         </div>
@@ -148,9 +168,15 @@ function CampaignStrip({
             hasCampaign={Boolean(active)}
             onNewCampaign={onNewCampaign}
             onOpenSettings={() => setSettingsOpen(true)}
+            onManageCampaigns={() => setManagerOpen(true)}
           />
         </div>
       </header>
+      {managerOpen && (
+        <LazyOverlay>
+          <CampaignManager onClose={() => setManagerOpen(false)} />
+        </LazyOverlay>
+      )}
       {settingsOpen && (
         <LazyOverlay>
           <CampaignSettings onClose={() => setSettingsOpen(false)} />
@@ -164,10 +190,12 @@ function HeaderOverflow({
   hasCampaign,
   onNewCampaign,
   onOpenSettings,
+  onManageCampaigns,
 }: {
   hasCampaign: boolean;
   onNewCampaign: () => void;
   onOpenSettings: () => void;
+  onManageCampaigns: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
@@ -201,6 +229,8 @@ function HeaderOverflow({
         className="btn btn-ghost btn-sm"
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-label="Campaign and account menu"
+        title="Campaign and account menu"
         onClick={() => setOpen((v) => !v)}
       >
         ⋯
@@ -220,6 +250,17 @@ function HeaderOverflow({
             }}
           >
             New campaign
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="btn btn-ghost w-full justify-start rounded-none"
+            onClick={() => {
+              setOpen(false);
+              onManageCampaigns();
+            }}
+          >
+            Manage campaigns
           </button>
           {hasCampaign && (
             <button
@@ -296,6 +337,8 @@ function LeftColumn({
   onExpand,
   onCollapse,
   onStartWizard,
+  width,
+  onResize,
 }: {
   section: RosterSection;
   setSection: (s: RosterSection) => void;
@@ -306,6 +349,9 @@ function LeftColumn({
   onExpand?: () => void;
   onCollapse?: () => void;
   onStartWizard: () => void;
+  /** Desktop only: drag the roster's right edge to resize it. */
+  width?: number;
+  onResize?: (width: number) => void;
 }) {
   const active = useStore(selectActiveCampaign);
   const adapter = active ? getSystemAdapter(active.system) : null;
@@ -340,7 +386,16 @@ function LeftColumn({
   }
 
   return (
-    <aside className="rail rail-vine rail-vine-left flex min-h-0 flex-col border-r border-border">
+    <aside className="rail rail-vine rail-vine-left relative flex min-h-0 flex-col border-r border-border">
+      {width != null && onResize && onCollapse && (
+        <PanelResizeHandle
+          edge="right"
+          label="Resize campaign roster"
+          width={width}
+          onResize={onResize}
+          onSnapClosed={onCollapse}
+        />
+      )}
       <div className="header-vine panel-sprig relative border-b border-border px-3 py-3">
         <div className="mb-1 flex items-center justify-between gap-2">
           <div className="section-title section-title-leaf">Campaign roster</div>
@@ -472,53 +527,96 @@ function LeftColumn({
 }
 
 /**
- * Left-edge grip for the side panel: drag to resize, arrow keys for the same
- * from the keyboard, double-click to put it back to its default width.
+ * Grip on a side panel's inner edge: drag to resize (dragging well past the
+ * minimum folds the panel away), arrow keys for the same from the keyboard,
+ * double-click to put it back to its default width.
  */
 function PanelResizeHandle({
+  edge,
+  label,
   width,
   onResize,
+  onSnapClosed,
 }: {
+  /** Which edge of its panel the grip sits on: the side facing the tracker. */
+  edge: 'left' | 'right';
+  label: string;
   width: number;
   onResize: (width: number) => void;
+  onSnapClosed: () => void;
 }) {
-  const drag = useRef<{ x: number; width: number } | null>(null);
+  const drag = useRef<{
+    x: number;
+    width: number;
+    live: number;
+    grid: HTMLElement | null;
+  } | null>(null);
+  // A grip on the panel's left edge widens it when dragged left, and vice versa.
+  const sign = edge === 'left' ? -1 : 1;
+  // The grid column this grip drives: the log sits right, the roster left.
+  const cssVar = edge === 'left' ? '--right-w' : '--left-w';
+  const grow = edge === 'left' ? 'ArrowLeft' : 'ArrowRight';
+  const shrink = edge === 'left' ? 'ArrowRight' : 'ArrowLeft';
+  /*
+   * While dragging, the width goes straight onto the grid's CSS variable:
+   * committing it to React state on every pointer move re-rendered the whole
+   * table and rewrote localStorage dozens of times a second. State (and the
+   * saved preference) only hear about it once, when the drag ends.
+   */
+  const end = (el: HTMLElement, pointerId?: number, commit = true) => {
+    const d = drag.current;
+    drag.current = null;
+    if (pointerId != null && el.hasPointerCapture(pointerId)) {
+      el.releasePointerCapture(pointerId);
+    }
+    document.documentElement.classList.remove('is-resizing-panel');
+    if (d && commit && d.live !== d.width) onResize(d.live);
+  };
   return (
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize trackers and session log"
+      aria-label={label}
       aria-valuenow={width}
+      aria-valuemin={SIDE_PANEL_MIN}
+      aria-valuemax={SIDE_PANEL_MAX}
       tabIndex={0}
-      title="Drag to resize · double-click to reset"
-      className="panel-resize-handle"
+      title="Drag to resize · drag past the edge to hide · double-click to reset"
+      className={`panel-resize-handle panel-resize-handle-${edge}`}
       onPointerDown={(e) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { x: e.clientX, width };
+        drag.current = {
+          x: e.clientX,
+          width,
+          live: width,
+          grid: e.currentTarget.closest<HTMLElement>('[data-panel-grid]'),
+        };
         document.documentElement.classList.add('is-resizing-panel');
       }}
       onPointerMove={(e) => {
-        if (!drag.current) return;
-        // The panel grows leftwards, so dragging left widens it.
-        onResize(drag.current.width + (drag.current.x - e.clientX));
+        const d = drag.current;
+        if (!d) return;
+        const raw = d.width + sign * (e.clientX - d.x);
+        if (shouldSnapClosed(raw)) {
+          end(e.currentTarget, e.pointerId, false);
+          // Put back the width React last rendered, so reopening restores it.
+          d.grid?.style.setProperty(cssVar, `${d.width}px`);
+          onSnapClosed();
+          return;
+        }
+        d.live = clampSidePanelWidth(raw);
+        d.grid?.style.setProperty(cssVar, `${d.live}px`);
       }}
-      onPointerUp={(e) => {
-        drag.current = null;
-        e.currentTarget.releasePointerCapture(e.pointerId);
-        document.documentElement.classList.remove('is-resizing-panel');
-      }}
-      onPointerCancel={() => {
-        drag.current = null;
-        document.documentElement.classList.remove('is-resizing-panel');
-      }}
+      onPointerUp={(e) => end(e.currentTarget, e.pointerId)}
+      onPointerCancel={(e) => end(e.currentTarget, e.pointerId)}
       onDoubleClick={() => onResize(SIDE_PANEL_DEFAULT.width)}
       onKeyDown={(e) => {
         const step = e.shiftKey ? 48 : 16;
-        if (e.key === 'ArrowLeft') {
+        if (e.key === grow) {
           e.preventDefault();
           onResize(width + step);
-        } else if (e.key === 'ArrowRight') {
+        } else if (e.key === shrink) {
           e.preventDefault();
           onResize(width - step);
         }
@@ -597,8 +695,11 @@ function RightColumn({
     <aside className="rail rail-vine rail-vine-right relative flex min-h-0 flex-col border-l border-border">
       {resizable && (
         <PanelResizeHandle
+          edge="left"
+          label="Resize trackers and session log"
           width={prefs.width}
           onResize={(width) => onPrefs({ width })}
+          onSnapClosed={() => onPrefs({ collapsed: true })}
         />
       )}
       <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
@@ -617,7 +718,9 @@ function RightColumn({
             )
           }
         />
-        <section className={`flex shrink-0 flex-col p-3 ${logOpen ? 'min-h-32' : ''}`}>
+        <section
+          className={`flex shrink-0 flex-col px-3 ${logOpen ? 'min-h-32 py-3' : 'py-2'}`}
+        >
           {onPrefs ? (
             <button
               type="button"
@@ -636,6 +739,16 @@ function RightColumn({
             </button>
           ) : (
             <h2 className="section-title mb-2">Session log</h2>
+          )}
+          {/* Folded, the log is one line: just the latest thing that happened. */}
+          {!logOpen && log.length > 0 && (
+            <p
+              className="-mt-1 truncate font-mono-stats text-[11px] text-muted"
+              title={log[log.length - 1]!.message}
+              aria-hidden
+            >
+              {log[log.length - 1]!.message}
+            </p>
           )}
           {/*
             The log is the app's running narration — damage, saves, expiring
@@ -821,14 +934,17 @@ function TableApp() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const rosterCollapsed = mode === 'combat' && !rosterExpanded;
+  const [sidePanel, setSidePanel] = useSidePanelPrefs();
+  // Combat folds the roster by default; the DM can also fold it any time.
+  const rosterCollapsed =
+    (mode === 'combat' && !rosterExpanded) || sidePanel.leftCollapsed;
   const gridClass = sharedScreen
     ? 'grid min-h-0 flex-1 grid-cols-1'
     : rosterCollapsed
       ? 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[3rem_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden'
       : mode === 'combat'
-        ? 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[minmax(14rem,18rem)_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden'
-        : 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(24rem,1fr)_minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[minmax(14rem,18rem)_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden';
+        ? 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[var(--left-w)_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden'
+        : 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(24rem,1fr)_minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[var(--left-w)_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden';
 
   /*
    * On a phone the three columns used to stack into a ~1,400px scroll with the
@@ -840,8 +956,8 @@ function TableApp() {
    */
   const narrow = useMediaQuery(NARROW_QUERY);
   const mobile = narrow && !sharedScreen;
-  const [sidePanel, setSidePanel] = useSidePanelPrefs();
   const rightWidth = sidePanel.collapsed ? '2.75rem' : `${sidePanel.width}px`;
+  const leftWidth = `${sidePanel.leftWidth}px`;
 
   if (mobile) {
     return (
@@ -900,7 +1016,8 @@ function TableApp() {
       />
       <div
         className={gridClass}
-        style={{ '--right-w': rightWidth } as CSSProperties}
+        data-panel-grid
+        style={{ '--right-w': rightWidth, '--left-w': leftWidth } as CSSProperties}
       >
         {!sharedScreen && (
           <LeftColumn
@@ -910,9 +1027,20 @@ function TableApp() {
             setLibraryPane={setLibraryPane}
             mode={mode}
             collapsed={rosterCollapsed}
-            onExpand={() => setRosterExpanded(true)}
-            onCollapse={rosterCollapsed ? undefined : mode === 'combat' ? () => setRosterExpanded(false) : undefined}
+            onExpand={() => {
+              setRosterExpanded(true);
+              setSidePanel({ leftCollapsed: false });
+            }}
+            onCollapse={
+              rosterCollapsed
+                ? undefined
+                : mode === 'combat'
+                  ? () => setRosterExpanded(false)
+                  : () => setSidePanel({ leftCollapsed: true })
+            }
             onStartWizard={openNewCampaignWizard}
+            width={sidePanel.leftWidth}
+            onResize={(leftWidth) => setSidePanel({ leftWidth })}
           />
         )}
         <InitiativeTracker

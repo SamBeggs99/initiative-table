@@ -468,13 +468,21 @@ export function InitiativeTracker({
 
       if (typing) return;
 
+      /*
+       * Any open dialog owns the keyboard. The named flags cover this
+       * component's own overlays; the DOM check catches everything else (the
+       * stat block, campaign settings, shops, party and NPC sheets), so Space
+       * can never advance the turn behind a dialog the DM is reading.
+       */
       if (
         initiativePromptOpen ||
         arrivalsOpen ||
         helpOpen ||
         lootExit ||
         libraryOpen ||
-        bulkOpen
+        bulkOpen ||
+        modalOpen ||
+        document.querySelector('[role="dialog"], [aria-modal="true"]')
       ) {
         return;
       }
@@ -504,6 +512,10 @@ export function InitiativeTracker({
       }
 
       if (onControl) return;
+
+      // Bare-key shortcuts only: Ctrl+K, Ctrl+S, Ctrl+D and friends belong to
+      // the palette and the browser, not to j/k/s/d on the tape.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key === '?' || (e.shiftKey && e.key === '/')) {
         e.preventDefault();
@@ -667,6 +679,23 @@ export function InitiativeTracker({
             <span className="truncate text-text">{activeCombatant.name}</span>
             <span className="shrink-0 text-muted">to act</span>
           </div>
+        )}
+
+        {/*
+          End fight lives with the round status, at the far end of the header
+          from Next: easy to find when the party runs, hard to hit by accident
+          while advancing turns.
+        */}
+        {!sharedScreen && combat.started && (
+          <button
+            type="button"
+            disabled={!hasCampaign}
+            className="btn btn-sm btn-danger"
+            onClick={() => requestCombatExit('end-fight')}
+            title="Stop the round clock. Party stays; enemies leave."
+          >
+            End fight
+          </button>
         )}
 
         <div className="flex w-full flex-wrap items-center gap-1 sm:ml-auto sm:w-auto">
@@ -1019,7 +1048,7 @@ export function InitiativeTracker({
                 onDeathSave={() => rollDeathSave(c.id)}
                 onRevive={() => {
                   reviveCombatant(c.id);
-                  pulseRow(c.id, 'heal');
+                  pulseRow(c.id, 'revive');
                 }}
                 nonLethal={nonLethal}
                 onNonLethalChange={setNonLethal}

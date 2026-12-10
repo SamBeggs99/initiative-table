@@ -7,9 +7,13 @@ import { useCallback, useEffect, useState } from 'react';
  * are the DM's to set, and they persist on this device between sessions.
  */
 export interface SidePanelPrefs {
+  /** Right panel: trackers and session log. */
   width: number;
   collapsed: boolean;
   logOpen: boolean;
+  /** Left panel: the campaign roster. */
+  leftWidth: number;
+  leftCollapsed: boolean;
 }
 
 export const SIDE_PANEL_MIN = 200;
@@ -18,7 +22,20 @@ export const SIDE_PANEL_DEFAULT: SidePanelPrefs = {
   width: 288,
   collapsed: false,
   logOpen: true,
+  leftWidth: 288,
+  leftCollapsed: false,
 };
+
+/**
+ * Dragging a panel this far past its minimum folds it to its rail, so the
+ * same gesture that narrows a panel also puts it away.
+ */
+export const SIDE_PANEL_SNAP = 64;
+
+/** Whether a drag has gone far enough below the minimum to mean "close it". */
+export function shouldSnapClosed(rawWidth: number): boolean {
+  return rawWidth < SIDE_PANEL_MIN - SIDE_PANEL_SNAP;
+}
 
 const STORAGE_KEY = 'dmmt.sidePanel';
 
@@ -41,6 +58,14 @@ export function parseSidePanelPrefs(raw: string | null): SidePanelPrefs {
       collapsed:
         typeof p.collapsed === 'boolean' ? p.collapsed : SIDE_PANEL_DEFAULT.collapsed,
       logOpen: typeof p.logOpen === 'boolean' ? p.logOpen : SIDE_PANEL_DEFAULT.logOpen,
+      leftWidth:
+        typeof p.leftWidth === 'number'
+          ? clampSidePanelWidth(p.leftWidth)
+          : SIDE_PANEL_DEFAULT.leftWidth,
+      leftCollapsed:
+        typeof p.leftCollapsed === 'boolean'
+          ? p.leftCollapsed
+          : SIDE_PANEL_DEFAULT.leftCollapsed,
     };
   } catch {
     return SIDE_PANEL_DEFAULT;
@@ -74,6 +99,8 @@ export function useSidePanelPrefs(): [
       ...p,
       ...patch,
       width: patch.width != null ? clampSidePanelWidth(patch.width) : p.width,
+      leftWidth:
+        patch.leftWidth != null ? clampSidePanelWidth(patch.leftWidth) : p.leftWidth,
     }));
   }, []);
 

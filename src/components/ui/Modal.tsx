@@ -11,6 +11,14 @@ const FOCUSABLE =
   'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 /**
+ * Open modals, innermost last. Escape belongs to the top one only: every
+ * modal listens on window, and stopPropagation does not stop sibling
+ * listeners on the same target, so a confirm stacked on a dialog used to
+ * close both at once.
+ */
+const openStack: symbol[] = [];
+
+/**
  * Keyboard-tight overlay: Esc closes, Tab cycles inside, focus returns to the
  * opener on unmount. Backdrop click cancels.
  */
@@ -49,13 +57,23 @@ export function Modal({
     };
   }, [initialFocusRef]);
 
+  const stackId = useRef(Symbol('modal'));
+  useEffect(() => {
+    const id = stackId.current;
+    openStack.push(id);
+    return () => {
+      const i = openStack.lastIndexOf(id);
+      if (i >= 0) openStack.splice(i, 1);
+    };
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
+      if (e.key !== 'Escape') return;
+      if (openStack[openStack.length - 1] !== stackId.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);

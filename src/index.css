@@ -314,11 +314,19 @@ html[data-theme='night'] {
     position: absolute;
     top: 0;
     bottom: 0;
-    left: -3px;
     z-index: 20;
     width: 7px;
     cursor: col-resize;
     touch-action: none;
+  }
+
+  /* The grip straddles the panel's inner edge: left for the log, right for the roster. */
+  .panel-resize-handle-left {
+    left: -3px;
+  }
+
+  .panel-resize-handle-right {
+    right: -3px;
   }
 
   .panel-resize-handle::after {
@@ -1128,9 +1136,113 @@ html[data-theme='night'] {
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 50%, transparent);
   }
 
-  .row-dead {
+  /*
+   * A dead creature's stats fade, but not the row: opacity on the row would
+   * fade the Revive button with it, and that is the one control a dead row
+   * still has to offer.
+   */
+  .row-dead :is(.init-pill, .row-name, .vital-pair, .row-dim, .row-grip, input[type='checkbox']) {
     opacity: 0.55;
     filter: grayscale(0.85);
+  }
+
+  /*
+   * Revive: a little ghostly holy light. A pale-gold halo breathes around the
+   * button and a wisp of light drifts up through it, like a spirit waiting to
+   * be called back. Slow on purpose: it is an invitation, not an alarm.
+   */
+  .btn-revive {
+    --holy: #ffe9a8;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    font-weight: 700;
+    border-color: color-mix(in srgb, var(--holy) 55%, var(--color-heal));
+    background:
+      radial-gradient(
+        120% 140% at 50% 120%,
+        color-mix(in srgb, var(--holy) 22%, transparent),
+        transparent 70%
+      ),
+      color-mix(in srgb, var(--color-heal) 12%, transparent);
+    color: color-mix(in srgb, var(--holy) 55%, var(--color-heal));
+    animation: revive-halo 3200ms ease-in-out infinite;
+  }
+
+  .btn-revive:hover:not(:disabled) {
+    color: var(--holy);
+    border-color: var(--holy);
+  }
+
+  /* The rising wisp: a soft vertical band of light that floats up and fades. */
+  .btn-revive::before {
+    content: '';
+    position: absolute;
+    inset: -40% 15%;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--holy) 55%, transparent),
+      transparent
+    );
+    filter: blur(3px);
+    opacity: 0;
+    animation: revive-wisp 3200ms ease-in-out infinite;
+  }
+
+  .btn-revive-glyph {
+    display: inline-block;
+    animation: revive-turn 3200ms ease-in-out infinite;
+  }
+
+  @keyframes revive-halo {
+    0%,
+    100% {
+      box-shadow: 0 0 4px 0 color-mix(in srgb, var(--holy) 25%, transparent);
+    }
+    50% {
+      box-shadow:
+        0 0 10px 2px color-mix(in srgb, var(--holy) 45%, transparent),
+        0 0 18px 4px color-mix(in srgb, var(--color-heal) 20%, transparent);
+    }
+  }
+
+  @keyframes revive-wisp {
+    0% {
+      transform: translateY(70%) scaleX(0.7);
+      opacity: 0;
+    }
+    35% {
+      opacity: 0.9;
+    }
+    100% {
+      transform: translateY(-70%) scaleX(1.1);
+      opacity: 0;
+    }
+  }
+
+  @keyframes revive-turn {
+    0%,
+    70% {
+      transform: rotate(0deg);
+    }
+    100% {
+      transform: rotate(-360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* Keep the holy light, lose the movement. */
+    .btn-revive,
+    .btn-revive::before,
+    .btn-revive-glyph {
+      animation: none !important;
+    }
+
+    .btn-revive {
+      box-shadow: 0 0 8px 1px color-mix(in srgb, var(--holy) 40%, transparent) !important;
+    }
   }
 
   /* ---------- Hand-sorting the turn order ---------- */

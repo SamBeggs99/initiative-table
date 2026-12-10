@@ -5,6 +5,7 @@ import {
   SIDE_PANEL_MIN,
   clampSidePanelWidth,
   parseSidePanelPrefs,
+  shouldSnapClosed,
 } from './side-panel';
 
 describe('side panel prefs', () => {
@@ -28,6 +29,17 @@ describe('side panel prefs', () => {
   it('keeps valid stored values, clamping the width', () => {
     expect(
       parseSidePanelPrefs('{"width":9999,"collapsed":false,"logOpen":false}'),
-    ).toEqual({ width: SIDE_PANEL_MAX, collapsed: false, logOpen: false });
+    ).toEqual({ ...SIDE_PANEL_DEFAULT, width: SIDE_PANEL_MAX, logOpen: false });
+  });
+
+  it('reads the left panel independently of the right', () => {
+    expect(
+      parseSidePanelPrefs('{"leftWidth":100,"leftCollapsed":true}'),
+    ).toMatchObject({ leftWidth: SIDE_PANEL_MIN, leftCollapsed: true, width: 288 });
+  });
+
+  it('snaps closed only when dragged well past the minimum', () => {
+    expect(shouldSnapClosed(SIDE_PANEL_MIN - 10)).toBe(false);
+    expect(shouldSnapClosed(SIDE_PANEL_MIN - 100)).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import { lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { LazyOverlay } from './components/ui/LazyOverlay';
 import { BestiaryPanel } from './components/BestiaryPanel';
 import { SpellsPanel } from './components/SpellsPanel';
@@ -23,6 +23,11 @@ import { CloudStatusPill } from './components/CloudStatusPill';
 import { StorageBanner } from './components/StorageBanner';
 import { LocalOnlyBanner } from './components/LocalOnlyBanner';
 import { NARROW_QUERY, useMediaQuery } from './lib/use-media-query';
+import {
+  SIDE_PANEL_DEFAULT,
+  useSidePanelPrefs,
+  type SidePanelPrefs,
+} from './lib/side-panel';
 import { useCloudAuth } from './lib/cloud/auth-context';
 import { BootScreen, LoginScreen } from './components/LoginScreen';
 import { getSystemAdapter } from './systems';
@@ -466,7 +471,101 @@ function LeftColumn({
   );
 }
 
-function RightColumn() {
+/**
+ * Left-edge grip for the side panel: drag to resize, arrow keys for the same
+ * from the keyboard, double-click to put it back to its default width.
+ */
+function PanelResizeHandle({
+  width,
+  onResize,
+}: {
+  width: number;
+  onResize: (width: number) => void;
+}) {
+  const drag = useRef<{ x: number; width: number } | null>(null);
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize trackers and session log"
+      aria-valuenow={width}
+      tabIndex={0}
+      title="Drag to resize · double-click to reset"
+      className="panel-resize-handle"
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { x: e.clientX, width };
+        document.documentElement.classList.add('is-resizing-panel');
+      }}
+      onPointerMove={(e) => {
+        if (!drag.current) return;
+        // The panel grows leftwards, so dragging left widens it.
+        onResize(drag.current.width + (drag.current.x - e.clientX));
+      }}
+      onPointerUp={(e) => {
+        drag.current = null;
+        e.currentTarget.releasePointerCapture(e.pointerId);
+        document.documentElement.classList.remove('is-resizing-panel');
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        document.documentElement.classList.remove('is-resizing-panel');
+      }}
+      onDoubleClick={() => onResize(SIDE_PANEL_DEFAULT.width)}
+      onKeyDown={(e) => {
+        const step = e.shiftKey ? 48 : 16;
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          onResize(width + step);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          onResize(width - step);
+        }
+      }}
+    />
+  );
+}
+
+/** The folded-away panel: a thin rail that brings it back. */
+function CollapsedRightRail({
+  logCount,
+  onExpand,
+}: {
+  logCount: number;
+  onExpand: () => void;
+}) {
+  return (
+    <aside className="rail flex min-h-0 flex-col items-center gap-2 border-l border-border py-3">
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm"
+        onClick={onExpand}
+        title="Show trackers and session log"
+        aria-label="Show trackers and session log"
+      >
+        «
+      </button>
+      <button
+        type="button"
+        className="panel-rail-label"
+        onClick={onExpand}
+        title="Show trackers and session log"
+      >
+        Trackers · Log{logCount > 0 ? ` (${logCount})` : ''}
+      </button>
+    </aside>
+  );
+}
+
+function RightColumn({
+  prefs,
+  onPrefs,
+}: {
+  /** Absent on the phone layout, where the panel is a whole pane of its own. */
+  prefs?: SidePanelPrefs;
+  onPrefs?: (patch: Partial<SidePanelPrefs>) => void;
+} = {}) {
   const log = useStore((s) => s.log);
   const campaign = useStore(selectActiveCampaign);
   const upsertSessionNote = useStore((s) => s.upsertSessionNote);
@@ -483,19 +582,73 @@ function RightColumn() {
     pushToast('Pinned to Notes (left roster)');
   };
 
+  const resizable = prefs && onPrefs;
+  if (resizable && prefs.collapsed) {
+    return (
+      <CollapsedRightRail
+        logCount={log.length}
+        onExpand={() => onPrefs({ collapsed: false })}
+      />
+    );
+  }
+  const logOpen = prefs?.logOpen ?? true;
+
   return (
-    <aside className="rail rail-vine rail-vine-right flex min-h-0 flex-col border-l border-border">
+    <aside className="rail rail-vine rail-vine-right relative flex min-h-0 flex-col border-l border-border">
+      {resizable && (
+        <PanelResizeHandle
+          width={prefs.width}
+          onResize={(width) => onPrefs({ width })}
+        />
+      )}
       <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-        <TrackersPanel />
-        <section className="flex min-h-32 shrink-0 flex-col p-3">
-          <h2 className="section-title mb-2">Session log</h2>
+        <TrackersPanel
+          trailing={
+            resizable && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => onPrefs({ collapsed: true })}
+                title="Hide trackers and session log"
+                aria-label="Hide trackers and session log"
+              >
+                »
+              </button>
+            )
+          }
+        />
+        <section className={`flex shrink-0 flex-col p-3 ${logOpen ? 'min-h-32' : ''}`}>
+          {onPrefs ? (
+            <button
+              type="button"
+              className="section-title mb-2 flex items-center gap-1.5 text-left"
+              aria-expanded={logOpen}
+              onClick={() => onPrefs({ logOpen: !logOpen })}
+              title={logOpen ? 'Hide the session log' : 'Show the session log'}
+            >
+              <span aria-hidden>{logOpen ? '▾' : '▸'}</span>
+              Session log
+              {!logOpen && log.length > 0 && (
+                <span className="font-normal normal-case tracking-normal text-muted">
+                  ({log.length})
+                </span>
+              )}
+            </button>
+          ) : (
+            <h2 className="section-title mb-2">Session log</h2>
+          )}
           {/*
             The log is the app's running narration — damage, saves, expiring
             conditions. Announcing it politely means a screen-reader user hears
-            what the table just saw, instead of it being visual-only.
+            what the table just saw, instead of it being visual-only. Folding
+            the log away hides it from sight only, so it keeps announcing.
           */}
           <div
-            className="min-h-0 flex-1 overflow-auto font-mono-stats text-[11px] tabular-nums"
+            className={
+              logOpen
+                ? 'min-h-0 flex-1 overflow-auto font-mono-stats text-[11px] tabular-nums'
+                : 'sr-only'
+            }
             role="log"
             aria-live="polite"
             aria-relevant="additions"
@@ -672,10 +825,10 @@ function TableApp() {
   const gridClass = sharedScreen
     ? 'grid min-h-0 flex-1 grid-cols-1'
     : rosterCollapsed
-      ? 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[3rem_1fr_minmax(14rem,18rem)] md:grid-rows-1 md:overflow-hidden'
+      ? 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[3rem_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden'
       : mode === 'combat'
-        ? 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[minmax(14rem,18rem)_1fr_minmax(14rem,18rem)] md:grid-rows-1 md:overflow-hidden'
-        : 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(24rem,1fr)_minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[minmax(14rem,18rem)_1fr_minmax(14rem,18rem)] md:grid-rows-1 md:overflow-hidden';
+        ? 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[minmax(14rem,18rem)_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden'
+        : 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(24rem,1fr)_minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[minmax(14rem,18rem)_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden';
 
   /*
    * On a phone the three columns used to stack into a ~1,400px scroll with the
@@ -687,6 +840,8 @@ function TableApp() {
    */
   const narrow = useMediaQuery(NARROW_QUERY);
   const mobile = narrow && !sharedScreen;
+  const [sidePanel, setSidePanel] = useSidePanelPrefs();
+  const rightWidth = sidePanel.collapsed ? '2.75rem' : `${sidePanel.width}px`;
 
   if (mobile) {
     return (
@@ -743,7 +898,10 @@ function TableApp() {
         onNewCampaign={openNewCampaignWizard}
         onOpenPalette={() => setPaletteOpen(true)}
       />
-      <div className={gridClass}>
+      <div
+        className={gridClass}
+        style={{ '--right-w': rightWidth } as CSSProperties}
+      >
         {!sharedScreen && (
           <LeftColumn
             section={section}
@@ -761,7 +919,7 @@ function TableApp() {
           onFocusSearch={openCreatureSearch}
           onOpenBestiary={openCreatureSearch}
         />
-        {!sharedScreen && <RightColumn />}
+        {!sharedScreen && <RightColumn prefs={sidePanel} onPrefs={setSidePanel} />}
       </div>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <ToastHost />

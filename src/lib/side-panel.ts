@@ -1,0 +1,81 @@
+import { useCallback, useEffect, useState } from 'react';
+
+/**
+ * The right-hand panel (trackers and session log) is reference, not the
+ * work: some sessions want the log wide open, most want it out of the way.
+ * Its width, whether it is folded away, and whether the log section is shown
+ * are the DM's to set, and they persist on this device between sessions.
+ */
+export interface SidePanelPrefs {
+  width: number;
+  collapsed: boolean;
+  logOpen: boolean;
+}
+
+export const SIDE_PANEL_MIN = 200;
+export const SIDE_PANEL_MAX = 560;
+export const SIDE_PANEL_DEFAULT: SidePanelPrefs = {
+  width: 288,
+  collapsed: false,
+  logOpen: true,
+};
+
+const STORAGE_KEY = 'dmmt.sidePanel';
+
+export function clampSidePanelWidth(width: number): number {
+  if (!Number.isFinite(width)) return SIDE_PANEL_DEFAULT.width;
+  return Math.round(Math.min(SIDE_PANEL_MAX, Math.max(SIDE_PANEL_MIN, width)));
+}
+
+/** Read stored prefs, falling back field by field so a bad value costs only itself. */
+export function parseSidePanelPrefs(raw: string | null): SidePanelPrefs {
+  if (!raw) return SIDE_PANEL_DEFAULT;
+  try {
+    const p = JSON.parse(raw) as Partial<SidePanelPrefs> | null;
+    if (!p || typeof p !== 'object') return SIDE_PANEL_DEFAULT;
+    return {
+      width:
+        typeof p.width === 'number'
+          ? clampSidePanelWidth(p.width)
+          : SIDE_PANEL_DEFAULT.width,
+      collapsed:
+        typeof p.collapsed === 'boolean' ? p.collapsed : SIDE_PANEL_DEFAULT.collapsed,
+      logOpen: typeof p.logOpen === 'boolean' ? p.logOpen : SIDE_PANEL_DEFAULT.logOpen,
+    };
+  } catch {
+    return SIDE_PANEL_DEFAULT;
+  }
+}
+
+function readPrefs(): SidePanelPrefs {
+  try {
+    return parseSidePanelPrefs(window.localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return SIDE_PANEL_DEFAULT;
+  }
+}
+
+export function useSidePanelPrefs(): [
+  SidePanelPrefs,
+  (patch: Partial<SidePanelPrefs>) => void,
+] {
+  const [prefs, setPrefs] = useState<SidePanelPrefs>(readPrefs);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+    } catch {
+      // Private mode or full storage: the panel still works, it just forgets.
+    }
+  }, [prefs]);
+
+  const update = useCallback((patch: Partial<SidePanelPrefs>) => {
+    setPrefs((p) => ({
+      ...p,
+      ...patch,
+      width: patch.width != null ? clampSidePanelWidth(patch.width) : p.width,
+    }));
+  }, []);
+
+  return [prefs, update];
+}

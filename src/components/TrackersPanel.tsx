@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   blankClock,
   blankCounter,
@@ -246,14 +246,14 @@ function NewTrackerForm({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function TrackersPanel() {
+export function TrackersPanel({ trailing }: { trailing?: ReactNode } = {}) {
   const trackers = useStore(selectActiveTrackers);
   const [creating, setCreating] = useState(false);
 
   return (
     <section className="shrink-0 border-b border-border p-3">
       <div className="mb-1 flex items-center justify-between gap-2">
-        <h2 className="section-title">Trackers</h2>
+        <h2 className="section-title mr-auto">Trackers</h2>
         <button
           type="button"
           className="btn btn-sm btn-ghost"
@@ -261,6 +261,7 @@ export function TrackersPanel() {
         >
           {creating ? 'Close' : '+ Add'}
         </button>
+        {trailing}
       </div>
 
       {creating && <NewTrackerForm onClose={() => setCreating(false)} />}

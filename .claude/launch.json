@@ -4,20 +4,48 @@
     {
       "name": "dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 5188
     },
     {
       "name": "dev-alt",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["vite", "--port", "5189", "--strictPort"],
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5189",
+        "--strictPort"
+      ],
       "port": 5189
     },
     {
       "name": "preview",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["vite", "preview", "--port", "4173"],
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "--port",
+        "4173"
+      ],
       "port": 4173
+    },
+    {
+      "name": "dev-offline",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5190",
+        "--strictPort"
+      ],
+      "port": 5190,
+      "env": {
+        "VITE_SUPABASE_URL": "",
+        "VITE_SUPABASE_ANON_KEY": ""
+      }
     }
   ]
 }

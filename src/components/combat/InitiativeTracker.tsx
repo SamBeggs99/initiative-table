@@ -758,8 +758,39 @@ export function InitiativeTracker({
                   <button
                     type="button"
                     role="menuitem"
+                    className="btn btn-ghost w-full justify-start"
+                    onClick={() => {
+                      setHelpOpen(true);
+                      setMoreOpen(false);
+                    }}
+                  >
+                    Shortcuts (?)
+                  </button>
+                  {/*
+                    The ways out of a fight live here, a deliberate reach away
+                    from Next: the button pressed most often should never sit
+                    one slip of the mouse from the ones that end things.
+                  */}
+                  <div className="my-1 h-px bg-border" role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={!hasCampaign || !combat.started}
+                    className="btn btn-ghost w-full justify-start"
+                    title="Stop the round clock. Party stays; enemies leave."
+                    onClick={() => {
+                      requestCombatExit('end-fight');
+                      setMoreOpen(false);
+                    }}
+                  >
+                    End fight
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
                     disabled={!canClearCanvas}
                     className="btn btn-ghost w-full justify-start"
+                    title="Remove enemies, loot, and turn order. Party stays on the tracker."
                     onClick={() => {
                       requestCombatExit('clear');
                       setMoreOpen(false);
@@ -778,17 +809,6 @@ export function InitiativeTracker({
                     }}
                   >
                     End session
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="btn btn-ghost w-full justify-start"
-                    onClick={() => {
-                      setHelpOpen(true);
-                      setMoreOpen(false);
-                    }}
-                  >
-                    Shortcuts (?)
                   </button>
                 </div>
               )}
@@ -810,17 +830,20 @@ export function InitiativeTracker({
             <button
               type="button"
               disabled={!hasCampaign}
-              className="btn btn-primary"
+              className="btn btn-primary btn-turn"
               onClick={nextTurn}
               title="Next turn (Space)"
             >
-              Next ›
+              Next turn ›
+              <kbd className="btn-turn-key" aria-hidden>
+                Space
+              </kbd>
             </button>
           ) : (
             <button
               type="button"
               disabled={!canStart}
-              className="btn btn-primary"
+              className="btn btn-primary btn-turn"
               onClick={openInitiativePrompt}
               title={
                 partyCount > 0
@@ -833,29 +856,6 @@ export function InitiativeTracker({
             </button>
           )}
 
-          {!sharedScreen && (
-            <button
-              type="button"
-              disabled={!hasCampaign || !combat.started}
-              className="btn btn-ghost"
-              onClick={() => requestCombatExit('end-fight')}
-              title="Stop the round clock. Party stays; enemies leave."
-            >
-              <span className="sm:hidden">End</span>
-              <span className="hidden sm:inline">End fight</span>
-            </button>
-          )}
-          {!sharedScreen && (
-            <button
-              type="button"
-              disabled={!canClearCanvas}
-              className="btn btn-ghost"
-              onClick={() => requestCombatExit('clear')}
-              title="Remove enemies, loot, and turn order. Party stays on the tracker."
-            >
-              Clear
-            </button>
-          )}
         </div>
       </div>
 

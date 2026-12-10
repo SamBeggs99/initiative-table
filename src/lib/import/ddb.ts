@@ -272,13 +272,19 @@ export function importDdbJson(
     return { ok: false, error: 'JSON must be an object', unreadFields: [] };
   }
 
-  // Some pastes wrap under { data: { ... } } or { character: ... }
-  const nested =
-    asRecord(root.data) ||
-    asRecord(root.character) ||
-    asRecord(asRecord(root.data)?.character ?? null);
-  if (nested && (nested.name || nested.classes || nested.stats)) {
-    root = nested;
+  // Some pastes wrap under { data: { ... } }, { character: ... } or
+  // { data: { character: ... } }. Take the first wrapper that actually looks
+  // like a character, so the outer `data` envelope cannot shadow the inner one.
+  const looksLikeCharacter = (r: Record<string, unknown> | null) =>
+    !!r && !!(r.name || r.classes || r.stats);
+  if (!looksLikeCharacter(root)) {
+    const dataRec = asRecord(root.data);
+    const nested = [
+      asRecord(dataRec?.character ?? null),
+      dataRec,
+      asRecord(root.character),
+    ].find(looksLikeCharacter);
+    if (nested) root = nested;
   }
 
   const unreadFields: string[] = [];

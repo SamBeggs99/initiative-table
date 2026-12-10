@@ -10,6 +10,9 @@ import type { Difficulty } from '../systems/types';
 import { getSystemAdapter } from '../systems';
 import { getCreatureById, saveHomebrewCreature, cloneToHomebrew } from './bestiary';
 
+/** Most copies of one creature a saved encounter holds. */
+export const MAX_ENTRY_QUANTITY = 24;
+
 export interface EncounterFilters {
   query: string;
   system: System | 'all';
@@ -106,7 +109,10 @@ export function scaleEncounter(
     ...source,
     entries: source.entries.map((e) => ({
       ...e,
-      quantity: Math.max(1, Math.round(e.quantity * f)),
+      quantity: Math.min(
+        MAX_ENTRY_QUANTITY,
+        Math.max(1, Math.round(e.quantity * f)),
+      ),
     })),
   };
 }
@@ -271,14 +277,14 @@ export function addCreatureEntry(
   creature: Pick<StatBlock, 'id' | 'name'>,
   quantity = 1,
 ): SavedEncounter {
-  const qty = Math.max(1, Math.min(24, Math.floor(quantity) || 1));
+  const qty = Math.max(1, Math.min(MAX_ENTRY_QUANTITY, Math.floor(quantity) || 1));
   const entries = [...encounter.entries];
   const idx = entries.findIndex((e) => e.creatureId === creature.id);
   if (idx >= 0) {
     const cur = entries[idx]!;
     entries[idx] = {
       ...cur,
-      quantity: Math.min(24, cur.quantity + qty),
+      quantity: Math.min(MAX_ENTRY_QUANTITY, cur.quantity + qty),
     };
   } else {
     entries.push({
@@ -308,7 +314,7 @@ export function setCreatureEntryQuantity(
     ...encounter,
     entries: encounter.entries.map((e) =>
       e.creatureId === creatureId
-        ? { ...e, quantity: Math.min(24, qty) }
+        ? { ...e, quantity: Math.min(MAX_ENTRY_QUANTITY, qty) }
         : e,
     ),
   };
@@ -354,11 +360,13 @@ export function encounterFromCombat(opts: {
     }
     const id = c.statBlock?.id;
     if (!id) continue;
-    const key = c.groupKey ?? id;
-    const existing = entryMap.get(key);
-    if (existing) existing.quantity += 1;
-    else {
-      entryMap.set(key, {
+    // One entry per creature: separate add batches carry separate group keys,
+    // but a saved encounter only knows "how many of this block".
+    const existing = entryMap.get(id);
+    if (existing) {
+      existing.quantity = Math.min(MAX_ENTRY_QUANTITY, existing.quantity + 1);
+    } else {
+      entryMap.set(id, {
         creatureId: id,
         nameSnapshot: c.statBlock?.name ?? c.name,
         quantity: 1,

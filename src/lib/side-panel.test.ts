@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import {
+  SIDE_PANEL_DEFAULT,
+  SIDE_PANEL_MAX,
+  SIDE_PANEL_MIN,
+  clampSidePanelWidth,
+  parseSidePanelPrefs,
+} from './side-panel';
+
+describe('side panel prefs', () => {
+  it('clamps width to the allowed range and rounds it', () => {
+    expect(clampSidePanelWidth(10)).toBe(SIDE_PANEL_MIN);
+    expect(clampSidePanelWidth(5000)).toBe(SIDE_PANEL_MAX);
+    expect(clampSidePanelWidth(300.6)).toBe(301);
+    expect(clampSidePanelWidth(NaN)).toBe(SIDE_PANEL_DEFAULT.width);
+  });
+
+  it('falls back to defaults for missing, broken or partial storage', () => {
+    expect(parseSidePanelPrefs(null)).toEqual(SIDE_PANEL_DEFAULT);
+    expect(parseSidePanelPrefs('{nope')).toEqual(SIDE_PANEL_DEFAULT);
+    expect(parseSidePanelPrefs('null')).toEqual(SIDE_PANEL_DEFAULT);
+    expect(parseSidePanelPrefs('{"collapsed":true,"width":"wide"}')).toEqual({
+      ...SIDE_PANEL_DEFAULT,
+      collapsed: true,
+    });
+  });
+
+  it('keeps valid stored values, clamping the width', () => {
+    expect(
+      parseSidePanelPrefs('{"width":9999,"collapsed":false,"logOpen":false}'),
+    ).toEqual({ width: SIDE_PANEL_MAX, collapsed: false, logOpen: false });
+  });
+});

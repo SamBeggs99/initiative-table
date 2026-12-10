@@ -3,6 +3,7 @@ import { bestiaryDb } from '../bestiary/db';
 import { putPortrait } from '../portrait-store';
 import { useStore } from '../../store';
 import {
+  accountPortraitIds,
   applyPortraitPayload,
   buildPortraitPayload,
   referencedPortraitIds,
@@ -92,10 +93,36 @@ describe('referencedPortraitIds', () => {
       },
     ] as never);
 
-    const ids = await referencedPortraitIds();
+    const ids = await accountPortraitIds();
     expect(ids.has('sha256-homebrew')).toBe(true);
     // Catalog art is a per-device download, not account data.
     expect(ids.has('sha256-synced')).toBe(false);
+  });
+
+  it('keeps portraits on bundled/synced creatures in the prune set', async () => {
+    await bestiaryDb.creatures.bulkPut([
+      {
+        id: 'b1',
+        origin: 'bundled',
+        system: 'dnd5e',
+        slug: 'goblin',
+        name: 'Goblin',
+        portraitId: 'sha256-srd',
+      },
+      {
+        id: 's1',
+        origin: 'synced',
+        system: 'dnd5e',
+        slug: 's1',
+        name: 'Theirs',
+        portraitId: 'sha256-synced',
+      },
+    ] as never);
+    const local = await referencedPortraitIds();
+    expect(local.has('sha256-srd')).toBe(true);
+    expect(local.has('sha256-synced')).toBe(true);
+    // ...but they still do not upload.
+    expect((await accountPortraitIds()).size).toBe(0);
   });
 
   it('is empty when nothing references a portrait', async () => {

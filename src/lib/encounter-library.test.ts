@@ -8,6 +8,8 @@ import {
   setCreatureEntryQuantity,
   removeCreatureEntry,
   blankEncounter,
+  encounterFromCombat,
+  MAX_ENTRY_QUANTITY,
   type EncounterFilters,
 } from './encounter-library';
 import { sessionLogToMarkdown } from './session-log';
@@ -245,5 +247,49 @@ describe('encounter builder entries', () => {
     e = addCreatureEntry(e, { id: 'gob', name: 'Goblin' }, 2);
     const same = setCreatureEntryQuantity(e, 'gob', Number.NaN);
     expect(same.entries[0]?.quantity).toBe(2);
+  });
+});
+
+describe('encounterFromCombat', () => {
+  const block = { id: 'gob', name: 'Goblin' } as never;
+  const save = (combatants: Parameters<typeof encounterFromCombat>[0]['combatants']) =>
+    encounterFromCombat({
+      name: 'Saved',
+      system: 'dnd5e',
+      campaignTags: [],
+      combatants,
+      npcs: [],
+      trackers: [],
+    });
+
+  it('merges separate add batches of one creature into one entry', () => {
+    const e = save([
+      { name: 'Goblin 1', kind: 'monster', statBlock: block, groupKey: 'a' },
+      { name: 'Goblin 2', kind: 'monster', statBlock: block, groupKey: 'a' },
+      { name: 'Goblin 3', kind: 'monster', statBlock: block, groupKey: 'b' },
+    ]);
+    expect(e.entries).toEqual([
+      { creatureId: 'gob', nameSnapshot: 'Goblin', quantity: 3 },
+    ]);
+  });
+
+  it('caps the quantity at the builder maximum', () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      name: `Goblin ${i}`,
+      kind: 'monster',
+      statBlock: block,
+    }));
+    expect(save(many).entries[0]!.quantity).toBe(MAX_ENTRY_QUANTITY);
+  });
+});
+
+describe('scaleEncounter cap', () => {
+  it('never scales past the builder maximum', () => {
+    const e = enc({
+      name: 'Horde',
+      system: 'dnd5e',
+      entries: [{ creatureId: 'a', nameSnapshot: 'Goblin', quantity: 20 }],
+    });
+    expect(scaleEncounter(e, 3).entries[0]!.quantity).toBe(MAX_ENTRY_QUANTITY);
   });
 });

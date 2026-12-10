@@ -219,7 +219,13 @@ export function CombatantRow({
         )}
 
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          {/*
+            One line per combatant: who on the left, the numbers on the right,
+            and everything about their state — conditions, resources, the
+            damage-type and non-lethal controls — in the lane between, which
+            used to be empty. On narrow screens the lane drops to its own line.
+          */}
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 md:flex-nowrap">
             {showInitiative &&
               (editingInit && !sharedScreen ? (
                 <NullableNumberField
@@ -267,7 +273,7 @@ export function CombatantRow({
 
             <button
               type="button"
-              className="row-name min-w-0 flex-1 truncate text-left text-[0.95rem]"
+              className="row-name w-32 min-w-0 shrink-0 truncate text-left text-[0.95rem] lg:w-44"
               title={
                 sharedScreen
                   ? combatant.name
@@ -283,31 +289,143 @@ export function CombatantRow({
               {combatant.name}
             </button>
 
-            {deadMonster && (
-              <span className="shrink-0 rounded-sm bg-damage/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-damage">
-                Dead
-              </span>
-            )}
+            <div
+              className={`order-last flex w-full min-w-0 flex-wrap items-center gap-1.5 md:order-none md:w-auto md:flex-1 ${
+                deadMonster ? 'pointer-events-none opacity-60' : ''
+              }`}
+              // Its controls keep their clicks; the empty lane still selects the row.
+              onClick={(e) => {
+                if (e.target !== e.currentTarget) e.stopPropagation();
+              }}
+            >
+              {deadMonster && (
+                <span className="shrink-0 rounded-sm bg-damage/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-damage">
+                  Dead
+                </span>
+              )}
 
-            {outCold && (
-              <span
-                className="shrink-0 rounded-sm bg-amber/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber"
-                title="Knocked out by non-lethal damage — stable, not dying"
-              >
-                Out cold
-              </span>
-            )}
+              {outCold && (
+                <span
+                  className="shrink-0 rounded-sm bg-amber/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber"
+                  title="Knocked out by non-lethal damage — stable, not dying"
+                >
+                  Out cold
+                </span>
+              )}
 
-            {sharedScreen && combatant.conditions.length > 0 && (
-              <ConditionChips
-                conditions={combatant.conditions}
-                onRemove={() => undefined}
-                onAdd={() => undefined}
-                addButtonClassName="hidden"
-              />
-            )}
+              {sharedScreen ? (
+                combatant.conditions.length > 0 && (
+                  <ConditionChips
+                    conditions={combatant.conditions}
+                    onRemove={() => undefined}
+                    onAdd={() => undefined}
+                    addButtonClassName="hidden"
+                  />
+                )
+              ) : (
+                <>
+                  <ConditionChips
+                    conditions={combatant.conditions}
+                    onRemove={onRemoveCondition}
+                    onAdd={onAddCondition}
+                    addButtonClassName="row-affordance"
+                  />
+                  <ResourcePips
+                    combatant={combatant}
+                    form={form}
+                    active={active}
+                    combatStarted={combatStarted}
+                    onToggleReaction={() =>
+                      onUpdate({ reactionUsed: !combatant.reactionUsed })
+                    }
+                    onToggleConcentration={() =>
+                      onUpdate({ concentrating: !combatant.concentrating })
+                    }
+                    onSpendLegendary={() =>
+                      onUpdate({
+                        legendaryActions: {
+                          ...combatant.legendaryActions,
+                          used: Math.min(
+                            combatant.legendaryActions.max,
+                            combatant.legendaryActions.used + 1,
+                          ),
+                        },
+                      })
+                    }
+                    onSpendResistance={() =>
+                      onUpdate({
+                        legendaryResistance: {
+                          ...combatant.legendaryResistance,
+                          used: Math.min(
+                            combatant.legendaryResistance.max,
+                            combatant.legendaryResistance.used + 1,
+                          ),
+                        },
+                      })
+                    }
+                    onRestoreResistance={() =>
+                      onUpdate({
+                        legendaryResistance: {
+                          ...combatant.legendaryResistance,
+                          used: Math.max(0, combatant.legendaryResistance.used - 1),
+                        },
+                      })
+                    }
+                    onSpendLimited={(name) =>
+                      onUpdate({
+                        limitedUses: combatant.limitedUses.map((u) =>
+                          u.name === name
+                            ? { ...u, used: Math.min(u.max, u.used + 1) }
+                            : u,
+                        ),
+                      })
+                    }
+                    onSpendAction={() =>
+                      onUpdate({
+                        actionsRemaining: Math.max(
+                          0,
+                          (combatant.actionsRemaining ?? 3) - 1,
+                        ),
+                      })
+                    }
+                    onRestoreActions={() =>
+                      onUpdate({ actionsRemaining: 3, mapPenalty: 0 })
+                    }
+                  />
 
-            <span className="vital-pair">
+                  <div className="row-tools ml-auto shrink-0 items-center gap-1.5">
+                    <DamageTypeSelect
+                      value={damageType}
+                      onChange={onDamageTypeChange}
+                      className="row-affordance w-[6.5rem]"
+                    />
+                    {onNonLethalChange && (
+                      <button
+                        type="button"
+                        // Fades with the rest of the strip even when armed: nine
+                        // lit copies is noise, and the banner above the tape is
+                        // what keeps the mode visible.
+                        className={`row-affordance btn btn-sm ${nonLethal ? 'btn-on' : 'btn-ghost'}`}
+                        aria-pressed={nonLethal === true}
+                        title={
+                          nonLethal
+                            ? 'Armed: damage knocks out instead of killing. Click to go back to lethal.'
+                            : 'Pull your punches — damage that drops someone knocks them out instead'
+                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onNonLethalChange(!nonLethal);
+                        }}
+                      >
+                        Non-lethal
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <span className="vital-pair shrink-0">
               AC <b>{combatant.ac}</b>
             </span>
 
@@ -332,7 +450,42 @@ export function CombatantRow({
               />
             )}
 
-            <div className="flex min-w-[10rem] flex-1 items-center gap-2 sm:max-w-xs">
+            {!sharedScreen && (
+              <label
+                className={`shrink-0 ${deadMonster ? 'pointer-events-none opacity-60' : ''}`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <input
+                  ref={(el) => {
+                    damageInputRef?.(el);
+                  }}
+                  className={`row-quiet field-tape w-20 shrink-0 py-0.5 font-mono-stats text-sm tabular-nums ${
+                    dmg ? 'row-quiet-held' : ''
+                  }`}
+                  placeholder="dmg"
+                  value={dmg}
+                  onChange={(e) => setDmg(e.target.value)}
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      submitField(e.shiftKey);
+                    }
+                  }}
+                  disabled={deadMonster}
+                  aria-label={`Damage ${combatant.name}`}
+                  title="12 or -12 = damage (temp first). +12 or h12 = heal, capped at max HP. *5 = add temp. t8 = replace temp. Dice: 2d6+3. Type: 12 fire"
+                />
+              </label>
+            )}
+
+            <div
+              className={`flex items-center gap-2 ${
+                sharedScreen
+                  ? 'min-w-[10rem] flex-1 sm:max-w-xs'
+                  : 'min-w-[9rem] flex-1 md:w-48 md:flex-none md:shrink-0 lg:w-56'
+              }`}
+            >
               <span className="row-hp w-[4.5rem] shrink-0 text-right font-mono-stats text-sm font-semibold tabular-nums text-text">
                 {hideHp || combatant.hidden || sharedScreen ? (
                   <span className="text-condition">{hiddenHpLabel(combatant)}</span>
@@ -374,136 +527,11 @@ export function CombatantRow({
             )}
           </div>
 
-          {!sharedScreen && (
-            <div
-              className={`mt-1 flex flex-wrap items-center gap-2 ${
-                deadMonster ? 'pointer-events-none opacity-60' : ''
-              }`}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <label className="flex min-w-0 items-baseline gap-1.5">
-                <span className="text-[10px] uppercase tracking-wider text-muted">
-                  HP
-                </span>
-                <input
-                  ref={(el) => {
-                    damageInputRef?.(el);
-                  }}
-                  className="field-tape w-28 py-0.5 font-mono-stats text-sm tabular-nums"
-                  value={dmg}
-                  onChange={(e) => setDmg(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      submitField(e.shiftKey);
-                    }
-                  }}
-                  disabled={deadMonster}
-                  aria-label={`Damage ${combatant.name}`}
-                  title="12 or -12 = damage (temp first). +12 or h12 = heal, capped at max HP. *5 = add temp. t8 = replace temp. Dice: 2d6+3. Type: 12 fire"
-                />
-              </label>
-              <DamageTypeSelect
-                value={damageType}
-                onChange={onDamageTypeChange}
-                className="row-affordance w-[6.5rem]"
-              />
-              {onNonLethalChange && (
-                <button
-                  type="button"
-                  // Fades with the rest of the strip even when armed: nine
-                  // lit copies is noise, and the banner above the tape is
-                  // what keeps the mode visible.
-                  className={`row-affordance btn btn-sm ${nonLethal ? 'btn-on' : 'btn-ghost'}`}
-                  aria-pressed={nonLethal === true}
-                  title={
-                    nonLethal
-                      ? 'Armed: damage knocks out instead of killing. Click to go back to lethal.'
-                      : 'Pull your punches — damage that drops someone knocks them out instead'
-                  }
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onNonLethalChange(!nonLethal);
-                  }}
-                >
-                  Non-lethal
-                </button>
-              )}
-              <ConditionChips
-                conditions={combatant.conditions}
-                onRemove={onRemoveCondition}
-                onAdd={onAddCondition}
-                addButtonClassName="row-affordance"
-              />
-              <ResourcePips
-                combatant={combatant}
-                form={form}
-                active={active}
-                combatStarted={combatStarted}
-                onToggleReaction={() =>
-                  onUpdate({ reactionUsed: !combatant.reactionUsed })
-                }
-                onToggleConcentration={() =>
-                  onUpdate({ concentrating: !combatant.concentrating })
-                }
-                onSpendLegendary={() =>
-                  onUpdate({
-                    legendaryActions: {
-                      ...combatant.legendaryActions,
-                      used: Math.min(
-                        combatant.legendaryActions.max,
-                        combatant.legendaryActions.used + 1,
-                      ),
-                    },
-                  })
-                }
-                onSpendResistance={() =>
-                  onUpdate({
-                    legendaryResistance: {
-                      ...combatant.legendaryResistance,
-                      used: Math.min(
-                        combatant.legendaryResistance.max,
-                        combatant.legendaryResistance.used + 1,
-                      ),
-                    },
-                  })
-                }
-                onRestoreResistance={() =>
-                  onUpdate({
-                    legendaryResistance: {
-                      ...combatant.legendaryResistance,
-                      used: Math.max(0, combatant.legendaryResistance.used - 1),
-                    },
-                  })
-                }
-                onSpendLimited={(name) =>
-                  onUpdate({
-                    limitedUses: combatant.limitedUses.map((u) =>
-                      u.name === name
-                        ? { ...u, used: Math.min(u.max, u.used + 1) }
-                        : u,
-                    ),
-                  })
-                }
-                onSpendAction={() =>
-                  onUpdate({
-                    actionsRemaining: Math.max(
-                      0,
-                      (combatant.actionsRemaining ?? 3) - 1,
-                    ),
-                  })
-                }
-                onRestoreActions={() =>
-                  onUpdate({ actionsRemaining: 3, mapPenalty: 0 })
-                }
-              />
-            </div>
-          )}
-
           {!sharedScreen &&
             onUseAction &&
+            (active || selected) &&
             (combatant.statBlock?.actions?.length ?? 0) > 0 && (
-              <div className={active ? '' : 'row-affordance'}>
+              <div className="mt-1">
                 <ActionStrip
                   actions={combatant.statBlock!.actions}
                   actionCosts={combatant.statBlock!.pf2e?.actionCosts}

@@ -207,3 +207,19 @@ describe('spellOffenseKind', () => {
     ).toBeNull();
   });
 });
+
+describe('spellcasting parsing edge cases (regressions)', () => {
+  it('reads a negative or unicode-minus attack bonus', () => {
+    expect(extractSpellcastingHeader('-1 to hit with spell attacks').attackBonus).toBe(-1);
+    expect(extractSpellcastingHeader('−2 to hit with spell attacks').attackBonus).toBe(-2);
+    expect(extractSpellcastingHeader('+7 to hit with spell attacks').attackBonus).toBe(7);
+  });
+
+  it('reads "1/day each:" lines and strips footnote markers', () => {
+    expect(
+      extractPreparedSpellNames(
+        '1st level (4 slots): mage armor*, shield†\n1/day each: fly, invisibility',
+      ),
+    ).toEqual(['mage armor', 'shield', 'fly', 'invisibility']);
+  });
+});

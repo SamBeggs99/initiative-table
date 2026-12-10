@@ -58,6 +58,15 @@ describe('session notes', () => {
     expect(md).toContain('Fog rolls in.');
   });
 
+  it('keeps a blank line between the rule and what follows', () => {
+    const md = sessionNotesToMarkdown(
+      [blankSessionNote(1, { title: 'Cold open', body: 'Fog rolls in.' })],
+    );
+    expect(md).not.toMatch(/---#/);
+    expect(md).toMatch(/\n\n---\n\n## Cold open/);
+    expect(sessionNotesToMarkdown([])).toMatch(/\n\n---\n\n_No session notes yet\._/);
+  });
+
   it('promotes a log line into a new or existing session note', () => {
     const entry = {
       id: '1',

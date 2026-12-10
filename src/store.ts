@@ -4,6 +4,7 @@ import {
   applyResistance,
   concentrationDC,
   fillMissingInitiatives,
+  foldLegendaryResistance,
   resistanceTier,
   resolveDeathSave,
   rollAbilitySave,
@@ -20,7 +21,7 @@ import { rollExpression } from './lib/dice';
 import {
   advanceCombatTurn,
   beginCombat,
-  turnIndexAfterRemove,
+  removeFromCombat,
 } from './lib/turn';
 import {
   initiativeForSlot,
@@ -148,6 +149,10 @@ function sortCombatants(combatants: Combatant[]): Combatant[] {
     const ai = a.initiative ?? -Infinity;
     const bi = b.initiative ?? -Infinity;
     if (bi !== ai) return bi - ai;
+    // Lair actions lose initiative ties (they act on 20, after anyone tied).
+    const al = a.kind === 'lair';
+    const bl = b.kind === 'lair';
+    if (al !== bl) return al ? 1 : -1;
     const ad = abilityModFromCombatant(a, 'dex');
     const bd = abilityModFromCombatant(b, 'dex');
     if (bd !== ad) return bd - ad;
@@ -439,8 +444,18 @@ export function mergePersistedState(
       {
         ...emptyCombatState(),
         ...c,
-        combatants: Array.isArray(c.combatants) ? c.combatants : [],
-        loot: Array.isArray(c.loot) ? c.loot : [],
+        /*
+         * Legendary Resistance used to be hydrated into two counters at once,
+         * so a fight saved before the fix carries both. Folding on the way in
+         * means a lich already on the tape stops contradicting itself, rather
+         * than only the next one somebody adds.
+         */
+        combatants: Array.isArray(c?.combatants)
+          ? c.combatants
+              .filter((x): x is Combatant => x != null && typeof x === 'object')
+              .map(foldLegendaryResistance)
+          : [],
+        loot: Array.isArray(c?.loot) ? c.loot : [],
       },
     ]),
   );
@@ -673,6 +688,38 @@ export interface AppState {
    * push is what clears it.
    */
   markCloudSynced: (remoteUpdatedAt: string | null, pushedSeq?: number) => void;
+}
+
+type StoreSet = (fn: (s: AppState) => Partial<AppState>) => void;
+
+/** Round-end then round-start tracker ticks, for whatever just turned the round. */
+function tickRoundTrackers(
+  get: () => AppState,
+  set: StoreSet,
+  campaignId: string,
+): void {
+  const campaign = get().getActiveCampaign();
+  if (!campaign) return;
+  let trackers = campaign.trackers;
+  const allEvents: ReturnType<typeof tickTrackers>['events'] = [];
+  const endTick = tickTrackers(trackers, 'round-end');
+  trackers = endTick.trackers;
+  allEvents.push(...endTick.events);
+  const startTick = tickTrackers(trackers, 'round-start');
+  trackers = startTick.trackers;
+  allEvents.push(...startTick.events);
+
+  if (allEvents.length > 0) {
+    set((s) => ({
+      campaigns: s.campaigns.map((c) =>
+        c.id === campaignId ? { ...c, trackers } : c,
+      ),
+    }));
+    for (const ev of allEvents) {
+      get().pushLog(ev.message, 'system');
+      if (ev.filled) get().pushToast(ev.message);
+    }
+  }
 }
 
 export const useStore = create<AppState>()(
@@ -1183,24 +1230,18 @@ export const useStore = create<AppState>()(
           get().setPartyMemberBenched(target.sourcePartyMemberId, true);
           return;
         }
+        if (!target) return;
+        const adapter = getSystemAdapter(campaign?.system ?? 'dnd5e');
+        const { combat: next, logs } = removeFromCombat(combat, id, adapter);
         set((s) => ({
           concentrationPrompt:
             s.concentrationPrompt?.combatantId === id ? null : s.concentrationPrompt,
           undoStack: s.undoStack.filter((u) => u.combatantId !== id),
-          combatByCampaign: patchActiveCombat(s.combatByCampaign, activeCampaignId, (c) => {
-            const combatants = c.combatants.filter((x) => x.id !== id);
-            return {
-              ...c,
-              combatants,
-              turnIndex: turnIndexAfterRemove(
-                c.combatants.length,
-                c.turnIndex,
-                removedIndex,
-              ),
-            };
-          }),
+          combatByCampaign: patchActiveCombat(s.combatByCampaign, activeCampaignId, next),
         }));
-        if (target) get().pushLog(`Removed ${target.name}`, 'system');
+        get().pushLog(`Removed ${target.name}`, 'system');
+        for (const entry of logs) get().pushLog(entry.message, entry.kind);
+        if (next.round > combat.round) tickRoundTrackers(get, set, activeCampaignId);
       },
 
       updateCombatant: (id, patch) => {
@@ -1221,11 +1262,14 @@ export const useStore = create<AppState>()(
       },
 
       applyDamageParts: (id, parts, opts) => {
-        const { activeCampaignId, getActiveCombat } = get();
+        const { activeCampaignId, getActiveCombat, getActiveCampaign } = get();
         if (!activeCampaignId) return;
         const target = getActiveCombat().combatants.find((c) => c.id === id);
         if (!target) return;
         if (parts.length === 0) return;
+        const system = getActiveCampaign()?.system;
+        const usesDeathSaves =
+          system != null && getSystemAdapter(system).downedModel === 'death-saves';
 
         const resolved = parts.map((part) => {
           const type = part.type?.trim();
@@ -1244,14 +1288,20 @@ export const useStore = create<AppState>()(
           unconscious: target.unconscious,
           kind: 'damage',
         };
-        const next = applyDamagePure(target, dealt, {
+        const next: Partial<Combatant> = applyDamagePure(target, dealt, {
           nonLethal: opts?.nonLethal,
+          deathSaves: usesDeathSaves,
         });
 
         // RAW: taking damage forces the save even when temp HP absorbs all of
         // it, and the DC is read off damage dealt rather than HP lost.
         let concentrationPrompt: ConcentrationPrompt | null = get().concentrationPrompt;
-        if (target.concentrating && dealt > 0) {
+        const droppedConcentration = target.concentrating && dealt > 0 && (next.hp ?? 1) <= 0;
+        if (droppedConcentration) {
+          // 0 HP is incapacitated: concentration ends, no save to roll.
+          next.concentrating = false;
+          if (concentrationPrompt?.combatantId === id) concentrationPrompt = null;
+        } else if (target.concentrating && dealt > 0) {
           concentrationPrompt = {
             combatantId: id,
             name: target.name,
@@ -1290,6 +1340,17 @@ export const useStore = create<AppState>()(
           `${target.name} takes ${head}${pulled} damage${breakdown} → ${next.hp}/${target.maxHp}${knockout}`,
           'damage',
         );
+        if (droppedConcentration) {
+          get().pushLog(`${target.name} drops to 0 HP and loses concentration`, 'system');
+        }
+        if (next.deathSaves && next.deathSaves.failures !== target.deathSaves.failures) {
+          get().pushLog(
+            next.deathSaves.failures >= 3
+              ? `${target.name} dies (${next.deathSaves.failures} death save failures)`
+              : `${target.name} takes a death save failure (${next.deathSaves.failures}/3)`,
+            'system',
+          );
+        }
       },
 
       reviveCombatant: (id, hp = 1) => {
@@ -1384,6 +1445,8 @@ export const useStore = create<AppState>()(
         if (!activeCampaignId) return;
         const target = getActiveCombat().combatants.find((c) => c.id === id);
         if (!target || target.kind !== 'pc' || target.hp > 0) return;
+        // Three failures is dead and three successes is stable: neither rolls.
+        if (target.deathSaves.failures >= 3 || target.deathSaves.successes >= 3) return;
         // Knocked out is stable: nothing to roll, however the save is reached
         // (row button, shortcut, command palette).
         if (target.unconscious) {
@@ -1532,30 +1595,7 @@ export const useStore = create<AppState>()(
           get().pushLog(entry.message, entry.kind);
         }
 
-        if (next.round > prevRound) {
-          const campaign = get().getActiveCampaign();
-          if (!campaign) return;
-          let trackers = campaign.trackers;
-          const allEvents: ReturnType<typeof tickTrackers>['events'] = [];
-          const endTick = tickTrackers(trackers, 'round-end');
-          trackers = endTick.trackers;
-          allEvents.push(...endTick.events);
-          const startTick = tickTrackers(trackers, 'round-start');
-          trackers = startTick.trackers;
-          allEvents.push(...startTick.events);
-
-          if (allEvents.length > 0) {
-            set((s) => ({
-              campaigns: s.campaigns.map((c) =>
-                c.id === activeCampaignId ? { ...c, trackers } : c,
-              ),
-            }));
-            for (const ev of allEvents) {
-              get().pushLog(ev.message, 'system');
-              if (ev.filled) get().pushToast(ev.message);
-            }
-          }
-        }
+        if (next.round > prevRound) tickRoundTrackers(get, set, activeCampaignId);
       },
 
       prevTurn: () => {

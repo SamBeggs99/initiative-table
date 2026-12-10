@@ -110,3 +110,10 @@ describe('durations stay inside a usable band', () => {
     }
   });
 });
+
+describe('prototype keys (regression)', () => {
+  it('does not treat Object.prototype names as damage types', () => {
+    expect(hitEffect('constructor')).toEqual(hitEffect('nonsense-type'));
+    expect(hitEffect('toString')).toEqual(hitEffect('nonsense-type'));
+  });
+});

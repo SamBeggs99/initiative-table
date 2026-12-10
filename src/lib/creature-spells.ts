@@ -97,11 +97,19 @@ export function extractPreparedSpellNames(raw: string): string[] {
     const colon = line.indexOf(':');
     if (colon < 0) continue;
     const head = line.slice(0, colon);
-    if (!/(cantrip|\d+\s*(st|nd|rd|th)?\s*level|at will)/i.test(head)) continue;
+    if (
+      !/(cantrip|\d+\s*(st|nd|rd|th)?\s*level|at will|\d+\s*\/\s*day( each)?)/i.test(
+        head,
+      )
+    ) {
+      continue;
+    }
     for (const part of line.slice(colon + 1).split(',')) {
       const name = part
         .replace(/^\s*[\u2022*·-]+\s*/, '')
+        .replace(/[\s*†]+$/, '')
         .replace(/\s*\([^)]*\)\s*$/, '')
+        .replace(/[\s*†]+$/, '')
         .trim();
       const key = name.toLowerCase();
       if (!name || seen.has(key)) continue;
@@ -133,8 +141,9 @@ export function extractSpellcastingHeader(raw: string): {
     raw.match(/spell save DC\s+(\d+)/i) ||
     raw.match(/spell DC\s+(\d+)/i) ||
     raw.match(/\bDC\s+(\d+)/i);
+  const dashed = raw.replace(/[−–—]/g, '-');
   const attackMatch =
-    raw.match(/\+(\d+)\s+to hit/i) || raw.match(/attack\s+([+-]?\d+)/i);
+    dashed.match(/([+-]\d+)\s+to hit/i) || dashed.match(/attack\s+([+-]?\d+)/i);
   const ability = abilityMatch
     ? ABILITY_FROM_NAME[abilityMatch[1]!.toLowerCase()]
     : undefined;

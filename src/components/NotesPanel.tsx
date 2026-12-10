@@ -22,7 +22,8 @@ export function NotesPanel() {
   const [filter, setFilter] = useState<NotesFilter>('current');
 
   const sessionNumber = campaign?.sessionNumber ?? 1;
-  const notes = campaign?.sessionNotes ?? [];
+  const rawNotes = campaign?.sessionNotes;
+  const notes = useMemo(() => rawNotes ?? [], [rawNotes]);
   const pinnedCount = notes.filter((n) => n.pinned).length;
 
   const visible = useMemo(() => {

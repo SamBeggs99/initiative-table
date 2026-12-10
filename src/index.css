@@ -288,6 +288,81 @@ html[data-theme='night'] {
     );
   }
 
+  /*
+   * The turn button: the one control pressed every few seconds of a fight, so
+   * it is the largest thing in the header and always the last thing in it.
+   */
+  .btn-turn {
+    min-width: 8.5rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  .btn-turn-key {
+    border-radius: 0.3rem;
+    border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+    padding: 0 0.3rem;
+    font-family: inherit;
+    font-size: 0.625rem;
+    font-weight: 600;
+    opacity: 0.75;
+  }
+
+  /* Side panel: a grip on its left edge, and a rail when folded away. */
+  .panel-resize-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -3px;
+    z-index: 20;
+    width: 7px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  .panel-resize-handle::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 3px;
+    width: 1px;
+    background: transparent;
+    transition: background 120ms ease;
+  }
+
+  .panel-resize-handle:hover::after,
+  .panel-resize-handle:focus-visible::after,
+  .is-resizing-panel .panel-resize-handle::after {
+    width: 2px;
+    background: var(--color-accent);
+  }
+
+  .panel-resize-handle:focus-visible {
+    outline: none;
+  }
+
+  /* While dragging, the whole page shows the resize cursor and nothing selects. */
+  .is-resizing-panel,
+  .is-resizing-panel * {
+    cursor: col-resize !important;
+    user-select: none !important;
+  }
+
+  .panel-rail-label {
+    writing-mode: vertical-rl;
+    font-size: 0.6875rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+    transition: color 120ms ease;
+  }
+
+  .panel-rail-label:hover {
+    color: var(--color-text);
+  }
+
   .btn-accent {
     border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
     color: var(--color-accent);
@@ -1145,6 +1220,57 @@ html[data-theme='night'] {
     opacity: 1;
   }
 
+  /*
+   * Quieter than an affordance: invisible at rest but still focusable, so the
+   * keyboard can land in a field the mouse has not revealed. Holding a value
+   * keeps it up, so a half-typed number never vanishes.
+   */
+  /*
+   * Hover-only tools that take no room at rest, so a narrow centre column does
+   * not wrap every row to make space for controls nobody can see.
+   */
+  .row-tools {
+    display: none;
+  }
+
+  .row-combat:hover .row-tools,
+  .row-combat:focus-within .row-tools,
+  .row-reveal .row-tools {
+    display: flex;
+  }
+
+  /*
+   * Phones have no hover, so hidden-until-hover controls would only reserve
+   * empty lines. Below md they take no room at all until the row is tapped
+   * (focused), selected, active, or holding a half-typed value.
+   */
+  @media (max-width: 767.98px) {
+    .row-combat:not(:hover):not(:focus-within):not(.row-reveal):not(.row-focused)
+      .row-affordance,
+    .row-combat:not(:hover):not(:focus-within):not(.row-reveal):not(.row-focused)
+      .row-quiet:not(.row-quiet-held) {
+      display: none;
+    }
+
+    .row-focused .row-affordance {
+      visibility: visible;
+      opacity: 1;
+    }
+  }
+
+  .row-quiet {
+    opacity: 0;
+    transition: opacity 130ms ease;
+  }
+
+  .row-combat:hover .row-quiet,
+  .row-combat:focus-within .row-quiet,
+  .row-reveal .row-quiet,
+  .row-focused .row-quiet,
+  .row-quiet-held {
+    opacity: 1;
+  }
+
   .init-pill {
     display: inline-flex;
     min-width: 2.25rem;
@@ -1594,19 +1720,41 @@ html[data-theme='night'] {
    * not been spent — a glow that is always on is wallpaper inside a round, and
    * the eye stops reporting it.
    */
+  /*
+   * The theme's amber is a muted, readable gold for text; the live pip wants
+   * actual shine. These two are fixed in both themes, with dark ink on top so
+   * the count stays legible on the bright fill.
+   */
   .pip-legendary-live {
+    --legendary-gold: #f2b01e;
+    --legendary-yellow: #ffe680;
     position: relative;
     overflow: hidden;
+    border-color: var(--legendary-gold);
+    background: linear-gradient(
+      135deg,
+      var(--legendary-yellow) 0%,
+      var(--legendary-gold) 100%
+    );
+    color: #3d2a00;
+    font-weight: 600;
     animation: pip-legendary-breath 2400ms ease-in-out infinite;
+  }
+
+  .pip-legendary-live:hover {
+    border-color: var(--legendary-yellow);
+    color: #2a1d00;
   }
 
   @keyframes pip-legendary-breath {
     0%,
     100% {
-      box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-amber) 25%, transparent);
+      box-shadow: 0 0 3px 0 color-mix(in srgb, var(--legendary-gold) 55%, transparent);
     }
     50% {
-      box-shadow: 0 0 7px 1px color-mix(in srgb, var(--color-amber) 60%, transparent);
+      box-shadow:
+        0 0 10px 2px color-mix(in srgb, var(--legendary-gold) 80%, transparent),
+        0 0 18px 4px color-mix(in srgb, var(--legendary-yellow) 45%, transparent);
     }
   }
 
@@ -1618,7 +1766,7 @@ html[data-theme='night'] {
     background: linear-gradient(
       100deg,
       transparent 30%,
-      color-mix(in srgb, var(--color-amber) 55%, transparent) 50%,
+      color-mix(in srgb, #fffbe6 75%, transparent) 50%,
       transparent 70%
     );
     animation: pip-legendary-shimmer 2400ms ease-in-out infinite;
@@ -1646,7 +1794,9 @@ html[data-theme='night'] {
      */
     .pip-legendary-live {
       animation: none !important;
-      box-shadow: 0 0 0 1px var(--color-amber) !important;
+      box-shadow:
+        0 0 0 1px var(--legendary-gold),
+        0 0 8px 2px color-mix(in srgb, var(--legendary-gold) 60%, transparent) !important;
     }
 
     .pip-legendary-live::after {

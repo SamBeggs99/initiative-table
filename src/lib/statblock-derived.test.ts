@@ -324,3 +324,14 @@ describe('limitedUseOf', () => {
     ).toBe('Legendary Resistance');
   });
 });
+
+describe('limitedUseOf fractional max (regression)', () => {
+  it('floors before the unlimited check so 0.5 is no pool', () => {
+    expect(
+      limitedUseOf({ name: 'Zap', desc: '', limitedUse: { max: 0.5 } }),
+    ).toBeNull();
+    expect(
+      limitedUseOf({ name: 'Zap', desc: '', limitedUse: { max: 2.7 } })?.max,
+    ).toBe(2);
+  });
+});

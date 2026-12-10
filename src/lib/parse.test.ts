@@ -360,3 +360,38 @@ describe('parseLegendaryCount', () => {
     expect(parseLegendaryCount('Legendary Actions')).toBe(3);
   });
 });
+
+describe('label-shaped clause boundaries (regressions)', () => {
+  it('requirements are not cut short by stop words inside the prose', () => {
+    expect(
+      requirementsFromDesc(
+        'Requirements You must have a successful Strike against the triggering creature this turn. Effect You deal extra damage.',
+      ),
+    ).toBe(
+      'You must have a successful Strike against the triggering creature this turn.',
+    );
+    expect(
+      requirementsFromDesc(
+        'Requirements Your last action was a critical hit with an effect. **Effect** You push.',
+      ),
+    ).toBe('Your last action was a critical hit with an effect.');
+  });
+
+  it('prose "for the duration." is not a Duration label', () => {
+    expect(
+      durationFromDesc(
+        'The target is restrained for the duration. It can escape with a DC 15 Strength check.',
+      ),
+    ).toBeUndefined();
+    expect(durationFromDesc('**Duration** 1 minute. Effect …')).toBe('1 minute');
+  });
+
+  it('reads per-day brackets with trailing qualifiers', () => {
+    expect(
+      parseLimitedUses('Legendary Resistance (3/Day, or 4/Day in Lair).'),
+    ).toEqual({ max: 3, name: 'Legendary Resistance' });
+    expect(parseLimitedUses('Innate Spellcasting (1/Day each).')).toEqual({
+      max: 1,
+    });
+  });
+});

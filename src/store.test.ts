@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { memoryStorage } from './test/setup';
 import {
   applyPersistSlice,
+  mergePersistedState,
   currentEditSeq,
   getPersistSlice,
   resetQuotaWarning,
@@ -754,5 +755,77 @@ describe('shops and the party ledger', () => {
     expect(copy.vendors![0]!.id).not.toBe(vendor.id);
     expect(copy.ledger![0]!.vendorId).toBe(copy.vendors![0]!.id);
     expect(copy.ledger![0]!.itemId).toBe(copy.vendors![0]!.stock[0]!.id);
+  });
+});
+
+describe('battery regressions', () => {
+  it('passes the turn properly when the active, last-in-order combatant is removed', () => {
+    seatCampaign();
+    addMonster('A', 10);
+    addMonster('B', 10);
+    const c = addMonster('C', 10);
+    useStore.getState().startCombat({ [combat().combatants[0]!.id]: 20, [combat().combatants[1]!.id]: 15, [c]: 10 });
+    useStore.getState().nextTurn();
+    useStore.getState().nextTurn();
+    expect(combat().combatants[combat().turnIndex]!.id).toBe(c);
+    expect(combat().round).toBe(1);
+
+    useStore.getState().removeCombatant(c);
+    expect(combat().combatants).toHaveLength(2);
+    expect(combat().turnIndex).toBe(0);
+    expect(combat().round).toBe(2);
+  });
+
+  it('ends conditions timed to a combatant who leaves the fight', () => {
+    seatCampaign();
+    const a = addMonster('A', 10);
+    const b = addMonster('B', 10);
+    useStore.getState().addCondition(b, { name: 'Frightened', endsOnCombatantId: a });
+    useStore.getState().removeCombatant(a);
+    expect(byName('B')!.conditions).toEqual([]);
+  });
+
+  it('sorts a lair after anyone it ties with', () => {
+    seatCampaign();
+    const z = createCombatant({ name: 'Zombie', kind: 'npc', hp: 22, maxHp: 22, dex: 6, initiative: 20 });
+    useStore.getState().addCombatant(z);
+    useStore.getState().addLairAction();
+    const lair = combat().combatants.find((c) => c.kind === 'lair')!;
+    useStore.getState().updateCombatant(lair.id, { initiative: 20 });
+    useStore.getState().sortByInitiative();
+    expect(combat().combatants.map((c) => c.name)).toEqual(['Zombie', 'Lair']);
+  });
+
+  it('does not roll death saves for the dead or the stable', () => {
+    seatCampaign();
+    const pc = createCombatant({ name: 'Vera', kind: 'pc', hp: 0, maxHp: 10 });
+    useStore.getState().addCombatant({ ...pc, deathSaves: { successes: 0, failures: 3 } });
+    for (let i = 0; i < 40; i++) useStore.getState().rollDeathSave(pc.id);
+    expect(byName('Vera')).toMatchObject({ hp: 0, deathSaves: { successes: 0, failures: 3 } });
+  });
+
+  it('drops concentration at 0 HP without asking for a save', () => {
+    seatCampaign();
+    const m = createCombatant({ name: 'Mage', kind: 'npc', hp: 9, maxHp: 9, concentrating: true });
+    useStore.getState().addCombatant(m);
+    useStore.getState().applyDamage(m.id, 50);
+    expect(byName('Mage')!.concentrating).toBe(false);
+    expect(useStore.getState().concentrationPrompt).toBeNull();
+  });
+
+  it('tallies a death save failure when a dying 5e PC is hit', () => {
+    seatCampaign();
+    const pc = createCombatant({ name: 'Vera', kind: 'pc', hp: 0, maxHp: 10 });
+    useStore.getState().addCombatant(pc);
+    useStore.getState().applyDamage(pc.id, 2);
+    expect(byName('Vera')!.deathSaves.failures).toBe(1);
+  });
+
+  it('loads a save with a null fight entry instead of crashing', () => {
+    const merged = mergePersistedState(
+      { combatByCampaign: { x: null } },
+      useStore.getState(),
+    );
+    expect(merged.combatByCampaign.x!.combatants).toEqual([]);
   });
 });

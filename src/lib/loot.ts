@@ -102,12 +102,12 @@ export function appendLootToSessionNotes(
   encounterName: string,
   lines: EncounterLootLine[],
 ): SessionNote {
-  const title = `Loot — ${encounterName}`;
+  const title = `Loot — ${encounterName.trim()}`;
   const existing = sortSessionNotes(
     notes.filter(
       (n) =>
         n.sessionNumber === sessionNumber &&
-        n.title.trim().toLowerCase() === title.toLowerCase(),
+        n.title.trim().toLowerCase() === title.trim().toLowerCase(),
     ),
   )[0];
 

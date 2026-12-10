@@ -4,6 +4,7 @@ import {
   applyResistance,
   damageAfterSave,
   fillMissingInitiatives,
+  foldLegendaryResistance,
   hpBarTone,
   parseDamageField,
   resolveDeathSave,
@@ -402,5 +403,105 @@ describe('withMaxHp', () => {
     expect(withMaxHp(start, 50)).toEqual({ hp: 42, maxHp: 50 });
     // Clamping on the half-typed number is what the bug looked like.
     expect(withMaxHp(start, 5)).toEqual({ hp: 5, maxHp: 5 });
+  });
+});
+
+describe('foldLegendaryResistance', () => {
+  const lich = (
+    legendaryResistance: { max: number; used: number },
+    limitedUses: { name: string; max: number; used: number }[],
+  ) =>
+    createCombatant({
+      name: 'Lich',
+      kind: 'npc',
+      legendaryResistance,
+      limitedUses,
+    });
+
+  it('leaves a creature without the duplicate alone', () => {
+    const c = lich({ max: 3, used: 1 }, [
+      { name: 'Paralyzing Touch', max: 1, used: 0 },
+    ]);
+    expect(foldLegendaryResistance(c)).toBe(c);
+  });
+
+  it('drops the duplicate pool and keeps the dedicated count', () => {
+    const c = foldLegendaryResistance(
+      lich({ max: 3, used: 0 }, [
+        { name: 'Legendary Resistance', max: 3, used: 0 },
+        { name: 'Paralyzing Touch', max: 1, used: 0 },
+      ]),
+    );
+    expect(c.legendaryResistance).toEqual({ max: 3, used: 0 });
+    expect(c.limitedUses.map((u) => u.name)).toEqual(['Paralyzing Touch']);
+  });
+
+  it('keeps the spend, whichever of the two pips the DM was pressing', () => {
+    // The limited-use pip was the only clickable one, so it usually holds the
+    // truth — but the Adjust dialog could move the other, so take the higher
+    // either way. Giving a burned resistance back changes what happens next;
+    // being one short only costs an argument.
+    expect(
+      foldLegendaryResistance(
+        lich({ max: 3, used: 0 }, [
+          { name: 'Legendary Resistance', max: 3, used: 2 },
+        ]),
+      ).legendaryResistance,
+    ).toEqual({ max: 3, used: 2 });
+
+    expect(
+      foldLegendaryResistance(
+        lich({ max: 3, used: 2 }, [
+          { name: 'Legendary Resistance', max: 3, used: 0 },
+        ]),
+      ).legendaryResistance,
+    ).toEqual({ max: 3, used: 2 });
+  });
+
+  it('adopts the pool count when the dedicated field never got one', () => {
+    // A campaign saved before the dedicated field was populated. Folding must
+    // not read "max 0" as "this lich has no resistances".
+    expect(
+      foldLegendaryResistance(
+        lich({ max: 0, used: 0 }, [
+          { name: 'Legendary Resistance', max: 3, used: 1 },
+        ]),
+      ).legendaryResistance,
+    ).toEqual({ max: 3, used: 1 });
+  });
+
+  it('never folds to more spent than the pool holds', () => {
+    expect(
+      foldLegendaryResistance(
+        lich({ max: 2, used: 0 }, [
+          { name: 'Legendary Resistance', max: 5, used: 5 },
+        ]),
+      ).legendaryResistance,
+    ).toEqual({ max: 2, used: 2 });
+  });
+});
+
+describe('foldLegendaryResistance on damaged saves', () => {
+  it('fills in missing fields rather than throwing', () => {
+    const c = createCombatant({ name: 'Old', kind: 'npc' });
+    const broken = { ...c, limitedUses: undefined, legendaryResistance: undefined } as unknown as typeof c;
+    const folded = foldLegendaryResistance(broken);
+    expect(folded.limitedUses).toEqual([]);
+    expect(folded.legendaryResistance).toEqual({ max: 0, used: 0 });
+  });
+
+  it('honours an explicit 0 on the block instead of promoting the pool', () => {
+    const c = createCombatant({
+      name: 'Tamed Lich',
+      kind: 'npc',
+      legendaryResistance: { max: 0, used: 0 },
+      limitedUses: [{ name: 'Legendary Resistance', max: 3, used: 0 }],
+    });
+    const folded = foldLegendaryResistance({
+      ...c,
+      statBlock: { legendaryResistancePerDay: 0 } as never,
+    });
+    expect(folded.legendaryResistance).toEqual({ max: 0, used: 0 });
+    expect(folded.limitedUses).toEqual([]);
   });
 });

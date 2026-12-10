@@ -44,6 +44,12 @@ describe('parseCoins', () => {
 });
 
 describe('formatCoins', () => {
+  it('reads non-finite amounts as zero', () => {
+    expect(formatCoins(Number.NaN, DND5E_CURRENCY)).toBe('0 gp');
+    expect(formatCoins(Infinity, DND5E_CURRENCY)).toBe('0 gp');
+    expect(formatCoins(-Infinity, DND5E_CURRENCY)).toBe('0 gp');
+  });
+
   it('writes copper back out largest coin first', () => {
     expect(formatCoins(250, DND5E_CURRENCY)).toBe('2 gp 5 sp');
     expect(formatCoins(1234, DND5E_CURRENCY)).toBe('12 gp 3 sp 4 cp');

@@ -304,10 +304,40 @@ describe('buildCombatantsFromStatBlock', () => {
     expect(combatants[1]!.initiative).toBeNull();
     expect(combatants[0]!.legendaryResistance.max).toBe(3);
     expect(combatants[0]!.legendaryActions.max).toBeGreaterThanOrEqual(3);
+    // ...and only there. The same trait parses as a generic limited use, so
+    // it used to be hydrated into both and show as two pips over one pool.
+    expect(
+      combatants[0]!.limitedUses.map((u) => u.name),
+    ).not.toContain('Legendary Resistance');
     // Embedded copy — mutating bestiary later must not affect combatant
     combatants[0]!.statBlock!.name = 'MUTATED';
     const again = await getCreatureById(block.id);
     expect(again?.name).not.toBe('MUTATED');
+  });
+
+  it('keeps a hand-set Legendary Resistance pool the dedicated counter cannot see', () => {
+    /*
+     * `legendaryResistanceCountOf` only reads the book's bracket or an explicit
+     * per-day number. A DM who instead typed the limit onto the entry gets 0
+     * from it, so the generic pool is the only tracker there is — dropping it
+     * as a duplicate would lose the resource rather than de-duplicate it.
+     */
+    const [c] = buildCombatantsFromStatBlock(
+      homebrewGoblin({
+        traits: [
+          {
+            name: 'Legendary Resistance',
+            desc: 'It simply refuses to fail.',
+            limitedUse: { max: 2 },
+          },
+        ],
+      }),
+      { quantity: 1, hpMode: 'average' },
+    );
+    expect(c!.legendaryResistance.max).toBe(0);
+    expect(c!.limitedUses).toEqual([
+      { name: 'Legendary Resistance', max: 2, used: 0, recharge: undefined },
+    ]);
   });
 
   it('takes the hit points the DM typed, for every copy', () => {

@@ -22,7 +22,13 @@ interface ParsedExpr {
 const TERM_RE = /([+-]?)(?:(\d*)d(\d+)|(\d+))/gi;
 
 function cleanExpr(expr: string): string {
-  return expr.replace(/\s+/g, '').replace(/[−–—]/g, '-');
+  const dashed = expr.replace(/[−–—]/g, '-').trim();
+  // Two numbers separated only by whitespace ("2d6 3", "1d8 1d6") must not be
+  // glued into one ("2d63"): that is a missing operator, not a typo to absorb.
+  if (/\d\s+\d/.test(dashed)) {
+    throw new Error(`Invalid dice expression: ${expr}`);
+  }
+  return dashed.replace(/\s+/g, '');
 }
 
 /**
@@ -45,6 +51,9 @@ function parseDiceExpr(expr: string): ParsedExpr {
   TERM_RE.lastIndex = 0;
   for (let m = TERM_RE.exec(cleaned); m; m = TERM_RE.exec(cleaned)) {
     if (m.index !== consumed) break; // a gap means unparseable junk
+    // Every term after the first needs its own operator: "1d6d6" or "1d81"
+    // glued onto the previous term is not a sum.
+    if (consumed > 0 && m[1] === '') break;
     consumed = m.index + m[0].length;
 
     const sign: 1 | -1 = m[1] === '-' ? -1 : 1;

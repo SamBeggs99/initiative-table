@@ -128,7 +128,8 @@ export function coinParts(cp: number, currency: CurrencyModel): CoinPart[] {
 
 /** `250` → `2 gp 5 sp`. Zero reads as `0 gp`, not as an empty string. */
 export function formatCoins(cp: number, currency: CurrencyModel): string {
-  const rounded = Math.round(cp);
+  // NaN / Infinity are bad input, not a price: read them as nothing owed.
+  const rounded = Number.isFinite(cp) ? Math.round(cp) : 0;
   if (rounded === 0) return `0 ${primaryCoin(currency).abbr}`;
   const sign = rounded < 0 ? '−' : '';
   const parts = coinParts(rounded, currency);

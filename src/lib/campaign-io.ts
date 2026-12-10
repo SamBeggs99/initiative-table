@@ -1,4 +1,14 @@
-import type { Campaign, CombatState, SavedEncounter } from '../types';
+import type {
+  Campaign,
+  CombatState,
+  LedgerEntry,
+  NpcRecord,
+  PartyMember,
+  SavedEncounter,
+  System,
+  Tracker,
+  Vendor,
+} from '../types';
 
 export const CAMPAIGN_EXPORT_VERSION = 1;
 
@@ -41,37 +51,68 @@ export function parseCampaignImport(raw: string): CampaignImportResult {
   }
   const obj = data as Record<string, unknown>;
   const campaign = obj.campaign;
-  if (!campaign || typeof campaign !== 'object') {
-    // Allow bare Campaign
-    if (typeof obj.id === 'string' && typeof obj.name === 'string' && Array.isArray(obj.party)) {
-      const bare = campaignAsImport(obj as unknown as Campaign);
-      return {
-        ok: true,
-        payload: {
-          version: CAMPAIGN_EXPORT_VERSION,
-          exportedAt: Date.now(),
-          campaign: bare.campaign,
-        },
-      };
+  try {
+    if (!campaign || typeof campaign !== 'object') {
+      // Allow bare Campaign
+      if (typeof obj.id === 'string' && typeof obj.name === 'string' && Array.isArray(obj.party)) {
+        const invalid = campaignShapeError(obj);
+        if (invalid) return { ok: false, error: invalid };
+        const bare = campaignAsImport(obj as unknown as Campaign);
+        return {
+          ok: true,
+          payload: {
+            version: CAMPAIGN_EXPORT_VERSION,
+            exportedAt: Date.now(),
+            campaign: bare.campaign,
+          },
+        };
+      }
+      return { ok: false, error: 'Missing campaign object' };
     }
-    return { ok: false, error: 'Missing campaign object' };
-  }
-  const imported = campaignAsImport(
-    campaign as Campaign,
-    obj.combat as CombatState | undefined,
-  );
-  return {
-    ok: true,
-    payload: {
-      version: typeof obj.version === 'number' ? obj.version : CAMPAIGN_EXPORT_VERSION,
-      exportedAt: typeof obj.exportedAt === 'number' ? obj.exportedAt : Date.now(),
-      campaign: imported.campaign,
-      combat: imported.combat,
-      linkedEncounterIds: Array.isArray(obj.linkedEncounterIds)
-        ? obj.linkedEncounterIds.map(String)
+    const invalid = campaignShapeError(campaign as Record<string, unknown>);
+    if (invalid) return { ok: false, error: invalid };
+    const imported = campaignAsImport(
+      campaign as Campaign,
+      obj.combat && typeof obj.combat === 'object'
+        ? (obj.combat as CombatState)
         : undefined,
-    },
-  };
+    );
+    return {
+      ok: true,
+      payload: {
+        version: typeof obj.version === 'number' ? obj.version : CAMPAIGN_EXPORT_VERSION,
+        exportedAt: typeof obj.exportedAt === 'number' ? obj.exportedAt : Date.now(),
+        campaign: imported.campaign,
+        combat: imported.combat,
+        linkedEncounterIds: Array.isArray(obj.linkedEncounterIds)
+          ? obj.linkedEncounterIds.map(String)
+          : undefined,
+      },
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Could not read campaign: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+}
+
+const SYSTEMS: readonly System[] = ['dnd5e', 'pf2e'];
+
+/** The fields nothing downstream can do without. */
+function campaignShapeError(c: Record<string, unknown>): string | null {
+  if (typeof c.name !== 'string') return 'Campaign has no name';
+  if (!SYSTEMS.includes(c.system as System)) {
+    return 'Campaign has no recognised game system';
+  }
+  return null;
+}
+
+/** Array fields from a file are only trusted when they are arrays of objects. */
+function listOf<T>(value: unknown): T[] {
+  return Array.isArray(value)
+    ? (value.filter((v) => v != null && typeof v === 'object') as T[])
+    : [];
 }
 
 /**
@@ -88,20 +129,22 @@ function campaignAsImport(
   const partyIds = new Map<string, string>();
   const npcIds = new Map<string, string>();
 
-  const party = (c.party ?? []).map((p) => {
+  const party = listOf<PartyMember>(c.party).map((p) => {
     const id = crypto.randomUUID();
     partyIds.set(p.id, id);
     return { ...p, id, campaignId };
   });
 
-  const npcs = (c.npcs ?? []).map((n) => {
+  const npcs = listOf<NpcRecord>(c.npcs).map((n) => {
     const id = crypto.randomUUID();
     npcIds.set(n.id, id);
     return {
       ...n,
       id,
-      relationships: n.relationships
-        ?.map((r) => {
+      relationships: listOf<{ partyMemberId: string; note: string }>(
+        n.relationships,
+      )
+        .map((r) => {
           const partyMemberId = partyIds.get(r.partyMemberId);
           // Drop links that didn't survive re-keying — stale UUIDs look like
           // real party members and poison the NPC detail pane.
@@ -114,7 +157,7 @@ function campaignAsImport(
   const vendorIds = new Map<string, string>();
   const itemIds = new Map<string, string>();
 
-  const vendors = (c.vendors ?? []).map((v) => {
+  const vendors = listOf<Vendor>(c.vendors).map((v) => {
     const id = crypto.randomUUID();
     vendorIds.set(v.id, id);
     return {
@@ -122,7 +165,7 @@ function campaignAsImport(
       id,
       campaignId,
       npcId: v.npcId ? npcIds.get(v.npcId) : undefined,
-      stock: (v.stock ?? []).map((item) => {
+      stock: listOf<Vendor['stock'][number]>(v.stock).map((item) => {
         const itemId = crypto.randomUUID();
         itemIds.set(item.id, itemId);
         return { ...item, id: itemId };
@@ -131,14 +174,15 @@ function campaignAsImport(
   });
 
   // Ledger lines keep their money and their name snapshots either way; only
-  // the links are re-keyed, and a link that cannot be remapped is dropped
-  // rather than left pointing at whoever later takes that uuid.
-  const ledger = (c.ledger ?? []).map((e) => ({
+  // the links are re-keyed. A vendor or buyer link that cannot be remapped
+  // (shop or member deleted before export) is kept as-is: it still identifies
+  // that departed buyer, so their spend does not fold into the party purse.
+  const ledger = listOf<LedgerEntry>(c.ledger).map((e) => ({
     ...e,
     id: crypto.randomUUID(),
     vendorId: vendorIds.get(e.vendorId) ?? e.vendorId,
     itemId: e.itemId ? itemIds.get(e.itemId) : undefined,
-    buyerId: e.buyerId ? partyIds.get(e.buyerId) : undefined,
+    buyerId: e.buyerId ? (partyIds.get(e.buyerId) ?? e.buyerId) : undefined,
   }));
 
   return {
@@ -148,21 +192,24 @@ function campaignAsImport(
       lastOpened: Date.now(),
       vendors,
       ledger,
-      sessionNotes: Array.isArray(c.sessionNotes)
-        ? c.sessionNotes.map((n) => ({
-            ...n,
-            id: crypto.randomUUID(),
-          }))
-        : [],
+      notes: typeof c.notes === 'string' ? c.notes : '',
+      sessionNotes: listOf<NonNullable<Campaign['sessionNotes']>[number]>(
+        c.sessionNotes,
+      ).map((n) => ({
+        ...n,
+        id: crypto.randomUUID(),
+      })),
       party,
       npcs,
-      trackers: (c.trackers ?? []).map((t) => ({ ...t, id: crypto.randomUUID() })),
+      trackers: listOf<Tracker>(c.trackers).map((t) => ({ ...t, id: crypto.randomUUID() })),
     },
     combat: combat
       ? {
           ...combat,
-          loot: Array.isArray(combat.loot) ? combat.loot : [],
-          combatants: (combat.combatants ?? []).map((cb) => ({
+          loot: listOf<CombatState['loot'][number]>(combat.loot),
+          combatants: listOf<CombatState['combatants'][number]>(
+            combat.combatants,
+          ).map((cb) => ({
             ...cb,
             // An unresolvable link is dropped rather than kept — a dangling id
             // would write HP back onto whoever later takes that uuid.

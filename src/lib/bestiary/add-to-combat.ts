@@ -1,6 +1,6 @@
 import { averageOf, rollExpression } from '../dice';
 import { resolveHpEntry, type HpEntry } from '../hp-entry';
-import { parseSpellSlots } from '../parse';
+import { LEGENDARY_RESISTANCE, parseSpellSlots } from '../parse';
 import {
   legendaryCountOf,
   legendaryResistanceCountOf,
@@ -21,7 +21,30 @@ function rollHp(block: StatBlock, mode: HpRollMode): number {
   }
 }
 
+/**
+ * Every limited-use pool the block states, minus the one that already has a
+ * counter of its own.
+ *
+ * "Legendary Resistance (3/Day)" is a trait with a bracket in its name, so the
+ * generic parser claims it exactly as it claims a dragon's breath — and
+ * `legendaryResistanceCountOf` reads the same trait into the dedicated field.
+ * Every legendary creature was therefore built carrying the count twice, as
+ * two pips over one resource, neither moving when the other was spent. A DM
+ * who burned a resistance on the pip to the right had the pip to the left
+ * still insisting all three were in hand.
+ *
+ * The dedicated counter wins where it has a number, because it is what the
+ * sheet, the editor and the LR pip all read. Where it has none — a limit the
+ * DM typed on the entry by hand, which `legendaryResistanceCountOf` does not
+ * look at — the generic pool is the only tracker there is, and dropping it
+ * would lose the resource rather than de-duplicate it.
+ */
 function hydrateLimitedUses(block: StatBlock): LimitedUse[] {
+  // An explicit per-day value (0 included) means the dedicated field owns the
+  // count, so the trait must not resurface as a generic pool.
+  const ownedByResistance =
+    block.legendaryResistancePerDay != null ||
+    legendaryResistanceCountOf(block) > 0;
   const uses: LimitedUse[] = [];
   const seen = new Set<string>();
   for (const entry of [
@@ -32,6 +55,7 @@ function hydrateLimitedUses(block: StatBlock): LimitedUse[] {
   ]) {
     const resolved = limitedUseOf(entry);
     if (!resolved) continue;
+    if (ownedByResistance && resolved.name === LEGENDARY_RESISTANCE) continue;
     if (seen.has(resolved.name)) continue;
     seen.add(resolved.name);
     uses.push({

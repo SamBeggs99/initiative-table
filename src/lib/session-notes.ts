@@ -59,8 +59,11 @@ export function sessionNotesToMarkdown(
     '',
     '---',
     '',
+    '',
   ]
-    .filter(Boolean)
+    // Only drop the optional campaign line: the blank lines are deliberate, or
+    // the rule glues onto the next heading and markdown reads `---## …`.
+    .filter((line): line is string => line != null)
     .join('\n');
 
   if (notes.length === 0) {

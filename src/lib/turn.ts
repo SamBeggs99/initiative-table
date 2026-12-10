@@ -131,6 +131,17 @@ export function advanceCombatTurn(
       message: `${dead.name} is down — turn skipped`,
       kind: 'system',
     });
+    // A skipped turn still ends: whatever was set to last until then lapses.
+    combatants = combatants.map((c) => {
+      const { conditions, expired } = expireConditionsAtTurnEnd(c, dead.id);
+      for (const name of expired) {
+        logs.push({
+          message: `${c.name}: ${name} ends (end of ${dead.name}'s turn)`,
+          kind: 'condition',
+        });
+      }
+      return expired.length ? { ...c, conditions } : c;
+    });
   }
   if (step.wrapped) {
     round += 1;
@@ -186,6 +197,68 @@ export function turnIndexAfterRemove(
   if (removedIndex < turnIndex) return turnIndex - 1;
   if (removedIndex > turnIndex) return Math.min(turnIndex, nextLen - 1);
   return turnIndex >= nextLen ? 0 : turnIndex;
+}
+
+/**
+ * Take a combatant out of the fight.
+ *
+ * Conditions timed to the end of their turn lapse with them, since that turn
+ * will never come. If it was their turn in a running fight, the turn passes on
+ * exactly as Next would pass it — round bump, round expiry and turn-start for
+ * whoever is up — rather than the next combatant sliding into the slot cold.
+ */
+export function removeFromCombat(
+  combat: CombatState,
+  id: string,
+  adapter: SystemAdapter,
+): { combat: CombatState; logs: LogPush[] } {
+  const removedIndex = combat.combatants.findIndex((c) => c.id === id);
+  if (removedIndex < 0) return { combat, logs: [] };
+  const removed = combat.combatants[removedIndex]!;
+  const others = combat.combatants.filter((c) => c.id !== id);
+  const isActiveTurn =
+    combat.started && removedIndex === combat.turnIndex && others.length > 0;
+
+  if (isActiveTurn) {
+    const step = nextActiveIndex(combat.combatants, removedIndex);
+    if (step.index !== removedIndex) {
+      const advanced = advanceCombatTurn(combat, adapter);
+      const combatants = advanced.combat.combatants.filter((c) => c.id !== id);
+      const landed = advanced.combat.turnIndex;
+      return {
+        combat: {
+          ...advanced.combat,
+          combatants,
+          turnIndex: landed > removedIndex ? landed - 1 : landed,
+        },
+        logs: advanced.logs,
+      };
+    }
+  }
+
+  const logs: LogPush[] = [];
+  const combatants = others.map((c) => {
+    const { conditions, expired } = expireConditionsAtTurnEnd(c, id);
+    for (const name of expired) {
+      logs.push({
+        message: `${c.name}: ${name} ends (${removed.name} left the fight)`,
+        kind: 'condition',
+      });
+    }
+    return expired.length ? { ...c, conditions } : c;
+  });
+  return {
+    combat: {
+      ...combat,
+      combatants,
+      turnIndex: turnIndexAfterRemove(
+        combat.combatants.length,
+        combat.turnIndex,
+        removedIndex,
+      ),
+    },
+    logs,
+  };
 }
 
 export function beginCombat(

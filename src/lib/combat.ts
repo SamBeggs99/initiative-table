@@ -1,6 +1,7 @@
 import { DAMAGE_TYPES } from './damage-types';
 import { resolveDamageExpr, rollExpression } from './dice';
 import { isBloodied, type TempHpOp } from './damage';
+import { LEGENDARY_RESISTANCE } from './parse';
 import { abilityModifier } from './statblock-derived';
 import type { Ability, ActiveCondition, Combatant, LimitedUse } from '../types';
 import type { SystemAdapter } from '../systems/types';
@@ -255,6 +256,48 @@ export function processRecharges(
     return success ? { ...u, used: 0 } : u;
   });
   return { limitedUses: next, log };
+}
+
+/**
+ * Fold a duplicated Legendary Resistance pool back into the one counter.
+ *
+ * Creatures built before the two were told apart carry the count in both
+ * places at once — `legendaryResistance` and a limited-use entry of the same
+ * name — and neither budges when the other is spent. Fixing where they come
+ * from does nothing for the lich already standing on somebody's tape, so this
+ * runs over what was saved.
+ *
+ * The higher `used` wins. Until the LR pip became clickable the limited-use
+ * pip was the only one a DM could press, so its count is usually the true one;
+ * and of the two ways to guess wrong, handing a lich back a resistance it has
+ * already burned is the one that changes what happens at the table. The max
+ * comes from the dedicated field when it has one, which keeps an explicit
+ * number the DM typed, and from the pool when it does not, which is how a
+ * campaign saved before the dedicated field existed keeps its count at all.
+ */
+export function foldLegendaryResistance(c: Combatant): Combatant {
+  // A hand-edited or very old save can be missing either field; fill them in
+  // rather than throwing on the way into the app.
+  const limitedUses = Array.isArray(c.limitedUses) ? c.limitedUses : [];
+  const current = c.legendaryResistance ?? { max: 0, used: 0 };
+  const dupe = limitedUses.find((u) => u.name === LEGENDARY_RESISTANCE);
+  if (!dupe) {
+    return c.limitedUses === limitedUses && c.legendaryResistance === current
+      ? c
+      : { ...c, limitedUses, legendaryResistance: current };
+  }
+  // An explicit 0 on the block is the DM saying "no resistances": drop the
+  // stray pool rather than promoting it into the dedicated counter.
+  const explicitZero = c.statBlock?.legendaryResistancePerDay === 0;
+  const max = explicitZero ? 0 : current.max > 0 ? current.max : dupe.max;
+  return {
+    ...c,
+    legendaryResistance: {
+      max,
+      used: Math.min(max, Math.max(current.used, dupe.used)),
+    },
+    limitedUses: limitedUses.filter((u) => u.name !== LEGENDARY_RESISTANCE),
+  };
 }
 
 export function expireConditionsAtTurnEnd(

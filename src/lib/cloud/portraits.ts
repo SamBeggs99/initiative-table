@@ -45,12 +45,31 @@ function base64ToBlob(b64: string, type: string): Blob {
 }
 
 /**
- * Every portrait id the account's data actually points at.
+ * Every portrait id the account's data actually points at — the set that
+ * travels to the cloud.
  *
  * Driven from the references rather than from the table, so an orphan left by a
  * deleted NPC is not uploaded, and the set stays honest without refcounting.
+ * Only homebrew creatures count here: synced and bundled rows are catalog data,
+ * so art on them is a per-device choice, not account data.
+ */
+export async function accountPortraitIds(): Promise<Set<string>> {
+  return collectPortraitIds(false);
+}
+
+/**
+ * Every portrait id anything on this device points at — the set that must
+ * survive a prune. Wider than `accountPortraitIds`: `setCreaturePortrait`
+ * allows art on any bestiary row, so a portrait set on an SRD creature is
+ * still in use even though it never syncs.
  */
 export async function referencedPortraitIds(): Promise<Set<string>> {
+  return collectPortraitIds(true);
+}
+
+async function collectPortraitIds(
+  allCreatures: boolean,
+): Promise<Set<string>> {
   const ids = new Set<string>();
   const add = (id: string | undefined) => {
     if (id) ids.add(id);
@@ -66,18 +85,16 @@ export async function referencedPortraitIds(): Promise<Set<string>> {
   for (const combat of Object.values(useStore.getState().combatByCampaign)) {
     for (const c of combat.combatants) add(c.statBlock?.portraitId);
   }
-  // Homebrew creatures are account data too; synced and bundled rows are not.
-  const homebrew = await bestiaryDb.creatures
-    .where('origin')
-    .equals('homebrew')
-    .toArray();
-  for (const creature of homebrew) add(creature.portraitId);
+  const creatures = allCreatures
+    ? await bestiaryDb.creatures.toArray()
+    : await bestiaryDb.creatures.where('origin').equals('homebrew').toArray();
+  for (const creature of creatures) add(creature.portraitId);
 
   return ids;
 }
 
 export async function buildPortraitPayload(): Promise<CloudPortrait[]> {
-  const wanted = await referencedPortraitIds();
+  const wanted = await accountPortraitIds();
   if (wanted.size === 0) return [];
 
   const rows = await bestiaryDb.portraits.bulkGet([...wanted]);

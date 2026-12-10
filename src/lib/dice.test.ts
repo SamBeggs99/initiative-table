@@ -151,3 +151,19 @@ describe('crit dice doubling', () => {
     }
   });
 });
+
+describe('missing operators between terms (regressions)', () => {
+  it('rejects terms that are not joined by + or -', () => {
+    expect(() => rollExpression('2d6 3')).toThrow(/Invalid/);
+    expect(() => rollExpression('1d8 1d6')).toThrow(/Invalid/);
+    expect(() => rollExpression('1d6d6')).toThrow(/Invalid/);
+  });
+
+  it('still accepts spaced and signed forms', () => {
+    expect(maxOf('1d4-1')).toBe(3);
+    expect(maxOf('1d4 - 1')).toBe(3);
+    expect(maxOf('2d6 + 3')).toBe(15);
+    expect(maxOf('+5')).toBe(5);
+    expect(maxOf('1d4 − 1')).toBe(3);
+  });
+});

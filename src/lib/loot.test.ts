@@ -67,4 +67,15 @@ describe('loot helpers', () => {
     expect(again.body).toContain('Warlord’s blade');
     expect(again.body).toContain('200 gp');
   });
+
+  it('reuses the loot note when the encounter name has stray spaces', () => {
+    const first = appendLootToSessionNotes([], 1, 'Goblins ', [blankLootLine('Dagger')]);
+    expect(first.title).toBe('Loot — Goblins');
+    const second = appendLootToSessionNotes([first], 1, 'Goblins ', [
+      blankLootLine('Rope'),
+    ]);
+    expect(second.id).toBe(first.id);
+    expect(second.body).toContain('Dagger');
+    expect(second.body).toContain('Rope');
+  });
 });

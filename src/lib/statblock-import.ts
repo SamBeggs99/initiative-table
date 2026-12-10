@@ -206,8 +206,33 @@ function parseCr(line: string): { cr: string; confidence: FieldConfidence } | nu
   return { cr: m[1]!, confidence: 'high' };
 }
 
+/** Clause labels that continue the entry above rather than starting one. */
+const CONTINUATION_LINE_RE = /^(?:Hit|Miss|Failure|Success|Trigger|Response)\s*:/;
+
+/**
+ * Re-join lines that continue the previous entry: a clause label like "Hit:",
+ * or any line following one that did not end a sentence.
+ */
+function joinContinuationLines(text: string): string {
+  const out: string[] = [];
+  for (const line of text.split('\n')) {
+    const prev = out[out.length - 1];
+    if (
+      prev !== undefined &&
+      line.trim() &&
+      prev.trim() &&
+      (CONTINUATION_LINE_RE.test(line.trim()) || !/[.!?:]\s*$/.test(prev))
+    ) {
+      out[out.length - 1] = `${prev.trimEnd()} ${line.trim()}`;
+    } else {
+      out.push(line);
+    }
+  }
+  return out.join('\n');
+}
+
 function splitEntries(body: string): Entry[] {
-  const text = body.trim();
+  const text = joinContinuationLines(body.trim());
   if (!text) return [];
   // Entries start with "Name." at beginning of a line / paragraph
   const parts = text.split(/(?=^[A-Z][^\n.]{0,80}\.)/m).map((p) => p.trim()).filter(Boolean);

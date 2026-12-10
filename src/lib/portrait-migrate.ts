@@ -36,7 +36,8 @@ async function migrateRef<T extends { portraitId?: string; portraitDataUrl?: str
   // Already has an id: the inline copy is redundant, just drop it.
   if (record.portraitId) return { portraitDataUrl: undefined };
   const blob = dataUrlToBlob(record.portraitDataUrl);
-  if (!blob) return { portraitDataUrl: undefined };
+  // Undecodable: keep the inline image rather than clear it with nothing stored.
+  if (!blob) return null;
   return { portraitId: await putPortrait(blob), portraitDataUrl: undefined };
 }
 

@@ -1,5 +1,9 @@
 import { averageOf } from './dice';
-import { parseLegendaryCount, parseLimitedUses } from './parse';
+import {
+  LEGENDARY_RESISTANCE,
+  parseLegendaryCount,
+  parseLimitedUses,
+} from './parse';
 import type { Ability, Entry, StatBlock, System } from '../types';
 import { newHomebrewId, slugifyName } from './bestiary/ids';
 
@@ -289,10 +293,11 @@ export function limitedUseOf(
 ): { name: string; max: number; recharge?: string } | null {
   const set = entry.limitedUse;
   if (set) {
-    if (set.max <= 0) return null;
+    const max = Math.floor(set.max);
+    if (!(max > 0)) return null;
     return {
       name: entry.name,
-      max: Math.floor(set.max),
+      max,
       ...(set.recharge?.trim() ? { recharge: set.recharge.trim() } : {}),
     };
   }
@@ -309,7 +314,7 @@ export function limitedUseOf(
 export function parsedLegendaryResistance(block: Pick<StatBlock, 'traits'>): number {
   for (const t of block.traits) {
     const parsed = parseLimitedUses(`${t.name}. ${t.desc}`);
-    if (parsed?.name === 'Legendary Resistance') return parsed.max;
+    if (parsed?.name === LEGENDARY_RESISTANCE) return parsed.max;
   }
   return 0;
 }

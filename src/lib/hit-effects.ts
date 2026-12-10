@@ -159,7 +159,7 @@ function dwell(baseMs: number): number {
 }
 
 function isDamageType(value: string): value is DamageType {
-  return value in MOTION_BY_TYPE;
+  return Object.hasOwn(MOTION_BY_TYPE, value);
 }
 
 /**

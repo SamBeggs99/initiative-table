@@ -140,3 +140,16 @@ Dagger. Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 4 (1d4 + 2
     expect(unparsed.length).toBeGreaterThan(0);
   });
 });
+
+describe('entry continuation lines (regressions)', () => {
+  it('keeps a "Hit:" line on the attack above it', () => {
+    const raw = GOBLIN.replace(
+      'one target. Hit: 5 (1d6 + 2) slashing damage.',
+      'one target.\nHit: 5 (1d6 + 2) slashing damage.',
+    );
+    const { statBlock } = parseStatBlockText(raw);
+    const names = statBlock.actions.map((a) => a.name);
+    expect(names).toEqual(['Scimitar', 'Shortbow']);
+    expect(statBlock.actions[0]!.damage).toEqual({ expr: '1d6+2', type: 'slashing' });
+  });
+});

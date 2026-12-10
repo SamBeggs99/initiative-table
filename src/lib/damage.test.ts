@@ -224,3 +224,34 @@ describe('non-lethal damage and revive', () => {
     expect(revive(hero(0))).not.toHaveProperty('dying');
   });
 });
+
+describe('damage at 0 HP and bad input', () => {
+  const pc = (hp: number, maxHp = 10) =>
+    createCombatant({ name: 'Vera', kind: 'pc', hp, maxHp });
+
+  it('adds a death save failure when a dying PC is hit', () => {
+    expect(applyDamage(pc(0), 3, { deathSaves: true }).deathSaves).toEqual({
+      successes: 0,
+      failures: 1,
+    });
+  });
+
+  it('kills outright when the overflow reaches max HP', () => {
+    expect(applyDamage(pc(4), 14, { deathSaves: true }).deathSaves?.failures).toBe(3);
+    expect(applyDamage(pc(4), 13, { deathSaves: true }).deathSaves).toBeUndefined();
+  });
+
+  it('leaves death saves alone for systems without them and for knockouts', () => {
+    expect(applyDamage(pc(0), 3).deathSaves).toBeUndefined();
+    expect(
+      applyDamage(pc(4), 6, { deathSaves: true, nonLethal: true }).deathSaves,
+    ).toBeUndefined();
+  });
+
+  it('treats NaN as no damage, no healing and the minimum DC', () => {
+    expect(applyDamage(pc(5), NaN)).toMatchObject({ hp: 5, tempHp: 0 });
+    expect(applyHealing(pc(5), NaN).hp).toBe(5);
+    expect(concentrationDC(NaN)).toBe(10);
+    expect(applyTempHp(4, NaN, 'add')).toBe(4);
+  });
+});

@@ -136,7 +136,9 @@ export function enrichEntryDamage(entry: Entry): Entry {
 export function requirementsFromDesc(desc: string): string | undefined {
   const src = normalizeDashes(desc);
   const m = src.match(
-    /\b(?:Requirements?|Prerequisites?)\s*[:.]?\s*(.+?)(?=\s*(?:Trigger|Effect|Success|Failure|Critical|Frequency|Duration|Saving Throw|Hit:|$))/is,
+    // Stop words are label-shaped (capitalised, whole words, maybe bold) so
+    // "a successful Strike" or "the triggering creature" do not cut it short.
+    /\b(?:[Rr]equirements?|[Pp]rerequisites?)\s*[:.]?\s*(.+?)(?=\s*(?:(?:\*\*)?\b(?:Trigger|Effect|Success|Failure|Critical|Frequency|Duration|Saving Throw)\b|Hit:|$))/s,
   );
   const text = m?.[1]?.replace(/\s+/g, ' ').trim();
   return text || undefined;
@@ -154,7 +156,11 @@ export function enrichEntryRequirements(entry: Entry): Entry {
  */
 export function durationFromDesc(desc: string): string | undefined {
   const src = normalizeDashes(desc);
-  const labelled = src.match(/\bDuration\s*[:.]?\s*([^.]+)/i);
+  // A real label (start of text/line, or bold) — not prose like "for the
+  // duration.", which would otherwise capture the following sentence.
+  const labelled = src.match(
+    /(?:^|\n|\*\*|[.;] )[ \t]*Duration\b(?:\*\*)?\s*[:.]?\s*(?:\*\*)?\s*([^.]+)/,
+  );
   const labelledText = labelled?.[1]?.replace(/\s+/g, ' ').trim();
   if (labelledText) return labelledText;
   const lasts = src.match(/\blasts for\s+([^.;]+)/i);
@@ -234,15 +240,24 @@ export function parseSpellSlots(
   return slots;
 }
 
+/**
+ * The one name two different counters answer to, so they can agree on it.
+ *
+ * This trait parses as an ordinary limited use *and* feeds the dedicated
+ * legendary-resistance field. Whoever has to tell those two apart compares
+ * against this rather than retyping the string and hoping.
+ */
+export const LEGENDARY_RESISTANCE = 'Legendary Resistance';
+
 export function parseLimitedUses(text: string): ParsedLimitedUse | null {
   const src = normalizeDashes(text);
 
-  const legendary = src.match(/Legendary Resistance\s*\((\d+)\s*\/\s*Day\)/i);
+  const legendary = src.match(/Legendary Resistance\s*\((\d+)\s*\/\s*Day\b[^)]*\)/i);
   if (legendary) {
-    return { max: Number(legendary[1]), name: 'Legendary Resistance' };
+    return { max: Number(legendary[1]), name: LEGENDARY_RESISTANCE };
   }
 
-  const perDay = src.match(/\((\d+)\s*\/\s*Day\)/i);
+  const perDay = src.match(/\((\d+)\s*\/\s*Day\b[^)]*\)/i);
   if (perDay) {
     return { max: Number(perDay[1]) };
   }

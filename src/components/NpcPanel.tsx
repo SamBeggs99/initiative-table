@@ -1,5 +1,6 @@
-import { lazy, useMemo, useState, type CSSProperties } from 'react';
-const CreatureEditor = lazy(() =>
+import { useMemo, useState, type CSSProperties } from 'react';
+import { lazyRetry } from '../lib/lazy-retry';
+const CreatureEditor = lazyRetry(() =>
   import('./statblock/CreatureEditor').then((m) => ({
     default: m.CreatureEditor,
   })),
@@ -21,6 +22,7 @@ import { ConfirmDialog } from './ui/AskDialog';
 import { LazyOverlay } from './ui/LazyOverlay';
 import { PortraitField, PortraitThumb } from './ui/Portrait';
 import { NumberField } from './ui/NumberField';
+import { useDialog } from './ui/useDialog';
 
 type CreateMode = 'paste' | 'json' | 'manual-character' | 'manual-statted' | null;
 
@@ -46,6 +48,7 @@ export function NpcQuickEditor({
   onCancel: () => void;
   review?: { unparsed: string[]; confidenceNotes: string[]; warnings: string[] };
 }) {
+  const dialog = useDialog({ onClose: onCancel });
   const [draft, setDraft] = useState<NpcRecord>(() => structuredClone(npc));
   const [tagText, setTagText] = useState(npc.tags.join(', '));
   const [blockEditor, setBlockEditor] = useState(false);
@@ -86,7 +89,7 @@ export function NpcQuickEditor({
     : [];
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4">
+    <div {...dialog} role="dialog" aria-modal="true" aria-label="NPC editor" className="fixed inset-0 z-40 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4">
       <div className="my-4 w-full max-w-lg card p-4 shadow-2xl">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-text">
@@ -377,6 +380,7 @@ function IntakeModal({
     review?: { unparsed: string[]; confidenceNotes: string[]; warnings: string[] },
   ) => void;
 }) {
+  const dialog = useDialog({ onClose });
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -413,7 +417,7 @@ function IntakeModal({
       : 'Paste NpcRecord, StatBlock, or Open5e JSON…';
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4">
+    <div {...dialog} role="dialog" aria-modal="true" aria-label="New NPC" className="fixed inset-0 z-40 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4">
       <div className="my-4 w-full max-w-lg card p-4 shadow-2xl">
         <h3 className="mb-2 text-sm font-semibold text-text">{title}</h3>
         <textarea

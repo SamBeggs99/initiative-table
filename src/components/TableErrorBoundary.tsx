@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { downloadText } from '../lib/session-log';
-import { useStore } from '../store';
+import { flushPersist, useStore } from '../store';
 
 interface State {
   error: Error | null;
@@ -41,6 +41,7 @@ export class TableErrorBoundary extends Component<
     // Even if the store is too broken to export cleanly, the persisted blob is
     // still on disk — hand over the raw bytes rather than nothing.
     try {
+      flushPersist();
       const raw = localStorage.getItem('initiative-table');
       if (raw) downloadText('dm-multitool-recovered.json', raw, 'application/json');
     } catch {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   cloneToHomebrew,
   deleteHomebrewCreature,
@@ -39,6 +39,7 @@ import { StatBlockPreview } from './StatBlockPreview';
 import { NullableNumberField, NumberField } from '../ui/NumberField';
 import { parseLegendaryCount } from '../../lib/parse';
 import { parsedLegendaryResistance } from '../../lib/statblock-derived';
+import { useDialog } from '../ui/useDialog';
 
 export type EditorMode = 'new' | 'clone' | 'import' | 'edit';
 
@@ -119,6 +120,7 @@ export function CreatureEditor({
   onSaved,
   onDeleted,
 }: CreatureEditorProps) {
+  const dialog = useDialog({ onClose, onEscape: () => requestClose()  });
   const adapter = getSystemAdapter(system);
   const form = adapter.statBlockForm;
 
@@ -166,6 +168,16 @@ export function CreatureEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /*
+   * Escape used to close the editor outright, throwing away a half-typed stat
+   * block with no way back. Now it asks first, if anything changed.
+   */
+  const [pristineJson] = useState(() => JSON.stringify(draft));
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const requestClose = () => {
+    if (JSON.stringify(draft) !== pristineJson) setConfirmDiscard(true);
+    else onClose();
+  };
   const [speedText, setSpeedText] = useState(() =>
     formatSpeedField(
       mode === 'new' || !initial
@@ -173,14 +185,6 @@ export function CreatureEditor({
         : initial.speed,
     ),
   );
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const derivedPb = proficiencyBonusFromCr(draft.cr);
   const pb = pbOverride ?? derivedPb;
@@ -312,7 +316,7 @@ export function CreatureEditor({
   const scopeIsCampaign = draft.campaignId != null && draft.campaignId !== '';
 
   return (
-    <div
+    <div {...dialog}
       className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/70 backdrop-blur-sm p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
@@ -987,6 +991,19 @@ export function CreatureEditor({
         </div>
       </div>
 
+      {confirmDiscard && (
+        <ConfirmDialog
+          title="Discard changes?"
+          message="This stat block has edits that are not saved."
+          confirmLabel="Discard"
+          danger
+          onConfirm={() => {
+            setConfirmDiscard(false);
+            onClose();
+          }}
+          onCancel={() => setConfirmDiscard(false)}
+        />
+      )}
       {confirmDelete && (
         <ConfirmDialog
           title="Delete creature?"

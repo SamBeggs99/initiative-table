@@ -1,18 +1,10 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  type ReactNode,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from 'react';
+import { useId, type ReactNode } from 'react';
 import { CornerVine } from '../ornament/Botanical';
-
-const FOCUSABLE =
-  'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
+import { useDialog } from './useDialog';
 
 /**
- * Keyboard-tight overlay: Esc closes, Tab cycles inside, focus returns to the
- * opener on unmount. Backdrop click cancels.
+ * Keyboard-tight overlay: Esc closes (the topmost dialog only), Tab cycles
+ * inside, focus returns to the opener on unmount. Backdrop click cancels.
  */
 export function Modal({
   title,
@@ -33,50 +25,7 @@ export function Modal({
   initialFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
   const titleId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
-  const previouslyFocused = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    previouslyFocused.current = document.activeElement as HTMLElement | null;
-    const panel = panelRef.current;
-    const target =
-      initialFocusRef?.current ??
-      (panel?.querySelector(FOCUSABLE) as HTMLElement | null);
-    target?.focus();
-
-    return () => {
-      previouslyFocused.current?.focus?.();
-    };
-  }, [initialFocusRef]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
-
-  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'Tab' || !panelRef.current) return;
-    const nodes = [
-      ...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE),
-    ].filter((el) => !el.hasAttribute('disabled') && el.tabIndex !== -1);
-    if (nodes.length === 0) return;
-    const first = nodes[0]!;
-    const last = nodes[nodes.length - 1]!;
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
+  const dialog = useDialog({ onClose, initialFocusRef });
 
   const width =
     size === 'sm' ? 'max-w-sm' : size === 'lg' ? 'max-w-2xl' : 'max-w-lg';
@@ -94,14 +43,13 @@ export function Modal({
       }}
     >
       <div
-        ref={panelRef}
+        {...dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         className={`my-8 w-full ${width} outline-none ${
           variant === 'glass' ? 'modal-glass' : 'card shadow-2xl'
         }`}
-        onKeyDown={onKeyDown}
       >
         <div className="header-vine flex items-center justify-between border-b border-border px-4 py-3">
           <h2 id={titleId} className="sheet-title text-xl leading-tight">

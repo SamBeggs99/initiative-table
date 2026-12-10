@@ -8,6 +8,7 @@ import { PF2E_SAVE_ABILITY, type Pf2eSaveKey } from '../../lib/statblock-saves';
 import { selectActiveCampaign, useStore } from '../../store';
 import type { Ability, Combatant } from '../../types';
 import { NumberField } from '../ui/NumberField';
+import { useDialog } from '../ui/useDialog';
 
 interface SaveRow {
   combatantId: string;
@@ -51,6 +52,7 @@ export function BulkSaveDialog({
   onApply: (results: { combatantId: string; damage: number }[]) => void;
   onClose: () => void;
 }) {
+  const dialog = useDialog({ onClose });
   const campaign = useStore(selectActiveCampaign);
   const options = saveOptions(campaign?.system === 'pf2e');
   const [dc, setDc] = useState(15);
@@ -90,7 +92,7 @@ export function BulkSaveDialog({
   }, [rows, damage, halfOnSuccess]);
 
   return (
-    <div
+    <div {...dialog}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"

@@ -405,6 +405,11 @@ export interface Campaign {
   trackers: Tracker[];
   notes: string;
   lastOpened: number;
+  /**
+   * Put away, not deleted: kept whole (party, notes, ledger) but left out of
+   * the campaign switcher. Optional for campaigns saved before archiving.
+   */
+  archived?: boolean;
   sessionNumber?: number;
   /**
    * Per-session DM notetaker entries. Survives end-session; filter by

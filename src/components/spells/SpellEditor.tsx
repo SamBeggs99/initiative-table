@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { slugifyName } from '../../lib/bestiary/ids';
 import { deleteHomebrewSpell, saveHomebrewSpell } from '../../lib/spells';
 import {
@@ -12,6 +12,7 @@ import type { Spell, System } from '../../types';
 import { ConfirmDialog } from '../ui/AskDialog';
 import { SpellPreview } from './SpellPreview';
 import { NumberField } from '../ui/NumberField';
+import { useDialog } from '../ui/useDialog';
 
 /** The five casts PF2e recognises, in the order the books print them. */
 const ACTION_COSTS: ActionCost[] = [1, 2, 3, 'reaction', 'free'];
@@ -34,6 +35,10 @@ export function SpellEditor({
   onSaved: (spell: Spell) => void;
   onDeleted?: (id: string) => void;
 }) {
+  const dialog = useDialog({ onClose,
+    // Topmost-only, so it never closes the creature editor underneath.
+    onEscape: () => (confirmDelete ? setConfirmDelete(false) : onClose()),
+   });
   const [draft, setDraft] = useState<Spell>(() => structuredClone(initial));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,19 +49,6 @@ export function SpellEditor({
       (initial.origin === 'homebrew' && initial.name !== 'New spell'
         ? 'edit'
         : 'new')) === 'edit';
-
-  // Capture Escape: this dialog can sit on top of the creature editor, whose
-  // own Escape handler would otherwise close the sheet underneath us.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      if (confirmDelete) setConfirmDelete(false);
-      else onClose();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [confirmDelete, onClose]);
 
   const patch = (partial: Partial<Spell>) => {
     setDraft((d) => ({ ...d, ...partial, updatedAt: Date.now() }));
@@ -109,7 +101,7 @@ export function SpellEditor({
   };
 
   return (
-    <div
+    <div {...dialog}
       className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/70 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"

@@ -57,12 +57,15 @@ function serviceWorker(): Plugin {
       }
 
       const manifest = [...new Set([...PRECACHE_EXTRA, ...shell])]
+      const template = readFileSync('scripts/sw-template.js', 'utf8')
+      // The worker's own code is part of the version, so a change to its
+      // caching rules retires the caches the old rules filled.
       const version = createHash('sha1')
         .update(manifest.join('|'))
+        .update(template)
         .digest('hex')
         .slice(0, 12)
 
-      const template = readFileSync('scripts/sw-template.js', 'utf8')
       const source = template
         .replaceAll('__SW_MANIFEST__', JSON.stringify(manifest, null, 2))
         .replaceAll('__SW_VERSION__', version)

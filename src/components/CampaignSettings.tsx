@@ -12,6 +12,7 @@ import type { System } from '../types';
 import { useCloudAuth } from '../lib/cloud/auth-context';
 import { ConfirmDialog } from './ui/AskDialog';
 import { NumberField } from './ui/NumberField';
+import { useDialog } from './ui/useDialog';
 
 function formatSyncedAt(ts?: number): string {
   if (!ts) return 'never';
@@ -23,6 +24,7 @@ function formatSyncedAt(ts?: number): string {
 }
 
 export function CampaignSettings({ onClose }: { onClose: () => void }) {
+  const dialog = useDialog({ onClose });
   const campaign = useStore((s) =>
     s.campaigns.find((c) => c.id === s.activeCampaignId) ?? null,
   );
@@ -120,7 +122,7 @@ export function CampaignSettings({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div
+    <div {...dialog}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"

@@ -11,7 +11,9 @@ export function ResourcePips({
   onSpendLegendary,
   onSpendResistance,
   onRestoreResistance,
+  onRestoreLegendary,
   onSpendLimited,
+  onRestoreLimited,
   onSpendAction,
   onRestoreActions,
 }: {
@@ -26,7 +28,10 @@ export function ResourcePips({
   onSpendLegendary: () => void;
   onSpendResistance: () => void;
   onRestoreResistance: () => void;
+  /** Take back one legendary action — a misclick should never cost the round. */
+  onRestoreLegendary: () => void;
   onSpendLimited: (name: string) => void;
+  onRestoreLimited: (name: string) => void;
   /** Spend one action from the PF2e turn pool. */
   onSpendAction?: () => void;
   /** Reset to 3 actions (and clear MAP). */
@@ -99,6 +104,17 @@ export function ResourcePips({
           }
         >
           LA {combatant.legendaryActions.used}/{combatant.legendaryActions.max}
+        </button>
+      )}
+      {hasLegendary && combatant.legendaryActions.used > 0 && (
+        <button
+          type="button"
+          className="pip"
+          onClick={onRestoreLegendary}
+          title="Give one legendary action back"
+          aria-label="Give one legendary action back"
+        >
+          ↺
         </button>
       )}
 
@@ -193,15 +209,27 @@ export function ResourcePips({
         combatant.limitedUses
           .filter((u) => u.max > 0)
           .map((u) => (
-            <button
-              key={u.name}
-              type="button"
-              className="pip font-mono-stats tabular-nums"
-              onClick={() => onSpendLimited(u.name)}
-              title={u.recharge ? `Recharge ${u.recharge}` : u.name}
-            >
-              {u.name} {u.used}/{u.max}
-            </button>
+            <span key={u.name} className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                className="pip font-mono-stats tabular-nums"
+                onClick={() => onSpendLimited(u.name)}
+                title={u.recharge ? `Recharge ${u.recharge}` : u.name}
+              >
+                {u.name} {u.used}/{u.max}
+              </button>
+              {u.used > 0 && (
+                <button
+                  type="button"
+                  className="pip"
+                  onClick={() => onRestoreLimited(u.name)}
+                  title={`Give one ${u.name} back`}
+                  aria-label={`Give one ${u.name} back`}
+                >
+                  ↺
+                </button>
+              )}
+            </span>
           ))}
     </div>
   );

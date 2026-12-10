@@ -13,6 +13,7 @@ import type { Spell, StatBlock } from '../types';
 import { StatBlockPreview } from './statblock/StatBlockPreview';
 import { SpellPreview } from './spells/SpellPreview';
 import { HpFieldLegend } from './combat/HpFieldLegend';
+import { useDialog } from './ui/useDialog';
 
 export function CommandPalette({
   open,
@@ -22,6 +23,7 @@ export function CommandPalette({
   onClose: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialog = useDialog({ onClose, active: open, initialFocusRef: inputRef });
   const [text, setText] = useState('');
   const [creatures, setCreatures] = useState<{ id: string; name: string }[]>([]);
   const [spells, setSpells] = useState<{ id: string; name: string }[]>([]);
@@ -61,18 +63,6 @@ export function CommandPalette({
     const t = window.setTimeout(() => inputRef.current?.focus(), 0);
     return () => window.clearTimeout(t);
   }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
 
   const creatureQuery =
     intent.type === 'add-creatures'
@@ -189,7 +179,7 @@ export function CommandPalette({
         : creatures.map((c) => c.name);
 
   return (
-    <div
+    <div {...dialog}
       className="fixed inset-0 z-[60] flex items-start justify-center bg-black/70 backdrop-blur-sm p-4 pt-[12vh]"
       role="dialog"
       aria-modal="true"

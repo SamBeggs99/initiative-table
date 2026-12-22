@@ -1,7 +1,8 @@
 import { useStore } from '../../store';
 
 export function ConcentrationBanner() {
-  const prompt = useStore((s) => s.concentrationPrompt);
+  const prompt = useStore((s) => s.concentrationPrompts[0]);
+  const waiting = useStore((s) => s.concentrationPrompts.length - 1);
   const roll = useStore((s) => s.rollConcentrationSave);
   const drop = useStore((s) => s.dropConcentration);
   const clear = useStore((s) => s.clearConcentrationPrompt);
@@ -18,6 +19,11 @@ export function ConcentrationBanner() {
           Concentration — {prompt.name} DC {prompt.dc}
         </span>
         <span className="text-xs text-muted">({prompt.damage} damage)</span>
+        {waiting > 0 && (
+          <span className="text-xs text-muted" title="More concentration checks queued behind this one">
+            +{waiting} more
+          </span>
+        )}
         <button
           type="button"
           className="btn btn-sm btn-on"

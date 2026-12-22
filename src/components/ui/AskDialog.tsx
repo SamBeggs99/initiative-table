@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from './Modal';
 import { NullableNumberField } from './NumberField';
+import type { ConditionDef } from '../../systems/types';
+import { findConditionDef } from '../../lib/condition-def';
 
 export function PromptDialog({
   title,
@@ -138,17 +140,37 @@ export function ConfirmDialog({
   );
 }
 
-/** Two-field condition prompt used by the combat row. */
+/**
+ * Condition prompt used by the combat row: name, optional expiry and, for a
+ * valued condition in the campaign's system (Frightened 2, Clumsy 1), its value.
+ */
 export function ConditionDialog({
+  conditionSet,
   onSubmit,
   onCancel,
 }: {
-  onSubmit: (name: string, rounds: number | null) => void;
+  /** The campaign system's conditions, for suggestions and valued lookups. */
+  conditionSet?: ConditionDef[];
+  onSubmit: (name: string, rounds: number | null, value?: number) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState('');
   const [rounds, setRounds] = useState('');
+  const [value, setValue] = useState<number | null>(1);
   const nameRef = useRef<HTMLInputElement>(null);
+  const def = findConditionDef(conditionSet, name);
+  const valued = def?.valued === true;
+
+  const submit = () => {
+    if (!name.trim()) return;
+    const n = Number(rounds);
+    onSubmit(
+      // The system's own spelling, so ticking and lookups find it later.
+      def?.name ?? name.trim(),
+      rounds && n > 0 ? n : null,
+      valued ? Math.max(1, value ?? 1) : undefined,
+    );
+  };
 
   return (
     <Modal
@@ -165,10 +187,7 @@ export function ConditionDialog({
             type="button"
             className="btn btn-primary"
             disabled={!name.trim()}
-            onClick={() => {
-              const n = Number(rounds);
-              onSubmit(name.trim(), rounds && n > 0 ? n : null);
-            }}
+            onClick={submit}
           >
             Add
           </button>
@@ -183,16 +202,38 @@ export function ConditionDialog({
             className="field mt-1 w-full"
             value={name}
             placeholder="Frightened, Poisoned…"
+            list={conditionSet ? 'condition-suggestions' : undefined}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && name.trim()) {
                 e.preventDefault();
-                const n = Number(rounds);
-                onSubmit(name.trim(), rounds && n > 0 ? n : null);
+                submit();
               }
             }}
           />
+          {conditionSet && (
+            <datalist id="condition-suggestions">
+              {conditionSet.map((c) => (
+                <option key={c.id} value={c.name} />
+              ))}
+            </datalist>
+          )}
         </label>
+        {valued && (
+          <label className="block text-xs text-muted">
+            Value
+            <NullableNumberField
+              min={1}
+              className="field mt-1 w-full"
+              value={value}
+              placeholder="1"
+              onChange={setValue}
+            />
+            {def?.ticksDown === 'turn-end' && (
+              <span className="mt-1 block">Drops by 1 at the end of each of their turns.</span>
+            )}
+          </label>
+        )}
         <label className="block text-xs text-muted">
           Expires in rounds (blank = none)
           <NullableNumberField

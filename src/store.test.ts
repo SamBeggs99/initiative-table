@@ -30,7 +30,7 @@ function freshStore() {
     log: [],
     undoStack: [],
     toasts: [],
-    concentrationPrompt: null,
+    concentrationPrompts: [],
     initiativePromptOpen: false,
     cloudMeta: { dirtySince: null, lastSyncedAt: null },
     storageBlocked: null,
@@ -842,7 +842,7 @@ describe('battery regressions', () => {
     useStore.getState().addCombatant(m);
     useStore.getState().applyDamage(m.id, 50);
     expect(byName('Mage')!.concentrating).toBe(false);
-    expect(useStore.getState().concentrationPrompt).toBeNull();
+    expect(useStore.getState().concentrationPrompts).toEqual([]);
   });
 
   it('tallies a death save failure when a dying 5e PC is hit', () => {
@@ -859,5 +859,113 @@ describe('battery regressions', () => {
       useStore.getState(),
     );
     expect(merged.combatByCampaign.x!.combatants).toEqual([]);
+  });
+});
+
+describe('PF2e dying and wounded at the table', () => {
+  const seatPf2e = () => {
+    const id = useStore.getState().createCampaign('Abomination Vaults', 'pf2e');
+    useStore.getState().setActiveCampaign(id);
+    return id;
+  };
+  const addPc = (patch: Partial<ReturnType<typeof createCombatant>> = {}) => {
+    const c = { ...createCombatant({ name: 'Ezren', kind: 'pc', hp: 20, maxHp: 20 }), ...patch };
+    useStore.getState().addCombatant(c);
+    return c.id;
+  };
+
+  it('drops to Dying 1 + Wounded, and healing trades Dying for Wounded', () => {
+    seatPf2e();
+    const id = addPc({ wounded: 1 });
+    useStore.getState().applyDamage(id, 25);
+    expect(byName('Ezren')).toMatchObject({ hp: 0, dying: 2, wounded: 1 });
+    expect(byName('Ezren')!.deathSaves.failures).toBe(0);
+
+    useStore.getState().applyDamage(id, 2);
+    expect(byName('Ezren')!.dying).toBe(3);
+
+    useStore.getState().applyHealing(id, 8);
+    expect(byName('Ezren')).toMatchObject({ hp: 8, dying: 0, wounded: 2 });
+  });
+
+  it('undo puts Dying and Wounded back with the HP', () => {
+    seatPf2e();
+    const id = addPc();
+    useStore.getState().applyDamage(id, 25);
+    expect(byName('Ezren')!.dying).toBe(1);
+    useStore.getState().undoLast();
+    expect(byName('Ezren')).toMatchObject({ hp: 20, dying: 0 });
+  });
+
+  it('the death-save shortcut rolls a recovery check instead', () => {
+    seatPf2e();
+    const id = addPc({ hp: 0, dying: 2 });
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0.99); // natural 20
+    try {
+      useStore.getState().rollDeathSave(id);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(byName('Ezren')).toMatchObject({ dying: 0, wounded: 1 });
+    expect(byName('Ezren')!.deathSaves).toEqual({ successes: 0, failures: 0 });
+  });
+
+  it('does not roll a recovery check for the stable or the dead', () => {
+    seatPf2e();
+    addPc({ hp: 0, dying: 0, wounded: 1 });
+    const dead = { ...createCombatant({ name: 'Merisiel', kind: 'pc', hp: 0, maxHp: 20 }), dying: 4 };
+    useStore.getState().addCombatant(dead);
+    for (let i = 0; i < 20; i++) {
+      useStore.getState().rollRecoveryCheck(byName('Ezren')!.id);
+      useStore.getState().rollRecoveryCheck(dead.id);
+    }
+    expect(byName('Ezren')).toMatchObject({ dying: 0, wounded: 1 });
+    expect(byName('Merisiel')!.dying).toBe(4);
+  });
+
+  it('clamps the steppers to 0 and the death threshold', () => {
+    seatPf2e();
+    const id = addPc({ hp: 0, conditions: [{ name: 'Doomed', value: 2 }] });
+    useStore.getState().setDyingWounded(id, { dying: 9, wounded: -3 });
+    expect(byName('Ezren')).toMatchObject({ dying: 2, wounded: 0 });
+  });
+
+  it('stores a valued condition with its value and ticks only Frightened', () => {
+    seatPf2e();
+    const id = addPc();
+    useStore.getState().addCondition(id, { name: 'Frightened', value: 2 });
+    useStore.getState().addCondition(id, { name: 'Clumsy', value: 1 });
+    useStore.getState().startCombat();
+    useStore.getState().nextTurn();
+    expect(byName('Ezren')!.conditions).toEqual([
+      { name: 'Frightened', value: 1 },
+      { name: 'Clumsy', value: 1 },
+    ]);
+  });
+});
+
+describe('concentration checks', () => {
+  it('queues one check per caster instead of keeping only the last', () => {
+    seatCampaign();
+    const a = createCombatant({ name: 'Mage', kind: 'npc', hp: 100, maxHp: 100, concentrating: true });
+    const b = createCombatant({ name: 'Priest', kind: 'npc', hp: 40, maxHp: 40, concentrating: true });
+    useStore.getState().addCombatant(a);
+    useStore.getState().addCombatant(b);
+    useStore.getState().applyDamage(a.id, 24);
+    useStore.getState().applyDamage(b.id, 8);
+    expect(useStore.getState().concentrationPrompts.map((p) => [p.name, p.dc])).toEqual([
+      ['Mage', 12],
+      ['Priest', 10],
+    ]);
+
+    // A second hit on the same caster replaces their pending check.
+    useStore.getState().applyDamage(a.id, 30);
+    expect(useStore.getState().concentrationPrompts.map((p) => p.name)).toEqual(['Priest', 'Mage']);
+
+    useStore.getState().dropConcentration();
+    expect(byName('Priest')!.concentrating).toBe(false);
+    expect(useStore.getState().concentrationPrompts.map((p) => p.name)).toEqual(['Mage']);
+    useStore.getState().clearConcentrationPrompt();
+    expect(useStore.getState().concentrationPrompts).toEqual([]);
   });
 });

@@ -14,9 +14,9 @@ function wholeAmount(n: number): number {
 export function applyDamage(
   combatant: Combatant,
   amount: number,
-  opts?: { nonLethal?: boolean; deathSaves?: boolean },
+  opts?: { nonLethal?: boolean; deathSaves?: boolean; dyingWounded?: boolean },
 ): Pick<Combatant, 'hp' | 'tempHp' | 'unconscious'> &
-  Partial<Pick<Combatant, 'deathSaves'>> {
+  Partial<Pick<Combatant, 'deathSaves' | 'dying'>> {
   const dmg = wholeAmount(amount);
   let remaining = dmg;
   let { tempHp, hp } = combatant;
@@ -63,13 +63,97 @@ export function applyDamage(
     }
   }
 
+  // PF2e dying (GM Core / Player Core): dropping to 0 HP is Dying 1 plus your
+  // Wounded value; damage while already dying adds 1; a single blow of at
+  // least double max HP kills outright. A pulled punch that drops them is a
+  // knockout instead, and only real damage counts.
+  if (opts?.dyingWounded && combatant.kind === 'pc' && hp <= 0 && remaining > 0) {
+    const knockedOut = opts.nonLethal && wasStanding;
+    if (!knockedOut) {
+      const threshold = pf2eDeathThreshold(combatant);
+      const prev = combatant.dying ?? 0;
+      const raw =
+        dmg >= combatant.maxHp * 2
+          ? threshold
+          : prev > 0
+            ? prev + 1
+            : 1 + (combatant.wounded ?? 0);
+      return { hp, tempHp, unconscious, dying: Math.min(threshold, raw) };
+    }
+  }
+
   return { hp, tempHp, unconscious };
+}
+
+/** The Dying value that kills: 4, less the Doomed value (never below 1). */
+export function pf2eDeathThreshold(c: Pick<Combatant, 'conditions'>): number {
+  const doomed =
+    c.conditions.find((cond) => cond.name.toLowerCase() === 'doomed')?.value ?? 0;
+  return Math.max(1, 4 - doomed);
+}
+
+/** Dying has reached the death threshold. */
+export function isPf2eDead(c: Pick<Combatant, 'conditions' | 'dying'>): boolean {
+  return (c.dying ?? 0) > 0 && (c.dying ?? 0) >= pf2eDeathThreshold(c);
+}
+
+/**
+ * Losing the Dying condition, however it goes (healing, a recovery check, a
+ * revive), raises Wounded by 1.
+ */
+function loseDying(
+  c: Pick<Combatant, 'dying' | 'wounded'>,
+): Pick<Combatant, 'dying' | 'wounded'> {
+  if ((c.dying ?? 0) <= 0) return {};
+  return { dying: 0, wounded: (c.wounded ?? 0) + 1 };
+}
+
+export type RecoveryDegree = 'critical-success' | 'success' | 'failure' | 'critical-failure';
+
+/**
+ * PF2e recovery check: a flat check against DC 10 + current Dying. Critical
+ * success drops Dying by 2, success by 1, failure raises it by 1 and critical
+ * failure by 2. A natural 20 or 1 shifts the degree one step. Reaching 0
+ * loses Dying (and gains Wounded); reaching the threshold is death.
+ */
+export function resolveRecoveryCheck(
+  c: Pick<Combatant, 'dying' | 'wounded' | 'conditions'>,
+  roll: number,
+): {
+  degree: RecoveryDegree;
+  dc: number;
+  dying: number;
+  wounded: number;
+  outcome: 'stable' | 'dying' | 'dead';
+} {
+  const current = Math.max(1, c.dying ?? 1);
+  const dc = 10 + current;
+  const ladder: RecoveryDegree[] = [
+    'critical-failure',
+    'failure',
+    'success',
+    'critical-success',
+  ];
+  let step = roll >= dc + 10 ? 3 : roll >= dc ? 2 : roll <= dc - 10 ? 0 : 1;
+  if (roll === 20) step = Math.min(3, step + 1);
+  if (roll === 1) step = Math.max(0, step - 1);
+  const degree = ladder[step]!;
+  const delta = { 'critical-success': -2, success: -1, failure: 1, 'critical-failure': 2 }[degree];
+  const threshold = pf2eDeathThreshold(c);
+  const wounded = c.wounded ?? 0;
+  const raw = current + delta;
+  if (raw <= 0) {
+    return { degree, dc, dying: 0, wounded: wounded + 1, outcome: 'stable' };
+  }
+  const dying = Math.min(threshold, raw);
+  return { degree, dc, dying, wounded, outcome: dying >= threshold ? 'dead' : 'dying' };
 }
 
 export function applyHealing(
   combatant: Combatant,
   amount: number,
-): Pick<Combatant, 'hp' | 'deathSaves' | 'unconscious'> {
+): Pick<Combatant, 'hp' | 'deathSaves' | 'unconscious'> &
+  Partial<Pick<Combatant, 'dying' | 'wounded'>> {
   const heal = wholeAmount(amount);
   const wasDown = combatant.hp <= 0 && combatant.kind === 'pc';
   // Real HP only — never over max, never converted into temp HP.
@@ -82,6 +166,8 @@ export function applyHealing(
       : combatant.deathSaves,
     // Back above 0 is back on their feet, however they went down.
     unconscious: hp > 0 ? false : combatant.unconscious,
+    // PF2e: healed above 0 loses Dying, which raises Wounded.
+    ...(wasDown && hp > 0 ? loseDying(combatant) : {}),
   };
 }
 
@@ -93,12 +179,15 @@ export function applyHealing(
 export function revive(
   combatant: Combatant,
   hp = 1,
-): Pick<Combatant, 'hp' | 'deathSaves' | 'unconscious' | 'dying'> {
+): Pick<Combatant, 'hp' | 'deathSaves' | 'unconscious' | 'dying'> &
+  Partial<Pick<Combatant, 'wounded'>> {
   return {
     hp: Math.max(1, Math.min(combatant.maxHp, Math.floor(hp))),
     deathSaves: { successes: 0, failures: 0 },
     unconscious: false,
     ...(combatant.dying != null ? { dying: 0 } : {}),
+    // Back up from Dying in PF2e still leaves them Wounded.
+    ...loseDying(combatant),
   };
 }
 

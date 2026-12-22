@@ -1335,14 +1335,28 @@ export function InitiativeTracker({
 
       {conditionForId && (
         <ConditionDialog
+          conditionSet={adapter.conditionSet}
           onCancel={() => setConditionForId(null)}
-          onSubmit={(name, rounds) => {
-            const combatState = useStore.getState().getActiveCombat();
+          onSubmit={(name, rounds, value) => {
+            const store = useStore.getState();
+            // PF2e Dying and Wounded live on the combatant, not in the list,
+            // so the row's steppers and the drop-to-0 rules see them.
+            const key = name.toLowerCase();
+            if (adapter.downedModel === 'dying-wounded' && (key === 'dying' || key === 'wounded')) {
+              store.setDyingWounded(conditionForId, { [key]: value ?? 1 });
+              setConditionForId(null);
+              return;
+            }
+            const combatState = store.getActiveCombat();
             const endsOnRound =
               rounds != null && rounds > 0
                 ? combatState.round + rounds
                 : undefined;
-            addCondition(conditionForId, { name, endsOnRound });
+            addCondition(conditionForId, {
+              name,
+              ...(value != null ? { value } : {}),
+              endsOnRound,
+            });
             setConditionForId(null);
           }}
         />

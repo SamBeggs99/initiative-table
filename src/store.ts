@@ -21,6 +21,9 @@ import { applyInitiativeMap } from './lib/initiative-prompt';
 import {
   applyDamage as applyDamagePure,
   applyHealing as applyHealingPure,
+  isPf2eDead,
+  pf2eDeathThreshold,
+  resolveRecoveryCheck,
   revive as revivePure,
   setTempHp as setTempHpPure,
 } from './lib/damage';
@@ -157,6 +160,8 @@ function undoSnapshotOf(target: Combatant, kind: UndoSnapshot['kind']): UndoSnap
     deathSaves: { ...target.deathSaves },
     unconscious: target.unconscious,
     concentrating: target.concentrating,
+    ...(target.dying != null ? { dying: target.dying } : {}),
+    ...(target.wounded != null ? { wounded: target.wounded } : {}),
     kind,
   };
 }
@@ -585,7 +590,11 @@ export interface AppState {
   settings: Settings;
   /** Most-recent HP mutation is at the end. Caps at UNDO_STACK_LIMIT. */
   undoStack: UndoSnapshot[];
-  concentrationPrompt: ConcentrationPrompt | null;
+  /**
+   * Concentration checks waiting to be rolled, oldest first. A fireball over
+   * three concentrating casters asks three times; the banner shows the first.
+   */
+  concentrationPrompts: ConcentrationPrompt[];
   /** Ephemeral — Start combat collects scores before sorting the tape. */
   initiativePromptOpen: boolean;
   toasts: { id: string; message: string; at: number }[];
@@ -663,6 +672,10 @@ export interface AppState {
   reviveCombatant: (id: string, hp?: number) => void;
   setTempHp: (id: string, amount: number) => void;
   rollDeathSave: (id: string) => void;
+  /** PF2e: flat check DC 10 + Dying for a dying PC. */
+  rollRecoveryCheck: (id: string) => void;
+  /** PF2e: set Dying and/or Wounded directly (the row steppers). */
+  setDyingWounded: (id: string, patch: { dying?: number; wounded?: number }) => void;
   addLairAction: () => void;
   addCondition: (id: string, condition: ActiveCondition) => void;
   removeCondition: (id: string, name: string) => void;
@@ -824,7 +837,7 @@ export const useStore = create<AppState>()(
       log: [],
       settings: defaultSettings,
       undoStack: [],
-      concentrationPrompt: null,
+      concentrationPrompts: [],
       initiativePromptOpen: false,
       toasts: [],
       cloudMeta: EMPTY_CLOUD_META,
@@ -1025,7 +1038,7 @@ export const useStore = create<AppState>()(
             next,
           ),
           undoStack: [],
-          concentrationPrompt: null,
+          concentrationPrompts: [],
         }));
         if (!opts?.silent) {
           get().pushLog('Encounter cleared (party stays on the tracker)', 'system');
@@ -1095,7 +1108,7 @@ export const useStore = create<AppState>()(
               : nextCombat,
           ),
           undoStack: [],
-          concentrationPrompt: null,
+          concentrationPrompts: [],
         }));
         get().pushLog(`Session ${session} ended → session ${session + 1}`, 'system');
         requestCloudFlush();
@@ -1345,8 +1358,7 @@ export const useStore = create<AppState>()(
         const adapter = getSystemAdapter(campaign?.system ?? 'dnd5e');
         const { combat: next, logs } = removeFromCombat(combat, id, adapter);
         set((s) => ({
-          concentrationPrompt:
-            s.concentrationPrompt?.combatantId === id ? null : s.concentrationPrompt,
+          concentrationPrompts: s.concentrationPrompts.filter((p) => p.combatantId !== id),
           undoStack: s.undoStack.filter((u) => u.combatantId !== id),
           combatByCampaign: patchActiveCombat(s.combatByCampaign, activeCampaignId, next),
         }));
@@ -1379,8 +1391,8 @@ export const useStore = create<AppState>()(
         if (!target) return;
         if (parts.length === 0) return;
         const system = getActiveCampaign()?.system;
-        const usesDeathSaves =
-          system != null && getSystemAdapter(system).downedModel === 'death-saves';
+        const downedModel = system != null ? getSystemAdapter(system).downedModel : null;
+        const usesDeathSaves = downedModel === 'death-saves';
         // PF2e resistance and weakness are flat numbers ("fire 5"), not halve / double.
         const usesFlatTraits = system === 'pf2e';
 
@@ -1397,28 +1409,37 @@ export const useStore = create<AppState>()(
         const next: Partial<Combatant> = applyDamagePure(target, dealt, {
           nonLethal: opts?.nonLethal,
           deathSaves: usesDeathSaves,
+          dyingWounded: downedModel === 'dying-wounded',
         });
 
         // RAW: taking damage forces the save even when temp HP absorbs all of
         // it, and the DC is read off damage dealt rather than HP lost.
-        let concentrationPrompt: ConcentrationPrompt | null = get().concentrationPrompt;
+        // Each caster gets their own check, queued behind any still waiting;
+        // a second hit on the same caster replaces their pending one.
+        let concentrationPrompts = get().concentrationPrompts.filter(
+          (p) => p.combatantId !== id,
+        );
         const droppedConcentration = target.concentrating && dealt > 0 && (next.hp ?? 1) <= 0;
         if (droppedConcentration) {
           // 0 HP is incapacitated: concentration ends, no save to roll.
           next.concentrating = false;
-          if (concentrationPrompt?.combatantId === id) concentrationPrompt = null;
         } else if (target.concentrating && dealt > 0) {
-          concentrationPrompt = {
-            combatantId: id,
-            name: target.name,
-            dc: concentrationDC(dealt),
-            damage: dealt,
-          };
+          concentrationPrompts = [
+            ...concentrationPrompts,
+            {
+              combatantId: id,
+              name: target.name,
+              dc: concentrationDC(dealt),
+              damage: dealt,
+            },
+          ];
+        } else {
+          concentrationPrompts = get().concentrationPrompts;
         }
 
         set((s) => ({
           undoStack: pushUndo(s.undoStack, snapshot),
-          concentrationPrompt,
+          concentrationPrompts,
           combatByCampaign: patchActiveCombat(s.combatByCampaign, activeCampaignId, (c) => ({
             ...c,
             combatants: c.combatants.map((x) => (x.id === id ? { ...x, ...next } : x)),
@@ -1457,6 +1478,14 @@ export const useStore = create<AppState>()(
             'system',
           );
         }
+        if (next.dying != null && next.dying !== (target.dying ?? 0)) {
+          get().pushLog(
+            isPf2eDead({ conditions: target.conditions, dying: next.dying })
+              ? `${target.name} dies (Dying ${next.dying})`
+              : `${target.name} is Dying ${next.dying}${target.wounded ? ` (Wounded ${target.wounded})` : ''}`,
+            'system',
+          );
+        }
       },
 
       reviveCombatant: (id, hp = 1) => {
@@ -1470,8 +1499,7 @@ export const useStore = create<AppState>()(
         }
         const next = revivePure(target, hp);
         set((s) => ({
-          concentrationPrompt:
-            s.concentrationPrompt?.combatantId === id ? null : s.concentrationPrompt,
+          concentrationPrompts: s.concentrationPrompts.filter((p) => p.combatantId !== id),
           combatByCampaign: patchActiveCombat(
             s.combatByCampaign,
             activeCampaignId,
@@ -1506,7 +1534,11 @@ export const useStore = create<AppState>()(
           })),
         }));
         get().pushLog(
-          `${target.name} heals ${Math.floor(amount)} → ${next.hp}/${target.maxHp}`,
+          `${target.name} heals ${Math.floor(amount)} → ${next.hp}/${target.maxHp}${
+            next.wounded != null && next.wounded !== (target.wounded ?? 0)
+              ? ` — no longer dying, Wounded ${next.wounded}`
+              : ''
+          }`,
           'heal',
         );
       },
@@ -1535,11 +1567,11 @@ export const useStore = create<AppState>()(
         if (!activeCampaignId) return;
         const target = getActiveCombat().combatants.find((c) => c.id === id);
         if (!target || target.kind !== 'pc' || target.hp > 0) return;
-        // Death saves are 5e's. PF2e tracks Dying and Wounded instead, and a
-        // shortcut or the palette must not roll a 5e save at a PF2e table.
+        // Death saves are 5e's. At a PF2e table the same shortcut, palette
+        // entry or button rolls the recovery check instead.
         const system = getActiveCampaign()?.system;
         if (system && getSystemAdapter(system).downedModel !== 'death-saves') {
-          get().pushToast(`${target.name} is dying: track Dying and Wounded as conditions`);
+          get().rollRecoveryCheck(id);
           return;
         }
         // Three failures is dead and three successes is stable: neither rolls.
@@ -1594,6 +1626,65 @@ export const useStore = create<AppState>()(
         get().pushLog(`${target.name} ${label}`, 'system');
       },
 
+      rollRecoveryCheck: (id) => {
+        const { activeCampaignId, getActiveCombat } = get();
+        if (!activeCampaignId) return;
+        const target = getActiveCombat().combatants.find((c) => c.id === id);
+        if (!target || target.kind !== 'pc' || target.hp > 0) return;
+        if (target.unconscious) {
+          get().pushToast(`${target.name} is out cold, not dying`);
+          return;
+        }
+        // Not dying (stable at 0) or already dead: nothing to roll.
+        if ((target.dying ?? 0) <= 0 || isPf2eDead(target)) return;
+
+        const roll = rollExpression('d20').total;
+        const r = resolveRecoveryCheck(target, roll);
+        set((s) => ({
+          combatByCampaign: patchActiveCombat(s.combatByCampaign, activeCampaignId, (c) => ({
+            ...c,
+            combatants: c.combatants.map((x) =>
+              x.id === id ? { ...x, dying: r.dying, wounded: r.wounded } : x,
+            ),
+          })),
+        }));
+        const degree = r.degree.replace('-', ' ');
+        const result =
+          r.outcome === 'dead'
+            ? `dead (Dying ${r.dying})`
+            : r.outcome === 'stable'
+              ? `stable, no longer dying (Wounded ${r.wounded})`
+              : `Dying ${r.dying}`;
+        get().pushLog(
+          `${target.name} recovery check ${roll} vs DC ${r.dc} — ${degree}: ${result}`,
+          'system',
+        );
+      },
+
+      setDyingWounded: (id, patch) => {
+        const { activeCampaignId, getActiveCombat } = get();
+        if (!activeCampaignId) return;
+        const target = getActiveCombat().combatants.find((c) => c.id === id);
+        if (!target) return;
+        const clamp = (n: number, max: number) => Math.max(0, Math.min(max, Math.floor(n)));
+        const next: Partial<Combatant> = {};
+        if (patch.dying != null) next.dying = clamp(patch.dying, pf2eDeathThreshold(target));
+        if (patch.wounded != null) next.wounded = clamp(patch.wounded, 9);
+        set((s) => ({
+          combatByCampaign: patchActiveCombat(s.combatByCampaign, activeCampaignId, (c) => ({
+            ...c,
+            combatants: c.combatants.map((x) => (x.id === id ? { ...x, ...next } : x)),
+          })),
+        }));
+        const bits = [
+          next.dying != null && next.dying !== (target.dying ?? 0) ? `Dying ${next.dying}` : null,
+          next.wounded != null && next.wounded !== (target.wounded ?? 0)
+            ? `Wounded ${next.wounded}`
+            : null,
+        ].filter(Boolean);
+        if (bits.length) get().pushLog(`${target.name}: ${bits.join(', ')}`, 'condition');
+      },
+
       addLairAction: () => {
         const { activeCampaignId } = get();
         if (!activeCampaignId) return;
@@ -1626,7 +1717,7 @@ export const useStore = create<AppState>()(
             ),
           })),
         }));
-        get().pushLog(`${target.name} gains ${condition.name}`, 'condition');
+        get().pushLog(`${target.name} gains ${condition.name}${condition.value != null ? ` ${condition.value}` : ''}`, 'condition');
       },
 
       removeCondition: (id, name) => {
@@ -1647,14 +1738,15 @@ export const useStore = create<AppState>()(
         get().pushLog(`${target.name}: ${name} removed`, 'condition');
       },
 
-      clearConcentrationPrompt: () => set({ concentrationPrompt: null }),
+      clearConcentrationPrompt: () =>
+        set((s) => ({ concentrationPrompts: s.concentrationPrompts.slice(1) })),
 
       rollConcentrationSave: () => {
-        const prompt = get().concentrationPrompt;
+        const prompt = get().concentrationPrompts[0];
         if (!prompt) return;
         const target = get().getActiveCombat().combatants.find((c) => c.id === prompt.combatantId);
         if (!target) {
-          set({ concentrationPrompt: null });
+          get().clearConcentrationPrompt();
           return;
         }
         const { roll, total, mod } = rollAbilitySave(target, 'con');
@@ -1666,15 +1758,15 @@ export const useStore = create<AppState>()(
           `${target.name} concentration DC ${prompt.dc}: ${roll}${mod >= 0 ? `+${mod}` : mod}=${total} — ${success ? 'holds' : 'drops'}`,
           'system',
         );
-        set({ concentrationPrompt: null });
+        get().clearConcentrationPrompt();
       },
 
       dropConcentration: () => {
-        const prompt = get().concentrationPrompt;
+        const prompt = get().concentrationPrompts[0];
         if (!prompt) return;
         get().updateCombatant(prompt.combatantId, { concentrating: false });
         get().pushLog(`${prompt.name} drops concentration`, 'system');
-        set({ concentrationPrompt: null });
+        get().clearConcentrationPrompt();
       },
 
       nextTurn: () => {
@@ -1843,7 +1935,7 @@ export const useStore = create<AppState>()(
               : emptyCombatState(),
           ),
           undoStack: [],
-          concentrationPrompt: null,
+          concentrationPrompts: [],
         }));
         get().pushLog('Combat ended', 'system');
         requestCloudFlush();
@@ -2002,7 +2094,8 @@ export const useStore = create<AppState>()(
             combatants: c.combatants.map((comb) => {
               const rested = longRestCombatant(comb);
               if (adapter.downedModel === 'dying-wounded') {
-                return { ...rested, dying: 0 };
+                // Full HP and a rest clear Wounded as well as Dying.
+                return { ...rested, dying: 0, wounded: 0 };
               }
               return rested;
             }),
@@ -2055,10 +2148,7 @@ export const useStore = create<AppState>()(
         set((s) => ({
           undoStack: s.undoStack.slice(0, -1),
           // Damage that opened a concentration check is no longer the live state.
-          concentrationPrompt:
-            s.concentrationPrompt?.combatantId === snapshot.combatantId
-              ? null
-              : s.concentrationPrompt,
+          concentrationPrompts: s.concentrationPrompts.filter((p) => p.combatantId !== snapshot.combatantId),
           combatByCampaign: patchActiveCombat(s.combatByCampaign, activeCampaignId, (c) => ({
             ...c,
             combatants: c.combatants.map((x) =>
@@ -2071,6 +2161,12 @@ export const useStore = create<AppState>()(
                     unconscious: snapshot.unconscious,
                     // A lethal hit drops concentration; undoing the hit restores it.
                     concentrating: snapshot.concentrating ?? x.concentrating,
+                    ...(x.dying != null || snapshot.dying != null
+                      ? { dying: snapshot.dying ?? 0 }
+                      : {}),
+                    ...(x.wounded != null || snapshot.wounded != null
+                      ? { wounded: snapshot.wounded ?? 0 }
+                      : {}),
                   }
                 : x,
             ),
@@ -2606,10 +2702,7 @@ export const useStore = create<AppState>()(
         // 7/40 comes back at 7/40, not topped up.
         get().upsertPartyMember(benchPartyMember(member, seated));
         set((s) => ({
-          concentrationPrompt:
-            s.concentrationPrompt?.combatantId === seated?.id
-              ? null
-              : s.concentrationPrompt,
+          concentrationPrompts: s.concentrationPrompts.filter((p) => p.combatantId !== seated?.id),
           undoStack: seated
             ? s.undoStack.filter((u) => u.combatantId !== seated.id)
             : s.undoStack,
@@ -2717,7 +2810,7 @@ export function applyPersistSlice(
       undoStack: [],
       log: [],
       toasts: [],
-      concentrationPrompt: null,
+      concentrationPrompts: [],
       initiativePromptOpen: false,
       cloudMeta: { dirtySince: null, lastSyncedAt: remoteUpdatedAt },
     });
@@ -2746,7 +2839,7 @@ export async function clearDeviceData(): Promise<void> {
       log: [],
       undoStack: [],
       toasts: [],
-      concentrationPrompt: null,
+      concentrationPrompts: [],
       initiativePromptOpen: false,
       cloudMeta: { dirtySince: null, lastSyncedAt: null },
       storageBlocked: null,

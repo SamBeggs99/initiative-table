@@ -7,7 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { HERO_POINT_SESSION_START } from '../../lib/party';
-import { isOutCold } from '../../lib/damage';
+import { isOutCold, isPf2eDead, pf2eDeathThreshold } from '../../lib/damage';
 import { useStore } from '../../store';
 import {
   combatantRole,
@@ -143,9 +143,19 @@ function CombatantRowView({
     combatant.kind !== 'lair' &&
     !outCold;
   const downedPc = combatant.kind === 'pc' && combatant.hp <= 0 && !outCold;
-  const deadPc = downedPc && combatant.deathSaves.failures >= 3;
-  const stablePc = downedPc && !deadPc && combatant.deathSaves.successes >= 3;
+  // PF2e reads Dying / Wounded; 5e reads the death-save pips.
+  const pf2eDowned = form.showPf2eBlock;
+  const dyingValue = combatant.dying ?? 0;
+  const woundedValue = combatant.wounded ?? 0;
+  const deadPc =
+    downedPc &&
+    (pf2eDowned ? isPf2eDead(combatant) : combatant.deathSaves.failures >= 3);
+  const stablePc =
+    downedPc &&
+    !deadPc &&
+    (pf2eDowned ? dyingValue <= 0 : combatant.deathSaves.successes >= 3);
   const dyingPc = downedPc && !deadPc && !stablePc;
+  const setDyingWounded = useStore((s) => s.setDyingWounded);
   const canRevive = combatant.kind !== 'lair' && combatant.hp <= 0;
   const role = combatantRole(combatant);
   const identityLabel =
@@ -310,7 +320,7 @@ function CombatantRowView({
                 )}
                 {dyingPc && (
                   <span className="rounded-sm bg-damage/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-damage">
-                    Dying
+                    Dying{pf2eDowned ? ` ${dyingValue}` : ''}
                   </span>
                 )}
                 {stablePc && (
@@ -626,9 +636,96 @@ function CombatantRowView({
               )}
             </div>
           )}
+
+          {/*
+            PF2e downed state: Dying and Wounded, each a stepper. Wounded stays
+            on a hero who is back up, because the next drop starts from it.
+          */}
+          {form.showPf2eBlock &&
+            combatant.kind === 'pc' &&
+            !sharedScreen &&
+            (downedPc || woundedValue > 0) && (
+              <div
+                className="mt-1.5 flex flex-wrap items-center gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {downedPc && (
+                  <ValueStepper
+                    label="Dying"
+                    value={dyingValue}
+                    max={pf2eDeathThreshold(combatant)}
+                    tone="text-damage"
+                    title={`Dead at Dying ${pf2eDeathThreshold(combatant)}`}
+                    onChange={(n) => setDyingWounded(combatant.id, { dying: n })}
+                  />
+                )}
+                <ValueStepper
+                  label="Wounded"
+                  value={woundedValue}
+                  max={9}
+                  tone="text-amber"
+                  title="Added to Dying the next time they drop. Clears on Treat Wounds or a rest at full HP."
+                  onChange={(n) => setDyingWounded(combatant.id, { wounded: n })}
+                />
+                {dyingPc && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    title={`Flat check, DC ${10 + dyingValue}`}
+                    onClick={onDeathSave}
+                  >
+                    Recovery check
+                  </button>
+                )}
+              </div>
+            )}
         </div>
       </div>
     </div>
+  );
+}
+
+/** A small "Label − N +" control for a PF2e valued state. */
+function ValueStepper({
+  label,
+  value,
+  max,
+  tone,
+  title,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  max: number;
+  tone: string;
+  title?: string;
+  onChange: (n: number) => void;
+}) {
+  return (
+    <span className="flex items-center gap-1" title={title}>
+      <span className="section-title">{label}</span>
+      <button
+        type="button"
+        className="btn btn-sm btn-ghost px-1.5"
+        aria-label={`Lower ${label}`}
+        disabled={value <= 0}
+        onClick={() => onChange(value - 1)}
+      >
+        −
+      </button>
+      <span className={`min-w-4 text-center text-sm font-bold tabular-nums ${tone}`} aria-label={`${label} ${value}`}>
+        {value}
+      </span>
+      <button
+        type="button"
+        className="btn btn-sm btn-ghost px-1.5"
+        aria-label={`Raise ${label}`}
+        disabled={value >= max}
+        onClick={() => onChange(value + 1)}
+      >
+        +
+      </button>
+    </span>
   );
 }
 

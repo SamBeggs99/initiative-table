@@ -1,13 +1,18 @@
 import type { ConditionDef } from '../types';
 
 /**
- * Core PF2e conditions. Valued conditions that tick down at end of turn
- * (Frightened, Clumsy, etc.) reduce by 1; removed at 0.
+ * Core PF2e conditions.
+ *
+ * Only Frightened falls by 1 on its own at the end of the creature's turn.
+ * Every other valued condition lasts as long as its source says (Clumsy,
+ * Enfeebled and Stupefied until the effect ends, Sickened until a Fortitude
+ * save, Stunned as actions are lost, Slowed for its duration), so the
+ * tracker leaves their values to the DM.
  */
 export const PF2E_CONDITIONS: ConditionDef[] = [
   { id: 'blinded', name: 'Blinded', valued: false, ticksDown: null },
   { id: 'broken', name: 'Broken', valued: false, ticksDown: null },
-  { id: 'clumsy', name: 'Clumsy', valued: true, ticksDown: 'turn-end' },
+  { id: 'clumsy', name: 'Clumsy', valued: true, ticksDown: null },
   { id: 'concealed', name: 'Concealed', valued: false, ticksDown: null },
   { id: 'confused', name: 'Confused', valued: false, ticksDown: null },
   { id: 'controlled', name: 'Controlled', valued: false, ticksDown: null },
@@ -17,7 +22,7 @@ export const PF2E_CONDITIONS: ConditionDef[] = [
   { id: 'drained', name: 'Drained', valued: true, ticksDown: null },
   { id: 'dying', name: 'Dying', valued: true, ticksDown: null, description: 'Tracked on the combatant dying field' },
   { id: 'encumbered', name: 'Encumbered', valued: false, ticksDown: null },
-  { id: 'enfeebled', name: 'Enfeebled', valued: true, ticksDown: 'turn-end' },
+  { id: 'enfeebled', name: 'Enfeebled', valued: true, ticksDown: null },
   { id: 'fascinated', name: 'Fascinated', valued: false, ticksDown: null },
   { id: 'fatigued', name: 'Fatigued', valued: false, ticksDown: null },
   { id: 'flat-footed', name: 'Off-Guard', valued: false, ticksDown: null },
@@ -39,9 +44,9 @@ export const PF2E_CONDITIONS: ConditionDef[] = [
   { id: 'quickened', name: 'Quickened', valued: false, ticksDown: null },
   { id: 'restrained', name: 'Restrained', valued: false, ticksDown: null },
   { id: 'sickened', name: 'Sickened', valued: true, ticksDown: null, description: 'Reduce on successful Fort save' },
-  { id: 'slowed', name: 'Slowed', valued: true, ticksDown: 'turn-end' },
-  { id: 'stunned', name: 'Stunned', valued: true, ticksDown: 'turn-end' },
-  { id: 'stupefied', name: 'Stupefied', valued: true, ticksDown: 'turn-end' },
+  { id: 'slowed', name: 'Slowed', valued: true, ticksDown: null },
+  { id: 'stunned', name: 'Stunned', valued: true, ticksDown: null },
+  { id: 'stupefied', name: 'Stupefied', valued: true, ticksDown: null },
   { id: 'unconscious', name: 'Unconscious', valued: false, ticksDown: null },
   { id: 'undetected', name: 'Undetected', valued: false, ticksDown: null },
   { id: 'unfriendly', name: 'Unfriendly', valued: false, ticksDown: null },

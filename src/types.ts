@@ -531,6 +531,9 @@ export interface UndoSnapshot {
   unconscious?: boolean;
   /** Restored too: a lethal hit drops concentration, and undo should bring it back. */
   concentrating?: boolean;
+  /** PF2e Dying / Wounded, restored so undoing a drop to 0 undoes Dying too. */
+  dying?: number;
+  wounded?: number;
   kind: 'damage' | 'heal' | 'temp';
 }
 

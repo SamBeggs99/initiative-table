@@ -432,6 +432,7 @@ const guardedStorage = createJSONStorage(() => ({
  * tab hides or unloads, which is the moment a tablet browser evicts it.
  */
 const SAVE_DELAY_MS = 400;
+const PERSIST_KEY = 'initiative-table';
 const jsonStorage = guardedStorage as PersistStorage<Record<string, unknown>>;
 let pendingSave: { name: string; value: StorageValue<Record<string, unknown>> } | null =
   null;
@@ -2717,7 +2718,7 @@ export const useStore = create<AppState>()(
       },
     }),
     {
-      name: 'initiative-table',
+      name: PERSIST_KEY,
       storage: batchedStorage as unknown as PersistStorage<Partial<AppState>>,
       partialize: (state) => ({
         campaigns: state.campaigns,
@@ -2757,6 +2758,52 @@ let localEditSeq = 0;
 
 export function currentEditSeq(): number {
   return localEditSeq;
+}
+
+/** True while this tab is adopting a save another tab wrote. */
+let adoptingOtherTab = false;
+
+export function adoptingOtherTabSave(): boolean {
+  return adoptingOtherTab;
+}
+
+/**
+ * Two tabs of the app on one device each held their own copy in memory and
+ * each wrote the whole thing to the same localStorage key, so whichever tab
+ * saved last silently erased the other's work — on disk, and then in the cloud.
+ * Now a tab that sees another tab save adopts that save, so both converge.
+ *
+ * If this tab has its own save still batched, the two were edited at the same
+ * moment: write ours now instead, and the other tab adopts it in turn. Either
+ * way the tabs end up holding one copy rather than two diverging ones.
+ *
+ * Exported for tests; installed below for the browser.
+ */
+export function adoptOtherTabSave(event: Pick<StorageEvent, 'key' | 'newValue'>): void {
+  if (event.key !== PERSIST_KEY || event.newValue == null) return;
+  if (pendingSave) {
+    flushPersist();
+    return;
+  }
+  // Rehydrating with a synchronous storage applies inside this call, so the
+  // flags below cover the state change. Not a local edit: no dirty stamp (the
+  // other tab's cloudMeta comes with its save) and no cloud push from here.
+  adoptingOtherTab = true;
+  suppressDirtyMark = true;
+  try {
+    void useStore.persist.rehydrate();
+  } finally {
+    suppressDirtyMark = false;
+    adoptingOtherTab = false;
+  }
+  // A push this tab already has in flight carried the old copy; make sure it
+  // cannot mark the adopted state as synced.
+  localEditSeq += 1;
+  lastSaved = null;
+}
+
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  window.addEventListener('storage', adoptOtherTabSave);
 }
 
 /**
@@ -2853,7 +2900,7 @@ export async function clearDeviceData(): Promise<void> {
   resetQuotaWarning();
   discardPendingPersist();
   try {
-    localStorage.removeItem('initiative-table');
+    localStorage.removeItem(PERSIST_KEY);
   } catch {
     /* nothing useful to do */
   }

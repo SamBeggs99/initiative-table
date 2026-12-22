@@ -4,6 +4,7 @@ import { BootScreen } from './LoginScreen';
 import { ToastHost } from './ToastHost';
 import { CloudConflictDialog } from './CloudConflictDialog';
 import {
+  onCloudConflict,
   startCloudSync,
   stopCloudSync,
   type CloudConflict,
@@ -68,6 +69,14 @@ export function CloudSyncGate({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [configured, userId]);
+
+  /*
+   * A push refused mid-session — another device saved while this one sat open
+   * — raises the same dialog as the sign-in check. Without this the refused
+   * push would only show as a red pill while the DM kept editing a copy that
+   * can no longer reach the cloud.
+   */
+  useEffect(() => onCloudConflict(setConflict), []);
 
   const onResolved = useCallback(() => setConflict(null), []);
 

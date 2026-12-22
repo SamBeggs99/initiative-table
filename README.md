@@ -28,6 +28,11 @@ to enable email/password login and a per-user cloud copy of your campaigns.
    security + the `portraits` column). Safe to re-run on an existing project — the
    portrait column is an `add column if not exists`. Without it everything still
    works, portraits just stay on the device that made them.
+   The script also installs a trigger that stamps `updated_at` with the database
+   clock on every save. Saves are conditional on the stamp a device last saw, so a
+   device that is behind gets the "Two copies of your table" dialog instead of
+   overwriting newer work; that check works without the trigger, which only stops
+   a device with a wrong clock from writing a misleading stamp.
 3. Project Settings → API: copy **Project URL** and **anon public** key into the host
    as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`). The anon
    key is meant to live in the website; RLS is the lock.

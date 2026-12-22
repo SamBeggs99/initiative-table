@@ -10,6 +10,7 @@ import { InitiativeTracker } from './components/combat/InitiativeTracker';
 import { CommandPalette } from './components/CommandPalette';
 import { NotesPanel } from './components/NotesPanel';
 import { TrackersPanel } from './components/TrackersPanel';
+import { ScratchpadPanel } from './components/ScratchpadPanel';
 import { ToastHost } from './components/ToastHost';
 import { promoteLogToSessionNotes } from './lib/session-notes';
 import {
@@ -681,6 +682,8 @@ function RightColumn({
     pushToast('Pinned to Notes (left roster)');
   };
 
+  const [localTab, setLocalTab] = useState<'scratch' | 'log'>('scratch');
+
   const resizable = prefs && onPrefs;
   if (resizable && prefs.collapsed) {
     return (
@@ -691,6 +694,11 @@ function RightColumn({
     );
   }
   const logOpen = prefs?.logOpen ?? true;
+  // The phone pane has no saved prefs: it keeps its tab for as long as it is open.
+  const tab = prefs?.bottomTab ?? localTab;
+  const setTab = (t: 'scratch' | 'log') =>
+    onPrefs ? onPrefs({ bottomTab: t, logOpen: true }) : setLocalTab(t);
+  const showLog = logOpen && tab === 'log';
 
   return (
     <aside className="rail rail-vine rail-vine-right relative flex min-h-0 flex-col border-l border-border">
@@ -720,29 +728,51 @@ function RightColumn({
           }
         />
         <section
-          className={`flex shrink-0 flex-col px-3 ${logOpen ? 'min-h-32 py-3' : 'py-2'}`}
+          className={`flex flex-col px-3 ${
+            logOpen ? (tab === 'scratch' ? 'min-h-72 flex-1 py-3' : 'min-h-32 py-3') : 'shrink-0 py-2'
+          }`}
         >
-          {onPrefs ? (
-            <button
-              type="button"
-              className="section-title mb-2 flex items-center gap-1.5 text-left"
-              aria-expanded={logOpen}
-              onClick={() => onPrefs({ logOpen: !logOpen })}
-              title={logOpen ? 'Hide the session log' : 'Show the session log'}
-            >
-              <span aria-hidden>{logOpen ? '▾' : '▸'}</span>
-              Session log
-              {!logOpen && log.length > 0 && (
-                <span className="font-normal normal-case tracking-normal text-muted">
-                  ({log.length})
-                </span>
-              )}
-            </button>
-          ) : (
-            <h2 className="section-title mb-2">Session log</h2>
-          )}
+          <div className="mb-2 flex items-center gap-1" role="tablist" aria-label="Scratchpad and session log">
+            {onPrefs && (
+              <button
+                type="button"
+                className="section-title flex items-center text-left"
+                aria-expanded={logOpen}
+                onClick={() => onPrefs({ logOpen: !logOpen })}
+                title={logOpen ? 'Fold this section away' : 'Show this section'}
+                aria-label={logOpen ? 'Fold scratchpad and log' : 'Show scratchpad and log'}
+              >
+                <span aria-hidden>{logOpen ? '▾' : '▸'}</span>
+              </button>
+            )}
+            {(
+              [
+                ['scratch', 'Scratchpad'],
+                ['log', 'Session log'],
+              ] as const
+            ).map(([id, name]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                className={`section-title rounded px-1.5 py-0.5 transition-colors ${
+                  tab === id ? 'text-text' : 'text-muted/70 hover:text-muted'
+                }`}
+                onClick={() => setTab(id)}
+              >
+                {name}
+                {id === 'log' && tab !== 'log' && log.length > 0 && (
+                  <span className="ml-1 font-normal normal-case tracking-normal text-muted">
+                    ({log.length})
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+          {logOpen && tab === 'scratch' && <ScratchpadPanel />}
           {/* Folded, the log is one line: just the latest thing that happened. */}
-          {!logOpen && log.length > 0 && (
+          {!logOpen && tab === 'log' && log.length > 0 && (
             <p
               className="-mt-1 truncate font-mono-stats text-[11px] text-muted"
               title={log[log.length - 1]!.message}
@@ -755,11 +785,12 @@ function RightColumn({
             The log is the app's running narration — damage, saves, expiring
             conditions. Announcing it politely means a screen-reader user hears
             what the table just saw, instead of it being visual-only. Folding
-            the log away hides it from sight only, so it keeps announcing.
+            the log away, or switching to the scratchpad, hides it from sight
+            only, so it keeps announcing.
           */}
           <div
             className={
-              logOpen
+              showLog
                 ? 'min-h-0 flex-1 overflow-auto font-mono-stats text-[11px] tabular-nums'
                 : 'sr-only'
             }

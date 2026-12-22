@@ -10,7 +10,10 @@ export interface SidePanelPrefs {
   /** Right panel: trackers and session log. */
   width: number;
   collapsed: boolean;
+  /** Whether the bottom section (scratchpad or log) is unfolded. */
   logOpen: boolean;
+  /** Which tab the bottom section shows. */
+  bottomTab: 'scratch' | 'log';
   /** Left panel: the campaign roster. */
   leftWidth: number;
   leftCollapsed: boolean;
@@ -22,6 +25,7 @@ export const SIDE_PANEL_DEFAULT: SidePanelPrefs = {
   width: 288,
   collapsed: false,
   logOpen: true,
+  bottomTab: 'scratch',
   leftWidth: 288,
   leftCollapsed: false,
 };
@@ -58,6 +62,10 @@ export function parseSidePanelPrefs(raw: string | null): SidePanelPrefs {
       collapsed:
         typeof p.collapsed === 'boolean' ? p.collapsed : SIDE_PANEL_DEFAULT.collapsed,
       logOpen: typeof p.logOpen === 'boolean' ? p.logOpen : SIDE_PANEL_DEFAULT.logOpen,
+      bottomTab:
+        p.bottomTab === 'log' || p.bottomTab === 'scratch'
+          ? p.bottomTab
+          : SIDE_PANEL_DEFAULT.bottomTab,
       leftWidth:
         typeof p.leftWidth === 'number'
           ? clampSidePanelWidth(p.leftWidth)

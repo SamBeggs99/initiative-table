@@ -11,6 +11,9 @@ import { CommandPalette } from './components/CommandPalette';
 import { NotesPanel } from './components/NotesPanel';
 import { TrackersPanel } from './components/TrackersPanel';
 import { ScratchpadPanel } from './components/ScratchpadPanel';
+import { CockpitFooter } from './components/cockpit/CockpitFooter';
+import { CombatDock } from './components/cockpit/CombatDock';
+import { TurnConsole } from './components/cockpit/TurnConsole';
 import { ToastHost } from './components/ToastHost';
 import { promoteLogToSessionNotes } from './lib/session-notes';
 import {
@@ -24,7 +27,11 @@ import { CloudSyncGate } from './components/CloudSyncGate';
 import { CloudStatusPill } from './components/CloudStatusPill';
 import { StorageBanner } from './components/StorageBanner';
 import { LocalOnlyBanner } from './components/LocalOnlyBanner';
-import { NARROW_QUERY, useMediaQuery } from './lib/use-media-query';
+import {
+  INSPECTOR_QUERY,
+  NARROW_QUERY,
+  useMediaQuery,
+} from './lib/use-media-query';
 import {
   SIDE_PANEL_DEFAULT,
   SIDE_PANEL_MAX,
@@ -36,7 +43,6 @@ import {
 } from './lib/side-panel';
 import { useCloudAuth } from './lib/cloud/auth-context';
 import { BootScreen, LoginScreen } from './components/LoginScreen';
-import { getSystemAdapter } from './systems';
 import {
   selectActiveCampaign,
   selectActiveCombat,
@@ -67,21 +73,44 @@ const SignOutDialog = lazyRetry(() =>
 );
 
 type SessionMode = 'setup' | 'combat' | 'downtime';
-type RosterSection = 'players' | 'npcs' | 'shops' | 'library' | 'notes';
+type DockTab =
+  | 'combat'
+  | 'party'
+  | 'npcs'
+  | 'shops'
+  | 'bestiary'
+  | 'spells'
+  | 'notes'
+  | 'trackers';
 
 /**
- * The name the pane no longer prints. A sighted DM reads it off the selected
- * tab; a screen-reader user has no strip to glance at, so the region keeps
- * saying what it is.
+ * `name` is what a screen reader hears for the open region; the visible tab is
+ * the only label a sighted DM needs. `desktopOnly` tabs have a pane of their
+ * own on a phone (Combat, Log), so the roster there leaves them out.
  */
-const SECTION_LABELS: Record<RosterSection, string> = {
-  players: 'Players & characters',
-  npcs: 'NPC roster',
-  shops: 'Shops & merchants',
-  library: 'Library',
-  notes: 'Session notes',
-};
-type LibraryPane = 'creatures' | 'spells';
+const DOCK_TABS: {
+  id: DockTab;
+  icon: string;
+  label: string;
+  name: string;
+  desktopOnly?: boolean;
+}[] = [
+  { id: 'combat', icon: '⚔️', label: 'Combat', name: 'Combat summary', desktopOnly: true },
+  { id: 'party', icon: '🛡️', label: 'Party', name: 'Players & characters' },
+  { id: 'npcs', icon: '🎭', label: 'NPCs', name: 'NPC roster' },
+  { id: 'shops', icon: '🪙', label: 'Shops', name: 'Shops & merchants' },
+  { id: 'bestiary', icon: '📖', label: 'Bestiary', name: 'Bestiary' },
+  { id: 'spells', icon: '✨', label: 'Spells', name: 'Spells' },
+  { id: 'notes', icon: '📜', label: 'Notes', name: 'Session notes' },
+  {
+    id: 'trackers',
+    icon: '⏳',
+    label: 'Trackers',
+    name: 'Trackers, scratchpad and log',
+    desktopOnly: true,
+  },
+];
+
 /** Below `md` the app shows one of these at a time, chosen from a bottom bar. */
 type MobilePane = 'roster' | 'combat' | 'log';
 
@@ -99,9 +128,12 @@ function deriveSessionMode(
 function CampaignStrip({
   onNewCampaign,
   onOpenPalette,
+  onOpenNotes,
 }: {
   onNewCampaign: () => void;
   onOpenPalette: () => void;
+  /** Present on the desktop, where the strip is the full command bar. */
+  onOpenNotes?: () => void;
 }) {
   const campaigns = useStore((s) => s.campaigns);
   const activeCampaignId = useStore((s) => s.activeCampaignId);
@@ -121,39 +153,109 @@ function CampaignStrip({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const campaignSelect = (className: string) => (
+    <select
+      className={className}
+      value={activeCampaignId ?? ''}
+      onChange={(e) => {
+        if (e.target.value === '__new__') {
+          onNewCampaign();
+          return;
+        }
+        if (e.target.value === '__manage__') {
+          setManagerOpen(true);
+          return;
+        }
+        setActiveCampaign(e.target.value || null);
+      }}
+    >
+      <option value="">Dungeon Master MultiTool</option>
+      {listed.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+      <option value="__new__">+ New campaign…</option>
+      <option value="__manage__">
+        Manage campaigns…{archivedCount > 0 ? ` (${archivedCount} archived)` : ''}
+      </option>
+    </select>
+  );
+
+  const menu = (
+    <HeaderOverflow
+      hasCampaign={Boolean(active)}
+      onNewCampaign={onNewCampaign}
+      onOpenSettings={() => setSettingsOpen(true)}
+      onManageCampaigns={() => setManagerOpen(true)}
+    />
+  );
+
   return (
     <>
+      {onOpenNotes ? (
+        <header className="ck-topbar">
+          <div className="ck-brand">
+            <span className="ck-crest" aria-hidden>
+              20
+            </span>
+            <div className="min-w-0 flex-1">
+              <label className="block min-w-0">
+                <span className="sr-only">Campaign</span>
+                {campaignSelect('ck-campaign')}
+              </label>
+              {active && (
+                <span className="ck-breadcrumb">
+                  {active.system === 'pf2e' ? 'Pathfinder 2e' : 'D&D 5e'} · Session{' '}
+                  {active.sessionNumber ?? 1}
+                </span>
+              )}
+            </div>
+          </div>
+          <TurnConsole />
+          <div className="ck-utilities">
+            <button
+              type="button"
+              className="ck-search shared-hide"
+              title="Command palette"
+              onClick={onOpenPalette}
+            >
+              <span className="truncate">Search or run a command…</span>
+              <kbd className="font-mono-stats text-[10px]">Ctrl+K</kbd>
+            </button>
+            <div className="ck-utility-pills">
+              <CloudStatusPill />
+              {active && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-sm shared-hide ck-wide-only"
+                    onClick={onOpenNotes}
+                  >
+                    Session notes
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm shared-hide ck-wide-only"
+                    onClick={() => setSettingsOpen(true)}
+                  >
+                    Settings
+                  </button>
+                </>
+              )}
+              {menu}
+            </div>
+          </div>
+        </header>
+      ) : (
       <header className="rail header-vine flex min-h-12 shrink-0 items-center gap-2 border-b border-border px-3 py-1.5 sm:px-4">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <SproutMark />
           <label className="flex min-w-0 flex-1 items-center">
             <span className="sr-only">Campaign</span>
-            <select
-              className="max-w-full min-w-0 truncate border-0 bg-transparent py-1 font-display text-base font-semibold text-text outline-none focus:text-accent"
-              value={activeCampaignId ?? ''}
-              onChange={(e) => {
-                if (e.target.value === '__new__') {
-                  onNewCampaign();
-                  return;
-                }
-                if (e.target.value === '__manage__') {
-                  setManagerOpen(true);
-                  return;
-                }
-                setActiveCampaign(e.target.value || null);
-              }}
-            >
-              <option value="">Dungeon Master MultiTool</option>
-              {listed.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-              <option value="__new__">+ New campaign…</option>
-              <option value="__manage__">
-                Manage campaigns…{archivedCount > 0 ? ` (${archivedCount} archived)` : ''}
-              </option>
-            </select>
+            {campaignSelect(
+              'max-w-full min-w-0 truncate border-0 bg-transparent py-1 font-display text-base font-semibold text-text outline-none focus:text-accent',
+            )}
           </label>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -166,14 +268,10 @@ function CampaignStrip({
           >
             <kbd className="chip font-mono-stats text-[10px]">Ctrl+K</kbd>
           </button>
-          <HeaderOverflow
-            hasCampaign={Boolean(active)}
-            onNewCampaign={onNewCampaign}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onManageCampaigns={() => setManagerOpen(true)}
-          />
+          {menu}
         </div>
       </header>
+      )}
       {managerOpen && (
         <LazyOverlay>
           <CampaignManager onClose={() => setManagerOpen(false)} />
@@ -329,137 +427,133 @@ function HeaderOverflow({
   );
 }
 
-function LeftColumn({
-  section,
-  setSection,
-  libraryPane,
-  setLibraryPane,
-  mode,
-  collapsed,
+function DmDock({
+  tab,
+  setTab,
+  collapsed = false,
   onExpand,
   onCollapse,
   onStartWizard,
+  importing = false,
+  onImport,
   width,
   onResize,
+  prefs,
+  onPrefs,
 }: {
-  section: RosterSection;
-  setSection: (s: RosterSection) => void;
-  libraryPane: LibraryPane;
-  setLibraryPane: (p: LibraryPane) => void;
-  mode: SessionMode;
-  collapsed: boolean;
+  tab: DockTab;
+  setTab: (t: DockTab) => void;
+  collapsed?: boolean;
   onExpand?: () => void;
   onCollapse?: () => void;
   onStartWizard: () => void;
-  /** Desktop only: drag the roster's right edge to resize it. */
+  /** Open the Party tab straight into its character import. */
+  importing?: boolean;
+  onImport?: () => void;
+  /** Desktop only: drag the dock's right edge to resize it. */
   width?: number;
   onResize?: (width: number) => void;
+  prefs?: SidePanelPrefs;
+  onPrefs?: (patch: Partial<SidePanelPrefs>) => void;
 }) {
   const active = useStore(selectActiveCampaign);
-  const adapter = active ? getSystemAdapter(active.system) : null;
+  const desktop = prefs != null;
+  const tabs = DOCK_TABS.filter((t) => desktop || !t.desktopOnly);
+  // A phone has no Combat or Trackers tab, so rotating onto one falls back.
+  const shown = tabs.some((t) => t.id === tab) ? tab : 'party';
 
   if (collapsed) {
     return (
-      <aside className="rail hidden min-h-0 w-12 flex-col items-center gap-2 border-r border-border py-3 md:flex">
-        {(
-          [
-            ['players', 'P', 'Players'],
-            ['npcs', 'N', 'NPCs'],
-            ['shops', 'S', 'Shops'],
-            ['library', 'L', 'Library'],
-            ['notes', 'Nt', 'Notes'],
-          ] as const
-        ).map(([id, letter, title]) => (
+      <aside className="ck-pane ck-rail" aria-label="DM dock">
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          title="Show the dock"
+          aria-label="Show the dock"
+          onClick={onExpand}
+        >
+          »
+        </button>
+        {tabs.map((t) => (
           <button
-            key={id}
+            key={t.id}
             type="button"
-            className={`btn btn-sm ${section === id ? 'btn-accent' : 'btn-ghost'}`}
-            title={title}
+            className={`btn btn-sm ${shown === t.id ? 'btn-on' : 'btn-ghost'}`}
+            title={t.label}
+            aria-label={t.label}
             onClick={() => {
-              setSection(id);
+              setTab(t.id);
               onExpand?.();
             }}
           >
-            {letter}
+            <span aria-hidden>{t.icon}</span>
           </button>
         ))}
       </aside>
     );
   }
 
+  const counts: Partial<Record<DockTab, number>> = active
+    ? {
+        party: active.party.length,
+        npcs: active.npcs.length,
+        shops: (active.vendors ?? []).length,
+        notes: (active.sessionNotes ?? []).length,
+      }
+    : {};
+
   return (
-    <aside className="rail rail-vine rail-vine-left relative flex min-h-0 flex-col border-r border-border">
+    <aside
+      className={
+        desktop
+          ? 'ck-pane'
+          : 'rail relative flex min-h-0 flex-1 flex-col'
+      }
+      aria-label="DM dock"
+    >
       {width != null && onResize && onCollapse && (
         <PanelResizeHandle
           edge="right"
-          label="Resize campaign roster"
+          label="Resize the DM dock"
           width={width}
+          defaultWidth={SIDE_PANEL_DEFAULT.leftWidth}
           onResize={onResize}
           onSnapClosed={onCollapse}
         />
       )}
-      <div className="header-vine panel-sprig relative border-b border-border px-3 py-3">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <div className="section-title section-title-leaf">Campaign roster</div>
-          <div className="flex items-center gap-1">
-            <span className="badge-soft text-[10px] capitalize">{mode}</span>
-            {onCollapse && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                title="Collapse roster"
-                onClick={onCollapse}
-              >
-                Hide
-              </button>
-            )}
-          </div>
-        </div>
-        {active && (
-          <div
-            className="seg grid-cols-5"
-            role="tablist"
-            aria-label="Roster sections"
-          >
-            {/*
-              A count only when there is something to count. Zero is the least
-              informative thing a badge can say, and it said it on the very
-              screen — a fresh campaign — with the least room to spare.
-            */}
-            {(
-              [
-                ['players', 'Players', active.party.length || null],
-                ['npcs', 'NPCs', active.npcs.length || null],
-                ['shops', 'Shops', (active.vendors ?? []).length || null],
-                ['library', 'Library', null],
-                [
-                  'notes',
-                  'Notes',
-                  (active.sessionNotes ?? []).length || null,
-                ],
-              ] as const
-            ).map(([id, label, count]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={section === id}
-                className="seg-item"
-                onClick={() => setSection(id)}
-              >
-                {label}
-                {count != null && (
+      {active && (
+        <div className="ck-tabs" role="tablist" aria-label="Dock sections">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={shown === t.id}
+              className="ck-tab"
+              onClick={() => setTab(t.id)}
+            >
+              <span className="ck-tab-icon" aria-hidden>
+                {t.icon}
+              </span>
+              <span>
+                {t.label}
+                {/* Zero is the least informative thing a badge can say. */}
+                {counts[t.id] ? (
                   <span className="ml-0.5 font-mono-stats tabular-nums opacity-70">
-                    {count}
+                    {counts[t.id]}
                   </span>
-                )}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-auto p-3 text-sm">
-        {!active || !adapter ? (
+                ) : null}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div
+        className={`relative flex min-h-0 flex-1 flex-col overflow-auto text-sm ${
+          active && shown === 'trackers' ? '' : 'p-3'
+        }`}
+      >
+        {!active ? (
           <div className="flex flex-col items-center px-2 py-8 text-center">
             <BloomCluster />
             <p className="mt-3 text-muted">
@@ -477,53 +571,35 @@ function LeftColumn({
         ) : (
           <section
             className="flex min-h-0 flex-1 flex-col"
-            aria-label={SECTION_LABELS[section]}
+            aria-label={DOCK_TABS.find((t) => t.id === shown)?.name}
           >
-            {/*
-              No heading, and no standing paragraph of explanation. The tab
-              above already names the section, and a blurb that restates it
-              cost three lines of a 14rem rail, for the whole life of the
-              campaign, to say something a DM needs once. What was worth
-              keeping now lives in each panel's empty state, where it is read
-              at the moment it helps and goes away as soon as there is
-              anything real to look at.
-            */}
-            {section === 'players' && <PartyPanel />}
-            {section === 'npcs' && <NpcPanel />}
-            {section === 'shops' && <VendorPanel />}
-            {section === 'library' && (
-              <>
-                <div
-                  className="seg mb-3 grid-cols-2"
-                  role="tablist"
-                  aria-label="Library"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={libraryPane === 'creatures'}
-                    className="seg-item"
-                    onClick={() => setLibraryPane('creatures')}
-                  >
-                    Creatures
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={libraryPane === 'spells'}
-                    className="seg-item"
-                    onClick={() => setLibraryPane('spells')}
-                  >
-                    Spells
-                  </button>
-                </div>
-                {libraryPane === 'creatures' ? <BestiaryPanel /> : <SpellsPanel />}
-              </>
+            {shown === 'combat' && (
+              <CombatDock
+                onOpenParty={() => setTab('party')}
+                onOpenBestiary={() => setTab('bestiary')}
+                onImport={() => onImport?.()}
+              />
             )}
-            {section === 'notes' && <NotesPanel />}
+            {shown === 'party' && <PartyPanel startImport={importing} />}
+            {shown === 'npcs' && <NpcPanel />}
+            {shown === 'shops' && <VendorPanel />}
+            {shown === 'bestiary' && <BestiaryPanel />}
+            {shown === 'spells' && <SpellsPanel />}
+            {shown === 'notes' && <NotesPanel />}
+            {shown === 'trackers' && <TrackersAndLog prefs={prefs} onPrefs={onPrefs} />}
           </section>
         )}
       </div>
+      {onCollapse && (
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm shrink-0 self-end"
+          title="Hide the dock"
+          onClick={onCollapse}
+        >
+          « Hide
+        </button>
+      )}
     </aside>
   );
 }
@@ -537,6 +613,7 @@ function PanelResizeHandle({
   edge,
   label,
   width,
+  defaultWidth,
   onResize,
   onSnapClosed,
 }: {
@@ -544,6 +621,8 @@ function PanelResizeHandle({
   edge: 'left' | 'right';
   label: string;
   width: number;
+  /** What a double-click puts it back to. */
+  defaultWidth: number;
   onResize: (width: number) => void;
   onSnapClosed: () => void;
 }) {
@@ -555,7 +634,7 @@ function PanelResizeHandle({
   } | null>(null);
   // A grip on the panel's left edge widens it when dragged left, and vice versa.
   const sign = edge === 'left' ? -1 : 1;
-  // The grid column this grip drives: the log sits right, the roster left.
+  // The grid column this grip drives: the stat block sits right, the dock left.
   const cssVar = edge === 'left' ? '--right-w' : '--left-w';
   const grow = edge === 'left' ? 'ArrowLeft' : 'ArrowRight';
   const shrink = edge === 'left' ? 'ArrowRight' : 'ArrowLeft';
@@ -612,7 +691,7 @@ function PanelResizeHandle({
       }}
       onPointerUp={(e) => end(e.currentTarget, e.pointerId)}
       onPointerCancel={(e) => end(e.currentTarget, e.pointerId)}
-      onDoubleClick={() => onResize(SIDE_PANEL_DEFAULT.width)}
+      onDoubleClick={() => onResize(defaultWidth)}
       onKeyDown={(e) => {
         const step = e.shiftKey ? 48 : 16;
         if (e.key === grow) {
@@ -627,22 +706,16 @@ function PanelResizeHandle({
   );
 }
 
-/** The folded-away panel: a thin rail that brings it back. */
-function CollapsedRightRail({
-  logCount,
-  onExpand,
-}: {
-  logCount: number;
-  onExpand: () => void;
-}) {
+/** The folded-away stat block pane: a thin rail that brings it back. */
+function CollapsedInspectorRail({ onExpand }: { onExpand: () => void }) {
   return (
-    <aside className="rail flex min-h-0 flex-col items-center gap-2 border-l border-border py-3">
+    <aside className="ck-pane ck-rail">
       <button
         type="button"
         className="btn btn-ghost btn-sm"
         onClick={onExpand}
-        title="Show trackers and session log"
-        aria-label="Show trackers and session log"
+        title="Show the stat block pane"
+        aria-label="Show the stat block pane"
       >
         «
       </button>
@@ -650,22 +723,23 @@ function CollapsedRightRail({
         type="button"
         className="panel-rail-label"
         onClick={onExpand}
-        title="Show trackers and session log"
+        title="Show the stat block pane"
       >
-        Trackers · Log{logCount > 0 ? ` (${logCount})` : ''}
+        Stat block
       </button>
     </aside>
   );
 }
 
-function RightColumn({
+/** Trackers, the scratchpad and the session log: a dock tab, or a phone's Log pane. */
+function TrackersAndLog({
   prefs,
   onPrefs,
 }: {
-  /** Absent on the phone layout, where the panel is a whole pane of its own. */
+  /** Absent on the phone layout, where nothing about it is remembered. */
   prefs?: SidePanelPrefs;
   onPrefs?: (patch: Partial<SidePanelPrefs>) => void;
-} = {}) {
+}) {
   const log = useStore((s) => s.log);
   const campaign = useStore(selectActiveCampaign);
   const upsertSessionNote = useStore((s) => s.upsertSessionNote);
@@ -684,15 +758,6 @@ function RightColumn({
 
   const [localTab, setLocalTab] = useState<'scratch' | 'log'>('scratch');
 
-  const resizable = prefs && onPrefs;
-  if (resizable && prefs.collapsed) {
-    return (
-      <CollapsedRightRail
-        logCount={log.length}
-        onExpand={() => onPrefs({ collapsed: false })}
-      />
-    );
-  }
   const logOpen = prefs?.logOpen ?? true;
   // The phone pane has no saved prefs: it keeps its tab for as long as it is open.
   const tab = prefs?.bottomTab ?? localTab;
@@ -701,32 +766,8 @@ function RightColumn({
   const showLog = logOpen && tab === 'log';
 
   return (
-    <aside className="rail rail-vine rail-vine-right relative flex min-h-0 flex-col border-l border-border">
-      {resizable && (
-        <PanelResizeHandle
-          edge="left"
-          label="Resize trackers and session log"
-          width={prefs.width}
-          onResize={(width) => onPrefs({ width })}
-          onSnapClosed={() => onPrefs({ collapsed: true })}
-        />
-      )}
       <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-        <TrackersPanel
-          trailing={
-            resizable && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => onPrefs({ collapsed: true })}
-                title="Hide trackers and session log"
-                aria-label="Hide trackers and session log"
-              >
-                »
-              </button>
-            )
-          }
-        />
+        <TrackersPanel />
         <section
           className={`flex flex-col px-3 ${
             logOpen ? (tab === 'scratch' ? 'min-h-72 flex-1 py-3' : 'min-h-32 py-3') : 'shrink-0 py-2'
@@ -795,7 +836,8 @@ function RightColumn({
                 : 'sr-only'
             }
             role="log"
-            aria-live="polite"
+            // On the desktop the footer announces, whichever tab is open.
+            aria-live={prefs ? 'off' : 'polite'}
             aria-relevant="additions"
             aria-label="Session log"
           >
@@ -829,7 +871,6 @@ function RightColumn({
           </div>
         </section>
       </div>
-    </aside>
   );
 }
 
@@ -880,9 +921,8 @@ export default function App() {
 
 function TableApp() {
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [section, setSection] = useState<RosterSection>('players');
-  const [libraryPane, setLibraryPane] = useState<LibraryPane>('creatures');
-  const [rosterExpanded, setRosterExpanded] = useState(false);
+  const [dockTab, setDockTab] = useState<DockTab>('combat');
+  const [importing, setImporting] = useState(false);
   // Combat first: it is what the DM opens the app to do.
   const [mobilePane, setMobilePane] = useState<MobilePane>('combat');
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -934,23 +974,25 @@ function TableApp() {
     document.documentElement.dataset.session = mode;
   }, [density, theme, sharedScreen, mode]);
 
-  // Session-mode emphasis: combat → library creatures; downtime → players.
+  // Session-mode emphasis: a fight opens the combat dock, downtime the party.
   useEffect(() => {
-    if (mode === 'combat' || (mode === 'setup' && partyCount > 0)) {
-      setSection((s) => (s === 'players' ? 'library' : s));
+    if (mode === 'combat') {
+      setDockTab((t) => (t === 'party' || t === 'bestiary' ? 'combat' : t));
     } else if (mode === 'downtime') {
-      setSection((s) => (s === 'library' ? 'players' : s));
+      setDockTab((t) => (t === 'bestiary' ? 'party' : t));
     }
-  }, [mode, partyCount]);
-
-  useEffect(() => {
-    if (mode !== 'combat') setRosterExpanded(false);
   }, [mode]);
 
+  const [sidePanel, setSidePanel] = useSidePanelPrefs();
+
+  const openDock = (tab: DockTab) => {
+    setImporting(false);
+    setDockTab(tab);
+    setSidePanel({ leftCollapsed: false });
+  };
+
   const openCreatureSearch = () => {
-    setSection('library');
-    setLibraryPane('creatures');
-    setRosterExpanded(true);
+    openDock('bestiary');
     // On a phone the roster is a separate pane, so bring it to the front.
     setMobilePane('roster');
     window.setTimeout(() => {
@@ -969,18 +1011,6 @@ function TableApp() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const [sidePanel, setSidePanel] = useSidePanelPrefs();
-  // Combat folds the roster by default; the DM can also fold it any time.
-  const rosterCollapsed =
-    (mode === 'combat' && !rosterExpanded) || sidePanel.leftCollapsed;
-  const gridClass = sharedScreen
-    ? 'grid min-h-0 flex-1 grid-cols-1'
-    : rosterCollapsed
-      ? 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[3rem_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden'
-      : mode === 'combat'
-        ? 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[var(--left-w)_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden'
-        : 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(24rem,1fr)_minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[var(--left-w)_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden';
-
   /*
    * On a phone the three columns used to stack into a ~1,400px scroll with the
    * tracker 384px down the page — and in combat the roster rail is
@@ -991,8 +1021,14 @@ function TableApp() {
    */
   const narrow = useMediaQuery(NARROW_QUERY);
   const mobile = narrow && !sharedScreen;
+  /*
+   * The stat block gets its own pane only where there is room for three; on a
+   * smaller window it opens as a dialog, the way it does on a phone.
+   */
+  const roomForInspector = useMediaQuery(INSPECTOR_QUERY) && !sharedScreen;
+  const inspectorOpen = roomForInspector && !sidePanel.collapsed;
   const rightWidth = sidePanel.collapsed ? '2.75rem' : `${sidePanel.width}px`;
-  const leftWidth = `${sidePanel.leftWidth}px`;
+  const leftWidth = sidePanel.leftCollapsed ? '3rem' : `${sidePanel.leftWidth}px`;
 
   if (mobile) {
     return (
@@ -1005,13 +1041,9 @@ function TableApp() {
         />
         <div className="flex min-h-0 flex-1 flex-col">
           {mobilePane === 'roster' && (
-            <LeftColumn
-              section={section}
-              setSection={setSection}
-              libraryPane={libraryPane}
-              setLibraryPane={setLibraryPane}
-              mode={mode}
-              collapsed={false}
+            <DmDock
+              tab={dockTab}
+              setTab={openDock}
               onStartWizard={openNewCampaignWizard}
             />
           )}
@@ -1021,7 +1053,11 @@ function TableApp() {
               onOpenBestiary={openCreatureSearch}
             />
           )}
-          {mobilePane === 'log' && <RightColumn />}
+          {mobilePane === 'log' && (
+            <aside className="rail flex min-h-0 flex-1 flex-col">
+              <TrackersAndLog />
+            </aside>
+          )}
         </div>
         <MobileTabBar
           pane={mobilePane}
@@ -1042,51 +1078,76 @@ function TableApp() {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className={`ck-shell ${sharedScreen ? 'is-shared-shell' : ''}`}>
       <StorageBanner />
-        <LocalOnlyBanner />
+      <LocalOnlyBanner />
       <CampaignStrip
         onNewCampaign={openNewCampaignWizard}
         onOpenPalette={() => setPaletteOpen(true)}
+        onOpenNotes={() => openDock('notes')}
       />
       <div
-        className={gridClass}
+        className={`ck-workspace ${roomForInspector ? 'has-inspector' : ''} ${
+          sharedScreen ? 'is-shared' : ''
+        }`}
         data-panel-grid
         style={{ '--right-w': rightWidth, '--left-w': leftWidth } as CSSProperties}
       >
         {!sharedScreen && (
-          <LeftColumn
-            section={section}
-            setSection={setSection}
-            libraryPane={libraryPane}
-            setLibraryPane={setLibraryPane}
-            mode={mode}
-            collapsed={rosterCollapsed}
-            onExpand={() => {
-              setRosterExpanded(true);
-              setSidePanel({ leftCollapsed: false });
-            }}
-            onCollapse={
-              rosterCollapsed
-                ? undefined
-                : mode === 'combat'
-                  ? () => setRosterExpanded(false)
-                  : () => setSidePanel({ leftCollapsed: true })
-            }
+          <DmDock
+            tab={dockTab}
+            setTab={openDock}
+            collapsed={sidePanel.leftCollapsed}
+            onExpand={() => setSidePanel({ leftCollapsed: false })}
+            onCollapse={() => setSidePanel({ leftCollapsed: true })}
             onStartWizard={openNewCampaignWizard}
+            importing={importing}
+            onImport={() => {
+              openDock('party');
+              setImporting(true);
+            }}
             width={sidePanel.leftWidth}
             onResize={(leftWidth) => setSidePanel({ leftWidth })}
+            prefs={sidePanel}
+            onPrefs={setSidePanel}
           />
         )}
         <InitiativeTracker
+          cockpit
           onFocusSearch={openCreatureSearch}
           onOpenBestiary={openCreatureSearch}
+          inspector={
+            inspectorOpen
+              ? {
+                  onHide: () => setSidePanel({ collapsed: true }),
+                  handle: (
+                    <PanelResizeHandle
+                      edge="left"
+                      label="Resize the stat block pane"
+                      width={sidePanel.width}
+                      defaultWidth={SIDE_PANEL_DEFAULT.width}
+                      onResize={(width) => setSidePanel({ width })}
+                      onSnapClosed={() => setSidePanel({ collapsed: true })}
+                    />
+                  ),
+                }
+              : undefined
+          }
         />
-        {!sharedScreen && <RightColumn prefs={sidePanel} onPrefs={setSidePanel} />}
+        {roomForInspector && !inspectorOpen && (
+          <CollapsedInspectorRail onExpand={() => setSidePanel({ collapsed: false })} />
+        )}
       </div>
+      {!sharedScreen && (
+        <CockpitFooter
+          onOpenLog={() => {
+            openDock('trackers');
+            setSidePanel({ bottomTab: 'log', logOpen: true });
+          }}
+        />
+      )}
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <ToastHost />
-      <UndoBar />
       {wizardOpen && (
         <LazyOverlay>
           <FirstCampaignWizard forceOpen={wizardForced} onClose={closeWizard} />

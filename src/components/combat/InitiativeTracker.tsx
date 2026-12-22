@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type PointerEvent,
+  type ReactNode,
 } from 'react';
 import { lazyRetry } from '../../lib/lazy-retry';
 import { getSystemAdapter } from '../../systems';
@@ -18,7 +19,13 @@ import { downloadText, sessionLogToMarkdown } from '../../lib/session-log';
 import { pendingLoot } from '../../lib/loot';
 import { entryDamageParts, formatDamageParts } from '../../lib/damage-types';
 import { hitEffect } from '../../lib/hit-effects';
-import { resolveHpField, applyTempHp } from '../../lib/combat';
+import {
+  applyTempHp,
+  combatantRole,
+  duplicateCombatant,
+  resolveHpField,
+} from '../../lib/combat';
+import { useInspect } from '../../lib/inspect';
 import { resolveCombatantPortrait } from '../../lib/portrait';
 import { spendActionsRemaining, type ActionCost } from '../../lib/pf2e-actions';
 import { arrivalsAwaitingInitiative } from '../../lib/turn-order';
@@ -27,7 +34,7 @@ import {
   multiattackRoutine,
   routineAttacks,
 } from '../../lib/multiattack';
-import type { Entry } from '../../types';
+import type { Campaign, Combatant, Entry } from '../../types';
 import { LazyOverlay } from '../ui/LazyOverlay';
 import { BloomCluster } from '../ornament/Botanical';
 import { BulkSaveDialog } from './BulkSaveDialog';
@@ -64,12 +71,51 @@ const SHORTCUTS: { keys: string; action: string }[] = [
 ];
 
 
+type RowFilter = 'all' | 'players' | 'creatures' | 'lair';
+
+const FILTERS: { id: RowFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'players', label: 'Players' },
+  { id: 'creatures', label: 'Creatures' },
+  { id: 'lair', label: 'Lair' },
+];
+
+function passesFilter(c: Combatant, filter: RowFilter): boolean {
+  if (filter === 'all') return true;
+  const role = combatantRole(c);
+  if (filter === 'players') return role === 'pc';
+  if (filter === 'lair') return role === 'lair';
+  return role === 'npc' || role === 'monster';
+}
+
+/** The line under the name on a combatant's turn. Only what the sheet states. */
+function spotlightMeta(c: Combatant, campaign: Campaign | null): string {
+  const member = campaign?.party.find((p) => p.id === c.sourcePartyMemberId);
+  if (member) {
+    return `${member.class || 'Adventurer'} · Level ${member.level} · Passive Perception ${member.passivePerception}`;
+  }
+  const block = c.statBlock;
+  if (!block) return '';
+  const speed = Object.entries(block.speed)
+    .map(([k, v]) => (k === 'walk' ? `${v} ft.` : `${k} ${v} ft.`))
+    .join(', ');
+  return [`${block.size} ${block.type}`.trim(), speed && `Speed ${speed}`]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 export function InitiativeTracker({
   onFocusSearch,
   onOpenBestiary,
+  cockpit = false,
+  inspector,
 }: {
   onFocusSearch?: () => void;
   onOpenBestiary?: () => void;
+  /** Desktop shell: the command bar owns round and turn, so this shows neither. */
+  cockpit?: boolean;
+  /** Present when the stat block has a pane beside the tracker, not a dialog. */
+  inspector?: { onHide: () => void; handle: ReactNode };
 }) {
   const combat = useStore(selectActiveCombat);
   const campaign = useStore(selectActiveCampaign);
@@ -97,6 +143,7 @@ export function InitiativeTracker({
   const seatArrivals = useStore((s) => s.seatArrivals);
   const reviveCombatant = useStore((s) => s.reviveCombatant);
   const rollDeathSave = useStore((s) => s.rollDeathSave);
+  const addCombatant = useStore((s) => s.addCombatant);
   const addLairAction = useStore((s) => s.addLairAction);
   const addCondition = useStore((s) => s.addCondition);
   const removeCondition = useStore((s) => s.removeCondition);
@@ -140,13 +187,39 @@ export function InitiativeTracker({
     () => new Map(),
   );
   const [pulseTurn, setPulseTurn] = useState(false);
+  const [filterChoice, setFilter] = useState<RowFilter>('all');
   const [conditionForId, setConditionForId] = useState<string | null>(null);
+
+  const docked = inspector != null;
+  const inspectId = useInspect((s) => s.id);
+  const inspectRequested = useInspect((s) => s.requested);
+  const setInspected = useInspect((s) => s.setInspected);
+  const clearInspectRequest = useInspect((s) => s.clearRequest);
+
+  const openStats = useCallback(
+    (id: string) => {
+      if (docked) {
+        setInspected(id);
+        return;
+      }
+      setStatBlockId(id);
+      setModalOpen(true);
+    },
+    [docked, setInspected],
+  );
+
+  // The dock asked for a sheet: the pane already follows, a dialog has to open.
+  useEffect(() => {
+    if (!inspectRequested) return;
+    clearInspectRequest();
+    if (inspectId) openStats(inspectId);
+  }, [inspectRequested, inspectId, clearInspectRequest, openStats]);
 
   // Adjust is a per-visit mode, not a preference. Opening the next creature
   // should show its stat block, not the form left open on the last one.
   useEffect(() => {
     setAdjusting(false);
-  }, [modalOpen, statBlockId]);
+  }, [modalOpen, statBlockId, inspectId]);
   /** Pending clear / end that needs a loot decision first. */
   const [lootExit, setLootExit] = useState<
     'end-fight' | 'clear' | 'end-session' | null
@@ -205,11 +278,29 @@ export function InitiativeTracker({
     ? combat.combatants[combat.turnIndex]
     : undefined;
   const activeId = activeCombatant?.id;
+
+  // A new turn is a new question, so the pane goes back to following it.
+  useEffect(() => {
+    setInspected(null);
+  }, [activeId, setInspected]);
+
+  // A filter that no longer matches anyone (or a player-facing screen) lets go,
+  // rather than leaving the DM looking at an empty tracker mid-fight.
+  const filter: RowFilter =
+    !cockpit ||
+    sharedScreen ||
+    !combat.combatants.some((c) => passesFilter(c, filterChoice))
+      ? 'all'
+      : filterChoice;
   const selectedCombatants = useMemo(
     () => combat.combatants.filter((c) => selectedIds.has(c.id)),
     [combat.combatants, selectedIds],
   );
   const focusedId = combat.combatants[focusIndex]?.id ?? activeId;
+  const inspected =
+    combat.combatants.find((c) => c.id === inspectId) ??
+    activeCombatant ??
+    combat.combatants[0];
 
   const updateMarker = useCallback(() => {
     if (!activeId || !listRef.current) {
@@ -435,6 +526,18 @@ export function InitiativeTracker({
     ],
   );
 
+  // j / k walk the rows on screen, and the stat block pane walks with them.
+  const stepFocus = useCallback((dir: 1 | -1) => {
+    let i = focusIndex + dir;
+    while (combat.combatants[i] && !passesFilter(combat.combatants[i]!, filter)) {
+      i += dir;
+    }
+    const row = combat.combatants[i];
+    if (!row) return;
+    setFocusIndex(i);
+    setInspected(row.id);
+  }, [combat.combatants, focusIndex, filter, setInspected]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // A key sent to window or document has no element to inspect.
@@ -535,22 +638,17 @@ export function InitiativeTracker({
         prevTurn();
       } else if (e.key.toLowerCase() === 'j') {
         e.preventDefault();
-        setFocusIndex((i) =>
-          combat.combatants.length === 0
-            ? 0
-            : Math.min(combat.combatants.length - 1, i + 1),
-        );
+        stepFocus(1);
       } else if (e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setFocusIndex((i) => Math.max(0, i - 1));
+        stepFocus(-1);
       } else if (
         (e.key.toLowerCase() === 'i' || e.key === 'Enter') &&
         focusedId &&
         !sharedScreen
       ) {
         e.preventDefault();
-        setStatBlockId(focusedId);
-        setModalOpen(true);
+        openStats(focusedId);
       } else if (
         (e.key.toLowerCase() === 'd' || e.key.toLowerCase() === 'h') &&
         !sharedScreen
@@ -587,18 +685,33 @@ export function InitiativeTracker({
     lootExit,
     libraryOpen,
     bulkOpen,
+    modalOpen,
+    stepFocus,
+    openStats,
   ]);
 
   const promptCondition = (id: string) => {
     setConditionForId(id);
   };
 
-  /**
-   * Pointer props for one row's grip. The grip captures the pointer, so every
-   * move and the release come back to it rather than to whatever the cursor
-   * happens to be over — which is what lets the carried row travel the whole
-   * list without the drag being dropped halfway.
-   */
+  const removeRows = (rows: Combatant[]) => {
+    // PCs are benched, not deleted — their sheet stays under Party.
+    const benched = rows.filter((c) => c.sourcePartyMemberId);
+    for (const c of benched) {
+      setPartyMemberBenched(c.sourcePartyMemberId!, true, { silent: true });
+    }
+    for (const c of rows) {
+      if (!c.sourcePartyMemberId) removeCombatant(c.id);
+    }
+    if (benched.length > 0) {
+      pushToast(
+        benched.length === 1
+          ? `${benched[0]!.name} benched — sheet kept under Party`
+          : `${benched.length} characters benched — sheets kept under Party`,
+      );
+    }
+  };
+
   const statDialog = useDialog({
     active: modalOpen,
     onClose: () => {
@@ -608,6 +721,12 @@ export function InitiativeTracker({
   });
   const helpDialog = useDialog({ active: helpOpen, onClose: () => setHelpOpen(false) });
 
+  /**
+   * Pointer props for one row's grip. The grip captures the pointer, so every
+   * move and the release come back to it rather than to whatever the cursor
+   * happens to be over — which is what lets the carried row travel the whole
+   * list without the drag being dropped halfway.
+   */
   const gripProps = (index: number) => ({
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
       // Left button / touch / pen only: a right-click is not a grab.
@@ -661,45 +780,34 @@ export function InitiativeTracker({
   const emptyHint =
     'Add player characters under Players — they stay on this canvas so you can track HP between fights. Then press / to search creatures.';
 
-  return (
-    <main className="stage-canopy stage-parchment flex min-h-0 min-w-0 flex-col">
-      <div className="header-vine flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-panel/60 px-2 py-2.5 sm:px-4">
-        <div className="flex items-center gap-2.5">
-          <div className="font-mono-stats text-2xl font-bold tabular-nums text-text">
-            <span className="text-muted">R</span>
-            {combat.round}
-          </div>
-          <div className="flex flex-col leading-tight">
-            <span
-              className={`text-xs font-semibold ${
-                combat.started ? 'text-heal' : 'text-muted'
-              }`}
-            >
-              {combat.started ? 'In combat' : 'Idle'}
-            </span>
-            <span className="text-[11px] text-muted">
-              {combat.combatants.length} combatants
-              {form.showPf2eBlock && activeCombatant
-                ? ` · ▸${activeCombatant.actionsRemaining ?? 3} MAP ${activeCombatant.mapPenalty ?? 0}`
-                : ''}
-            </span>
-          </div>
-        </div>
+  const sheetFor = (c: Combatant) =>
+    adjusting && campaign ? (
+              <CombatantAdjust
+                combatant={c}
+                system={campaign.system}
+                onPatch={(patch) => updateCombatant(c.id, patch)}
+              />
+            ) : (
+              <CombatantInspect
+                combatant={c}
+                form={form}
+                liveActions={
+                  c.statBlock
+                    ? {
+                        remaining: c.actionsRemaining ?? 3,
+                        onUse: (entry, cost) =>
+                          applyCombatAction(c.id, entry, cost),
+                      }
+                    : undefined
+                }
+              />
+            );
 
-        {activeCombatant && (
-          <div className="chip max-w-[14rem] gap-1.5">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
-            <span className="truncate text-text">{activeCombatant.name}</span>
-            <span className="shrink-0 text-muted">to act</span>
-          </div>
-        )}
-
-        {/*
-          End fight lives with the round status, at the far end of the header
-          from Next: easy to find when the party runs, hard to hit by accident
-          while advancing turns.
-        */}
-        {!sharedScreen && combat.started && (
+  /*
+    End fight sits at the far end of the bar from Next: easy to find when the
+    party runs, hard to hit by accident while advancing turns.
+  */
+  const endFightButton = !sharedScreen && combat.started && (
           <button
             type="button"
             disabled={!hasCampaign}
@@ -709,9 +817,10 @@ export function InitiativeTracker({
           >
             End fight
           </button>
-        )}
+        );
 
-        <div className="flex w-full flex-wrap items-center gap-1 sm:ml-auto sm:w-auto">
+  const tools = (
+    <>
           {!sharedScreen && (
             <button
               type="button"
@@ -856,6 +965,119 @@ export function InitiativeTracker({
               )}
             </div>
           )}
+    </>
+  );
+
+  return (
+    <>
+    <main
+      className={`stage-canopy stage-parchment flex min-h-0 min-w-0 flex-col ${
+        cockpit ? 'ck-pane' : 'flex-1'
+      }`}
+    >
+      {cockpit ? (
+        <div className="ck-toolbar">
+          <div className="ck-toolbar-row">
+            <h2 className="ck-arena-title">
+              Combat tracker · {combat.combatants.length}
+              {form.showPf2eBlock && activeCombatant
+                ? ` · ${activeCombatant.actionsRemaining ?? 3} actions, MAP ${activeCombatant.mapPenalty ?? 0}`
+                : ''}
+            </h2>
+            <div className="flex flex-wrap items-center gap-1">
+              {endFightButton}
+              {tools}
+            </div>
+          </div>
+          {!sharedScreen && (
+            <div className="ck-toolbar-row">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show">
+                {FILTERS.map((f) => {
+                  const count = combat.combatants.filter((c) =>
+                    passesFilter(c, f.id),
+                  ).length;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className="ck-pill"
+                      aria-pressed={filter === f.id}
+                      disabled={f.id !== 'all' && count === 0}
+                      onClick={() => setFilter(f.id)}
+                    >
+                      {f.label} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={selectedIds.size === 0}
+                  title={
+                    selectedIds.size === 0
+                      ? 'Tick the combatants making the save first'
+                      : `Roll a save for ${selectedIds.size} selected (s)`
+                  }
+                  onClick={() => setBulkOpen(true)}
+                >
+                  Bulk save
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-accent"
+                  disabled={!hasCampaign}
+                  title="Search the bestiary (/)"
+                  onClick={() => onFocusSearch?.()}
+                >
+                  + Add combatant
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+      <div className="header-vine flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-panel/60 px-2 py-2.5 sm:px-4">
+        <div className="flex items-center gap-2.5">
+          <div className="font-mono-stats text-2xl font-bold tabular-nums text-text">
+            <span className="text-muted">R</span>
+            {combat.round}
+          </div>
+          <div className="flex flex-col leading-tight">
+            <span
+              className={`text-xs font-semibold ${
+                combat.started ? 'text-heal' : 'text-muted'
+              }`}
+            >
+              {combat.started ? 'In combat' : 'Idle'}
+            </span>
+            <span className="text-[11px] text-muted">
+              {combat.combatants.length} combatants
+              {form.showPf2eBlock && activeCombatant
+                ? ` · ▸${activeCombatant.actionsRemaining ?? 3} MAP ${activeCombatant.mapPenalty ?? 0}`
+                : ''}
+            </span>
+          </div>
+        </div>
+
+        {activeCombatant && (
+          <div className="chip max-w-[14rem] gap-1.5">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
+            <span className="truncate text-text">{activeCombatant.name}</span>
+            <span className="shrink-0 text-muted">to act</span>
+          </div>
+        )}
+
+        {/*
+          End fight lives with the round status, at the far end of the header
+          from Next: easy to find when the party runs, hard to hit by accident
+          while advancing turns.
+        */}
+        {endFightButton}
+
+        <div className="flex w-full flex-wrap items-center gap-1 sm:ml-auto sm:w-auto">
+          {tools}
 
           <span className="mx-1 h-5 w-px bg-border" aria-hidden />
 
@@ -900,6 +1122,7 @@ export function InitiativeTracker({
 
         </div>
       </div>
+      )}
 
       {!sharedScreen && <ConcentrationBanner />}
 
@@ -948,7 +1171,10 @@ export function InitiativeTracker({
 
       <div className="parchment-roll parchment-roll-top" aria-hidden />
 
-      <div ref={listRef} className="relative min-h-0 flex-1 overflow-auto">
+      <div
+        ref={listRef}
+        className="ck-arena-list relative min-h-0 flex-1 overflow-auto"
+      >
         {combat.started && combat.combatants.length > 0 && (
           <div
             className="turn-marker pointer-events-none absolute left-0 z-10 h-3 w-1 rounded-r bg-accent"
@@ -984,7 +1210,7 @@ export function InitiativeTracker({
             </div>
           </div>
         ) : (
-          combat.combatants.map((c, index) => (
+          combat.combatants.map((c, index) => passesFilter(c, filter) && (
             <div
               key={c.id}
               ref={(el) => {
@@ -993,12 +1219,19 @@ export function InitiativeTracker({
               }}
               className={`row-slot ${
                 drag.from === index ? 'row-slot-carried' : ''
-              }`}
+              } ${combat.started && index === combat.turnIndex ? 'is-spotlit' : ''}`}
               style={rowStyle(index)}
             >
+              {combat.started && index === combat.turnIndex && (
+                <span className="ck-spotlight-tag">
+                  {c.kind === 'pc' ? 'Hero spotlight' : 'Current turn'}
+                </span>
+              )}
               <CombatantRow
                 combatant={c}
-                reorderable={!sharedScreen && combat.combatants.length > 1}
+                reorderable={
+                  !sharedScreen && filter === 'all' && combat.combatants.length > 1
+                }
                 dragging={drag.from === index}
                 gripProps={gripProps(index)}
                 hue={hueHex(identityHues.get(c.id))}
@@ -1006,6 +1239,8 @@ export function InitiativeTracker({
                 active={combat.started && index === combat.turnIndex}
                 selected={selectedIds.has(c.id)}
                 focused={focusIndex === index}
+                inspected={docked && inspected?.id === c.id}
+                meta={spotlightMeta(c, campaign)}
                 form={form}
                 hideHp={
                   settings.hideHpByDefault || settings.sharedScreen || c.hidden
@@ -1027,7 +1262,10 @@ export function InitiativeTracker({
                     const to = Math.max(selectAnchorRef.current, index);
                     setSelectedIds(
                       new Set(
-                        combat.combatants.slice(from, to + 1).map((row) => row.id),
+                        combat.combatants
+                          .slice(from, to + 1)
+                          .filter((row) => passesFilter(row, filter))
+                          .map((row) => row.id),
                       ),
                     );
                     setFocusIndex(index);
@@ -1041,6 +1279,7 @@ export function InitiativeTracker({
                   }
                   setFocusIndex(index);
                   selectAnchorRef.current = index;
+                  setInspected(c.id);
                 }}
                 onToggleSelect={() => {
                   toggleSelected(c.id);
@@ -1054,10 +1293,7 @@ export function InitiativeTracker({
                 }}
                 onHeal={(n) => flashHeal(c.id, n)}
                 onTemp={(n) => setTempHp(c.id, n)}
-                onOpenStatBlock={() => {
-                  setStatBlockId(c.id);
-                  setModalOpen(true);
-                }}
+                onOpenStatBlock={() => openStats(c.id)}
                 onDeathSave={() => rollDeathSave(c.id)}
                 onRevive={() => {
                   reviveCombatant(c.id);
@@ -1134,8 +1370,7 @@ export function InitiativeTracker({
                   ? focusedId
                   : selectedCombatants[0]?.id) ?? combat.combatants[0]?.id;
               if (!id) return;
-              setStatBlockId(id);
-              setModalOpen(true);
+              openStats(id);
             }}
           >
             Stats
@@ -1148,24 +1383,8 @@ export function InitiativeTracker({
                 .map((id) => combat.combatants.find((x) => x.id === id))
                 .filter((c): c is NonNullable<typeof c> => Boolean(c));
               if (rows.length === 0) return;
-              // PCs are benched, not deleted — their sheet stays under Players.
-              const benched = rows.filter((c) => c.sourcePartyMemberId);
-              for (const c of benched) {
-                setPartyMemberBenched(c.sourcePartyMemberId!, true, {
-                  silent: true,
-                });
-              }
-              for (const c of rows) {
-                if (!c.sourcePartyMemberId) removeCombatant(c.id);
-              }
+              removeRows(rows);
               setSelectedIds(new Set());
-              if (benched.length > 0) {
-                pushToast(
-                  benched.length === 1
-                    ? `${benched[0]!.name} benched — sheet kept under Players`
-                    : `${benched.length} characters benched — sheets kept under Players`,
-                );
-              }
             }}
           >
             Remove
@@ -1233,27 +1452,7 @@ export function InitiativeTracker({
                 </button>
               </div>
             </div>
-            {adjusting && campaign ? (
-              <CombatantAdjust
-                combatant={statBlockTarget}
-                system={campaign.system}
-                onPatch={(patch) => updateCombatant(statBlockTarget.id, patch)}
-              />
-            ) : (
-              <CombatantInspect
-                combatant={statBlockTarget}
-                form={form}
-                liveActions={
-                  statBlockTarget.statBlock
-                    ? {
-                        remaining: statBlockTarget.actionsRemaining ?? 3,
-                        onUse: (entry, cost) =>
-                          applyCombatAction(statBlockTarget.id, entry, cost),
-                      }
-                    : undefined
-                }
-              />
-            )}
+            {sheetFor(statBlockTarget)}
           </div>
         </div>
       )}
@@ -1426,5 +1625,76 @@ export function InitiativeTracker({
         </Modal>
       )}
     </main>
+    {inspector && (
+      <aside className="ck-pane" aria-label="Stat block">
+        {inspector.handle}
+        <div className="ck-inspect-head">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="ck-inspect-title" title={inspected?.name}>
+              {inspected ? `Inspect: ${inspected.name}` : 'Inspect'}
+            </h2>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              title="Hide the stat block pane"
+              aria-label="Hide the stat block pane"
+              onClick={inspector.onHide}
+            >
+              »
+            </button>
+          </div>
+          {inspected && (
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                className={`btn btn-sm ${adjusting ? 'btn-on' : ''}`}
+                aria-pressed={adjusting}
+                title="Edit HP, AC, saves and initiative bonus — this fight only"
+                onClick={() => setAdjusting((on) => !on)}
+              >
+                {adjusting ? 'Done' : 'Adjust'}
+              </button>
+              {inspected.kind === 'npc' && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  title="Add a fresh copy at full HP"
+                  onClick={() =>
+                    addCombatant(duplicateCombatant(inspected, combat.combatants))
+                  }
+                >
+                  Duplicate
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-sm btn-danger"
+                title={
+                  inspected.sourcePartyMemberId
+                    ? 'Bench this character. Their sheet stays under Party'
+                    : 'Take this combatant out of the fight'
+                }
+                onClick={() => removeRows([inspected])}
+              >
+                {inspected.sourcePartyMemberId ? 'Bench' : 'Remove'}
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="ck-inspect-body">
+          {inspected ? (
+            // Keyed, so the next sheet opens at its top rather than mid-scroll.
+            <div key={inspected.id} className="ck-parchment">
+              {sheetFor(inspected)}
+            </div>
+          ) : (
+            <p className="text-sm text-muted">
+              Add a combatant to see its stat block here.
+            </p>
+          )}
+        </div>
+      </aside>
+    )}
+    </>
   );
 }

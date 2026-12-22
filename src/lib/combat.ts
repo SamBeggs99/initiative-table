@@ -3,6 +3,7 @@ import { resolveDamageExpr, rollExpression } from './dice';
 import { isBloodied, type TempHpOp } from './damage';
 import { LEGENDARY_RESISTANCE } from './parse';
 import { abilityModifier } from './statblock-derived';
+import { newId } from './uuid';
 import type { Ability, ActiveCondition, Combatant, LimitedUse } from '../types';
 import type { SystemAdapter } from '../systems/types';
 
@@ -407,6 +408,59 @@ export function hiddenHpLabel(c: Pick<Combatant, 'hp' | 'maxHp'>): string {
   if (c.hp <= c.maxHp * 0.25) return 'Badly bloodied';
   if (isBloodied(c)) return 'Bloodied';
   return 'Healthy';
+}
+
+/** The next free "Goblin B" / "Goblin 2", in whichever style the name already uses. */
+export function duplicateName(name: string, taken: string[]): string {
+  const used = new Set(taken);
+  const lettered = /^(.*\S) ([A-Z])$/.exec(name);
+  if (lettered) {
+    for (let code = 65; code <= 90; code += 1) {
+      const candidate = `${lettered[1]} ${String.fromCharCode(code)}`;
+      if (!used.has(candidate)) return candidate;
+    }
+  }
+  const base = lettered?.[1] ?? /^(.*\S) \d+$/.exec(name)?.[1] ?? name;
+  let n = 2;
+  while (used.has(`${base} ${n}`)) n += 1;
+  return `${base} ${n}`;
+}
+
+/**
+ * Another of the same creature, fresh: full HP and every resource back, on the
+ * original's initiative. It drops the roster link, because two combatants
+ * writing HP back to one NPC would overwrite each other.
+ */
+export function duplicateCombatant(c: Combatant, roster: Combatant[]): Combatant {
+  const copy = structuredClone(c);
+  return {
+    ...copy,
+    id: newId(),
+    name: duplicateName(
+      c.name,
+      roster.map((r) => r.name),
+    ),
+    sourceNpcId: undefined,
+    hp: c.maxHp,
+    tempHp: 0,
+    conditions: [],
+    concentrating: false,
+    reactionUsed: false,
+    unconscious: undefined,
+    deathSaves: { successes: 0, failures: 0 },
+    limitedUses: copy.limitedUses.map((u) => ({ ...u, used: 0 })),
+    legendaryActions: { ...copy.legendaryActions, used: 0 },
+    legendaryResistance: { ...copy.legendaryResistance, used: 0 },
+    spellSlots: Object.fromEntries(
+      Object.entries(copy.spellSlots).map(([lvl, s]) => [lvl, { ...s, used: 0 }]),
+    ),
+    ...(c.actionsRemaining != null ? { actionsRemaining: 3, mapPenalty: 0 } : {}),
+    ...(c.dying != null ? { dying: 0 } : {}),
+    ...(c.wounded != null ? { wounded: 0 } : {}),
+    ...(copy.focusPoints
+      ? { focusPoints: { ...copy.focusPoints, current: copy.focusPoints.max } }
+      : {}),
+  };
 }
 
 export { applyTempHp, concentrationDC, type TempHpOp } from './damage';

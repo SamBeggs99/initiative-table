@@ -46,6 +46,8 @@ function CombatantRowView({
   active,
   selected,
   focused,
+  inspected = false,
+  meta,
   form,
   hideHp,
   showInitiative = true,
@@ -83,6 +85,10 @@ function CombatantRowView({
   active: boolean;
   selected: boolean;
   focused: boolean;
+  /** Its sheet is the one open in the stat block pane. */
+  inspected?: boolean;
+  /** Class, level, speed and the like, shown under the name on its turn. */
+  meta?: string;
   form: StatBlockFormModel;
   hideHp: boolean;
   /** Initiative is collected at Start combat — hide the pill until then. */
@@ -153,6 +159,16 @@ function CombatantRowView({
       ? combatant.charClass?.trim()
       : combatant.statBlock?.type?.trim();
 
+  // Nothing in the lane but controls: a narrow arena can fold it until asked.
+  const laneIdle =
+    combatant.conditions.length === 0 &&
+    !combatant.reactionUsed &&
+    !combatant.concentrating &&
+    !form.showPf2eBlock &&
+    !(form.showLegendaryBlock && combatant.legendaryActions.max > 0) &&
+    !(form.showLegendaryResistance && combatant.legendaryResistance.max > 0) &&
+    !combatant.limitedUses.some((u) => u.max > 0);
+
   const submitField = (heal: boolean) => {
     const parsed = resolveHpField(dmg);
     if (!parsed) return;
@@ -172,7 +188,9 @@ function CombatantRowView({
 
   return (
     <div
-      className={`row-combat px-3 py-2 ${active ? 'row-active row-reveal' : ''} ${
+      className={`row-combat row-faction-${role} px-3 py-2 ${
+        inspected ? 'row-inspected' : ''
+      } ${active ? 'row-active row-reveal' : ''} ${
         selected ? 'row-selected row-reveal' : ''
       } ${focused && !active ? 'row-focused' : ''} ${
         deadMonster ? 'row-dead' : ''
@@ -230,7 +248,7 @@ function CombatantRowView({
             damage-type and non-lethal controls — in the lane between, which
             used to be empty. On narrow screens the lane drops to its own line.
           */}
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 md:flex-nowrap">
+          <div className="row-line flex flex-wrap items-center gap-x-2.5 gap-y-1 md:flex-nowrap">
             {showInitiative &&
               (editingInit && !sharedScreen ? (
                 <NullableNumberField
@@ -269,16 +287,20 @@ function CombatantRowView({
 
             {hue && <span className="identity-swatch" aria-hidden />}
 
-            <PortraitThumb
-              portraitId={portrait?.portraitId}
-              src={portrait?.portraitDataUrl}
-              alt=""
-              size={sharedScreen ? 'sm' : 'xs'}
-            />
+            {/* The initial shows through wherever there is no portrait. */}
+            <span className="ck-avatar" aria-hidden>
+              {combatant.name.trim().charAt(0).toUpperCase()}
+              <PortraitThumb
+                portraitId={portrait?.portraitId}
+                src={portrait?.portraitDataUrl}
+                alt=""
+              />
+            </span>
 
+            <div className={`row-who ${sharedScreen ? 'flex-1' : 'w-32 shrink-0 lg:w-44'}`}>
             <button
               type="button"
-              className={`row-name w-32 min-w-0 shrink-0 truncate text-left text-[0.95rem] lg:w-44 ${
+              className={`row-name block w-full truncate text-left text-[0.95rem] ${
                 deadMonster ? 'line-through' : ''
               }`}
               title={
@@ -295,6 +317,12 @@ function CombatantRowView({
             >
               {combatant.name}
             </button>
+            {active && meta && !sharedScreen && (
+              <span className="row-meta truncate" title={meta}>
+                {meta}
+              </span>
+            )}
+            </div>
 
             {/*
               Down is a state the DM has to be able to undo in one tap — a
@@ -350,7 +378,7 @@ function CombatantRowView({
             )}
 
             <div
-              className={`order-last flex w-full min-w-0 flex-wrap items-center gap-1.5 md:order-none md:w-auto md:flex-1 ${
+              className={`row-lane ${laneIdle ? 'row-lane-idle' : ''} order-last flex w-full min-w-0 flex-wrap items-center gap-1.5 md:order-none md:w-auto md:flex-1 ${
                 deadMonster ? 'pointer-events-none opacity-60' : ''
               }`}
               // Its controls keep their clicks; the empty lane still selects the row.
@@ -512,10 +540,22 @@ function CombatantRowView({
             )}
 
             {!sharedScreen && (
-              <label
-                className={`shrink-0 ${deadMonster ? 'pointer-events-none opacity-60' : ''}`}
+              <div
+                className={`hp-stepper shrink-0 ${
+                  deadMonster ? 'pointer-events-none opacity-60' : ''
+                }`}
                 onClick={(e) => e.stopPropagation()}
               >
+                <button
+                  type="button"
+                  className="hp-step"
+                  disabled={deadMonster || !dmg.trim()}
+                  aria-label={`Apply damage to ${combatant.name}`}
+                  title="Apply as damage (Enter)"
+                  onClick={() => submitField(false)}
+                >
+                  {active ? 'Damage' : '−'}
+                </button>
                 <input
                   ref={(el) => {
                     damageInputRef?.(el);
@@ -537,11 +577,21 @@ function CombatantRowView({
                   aria-label={`Damage ${combatant.name}`}
                   title="12 or -12 = damage (temp first). +12 or h12 = heal, capped at max HP. *5 = add temp. t8 = replace temp. Dice: 2d6+3. Type: 12 fire"
                 />
-              </label>
+                <button
+                  type="button"
+                  className="hp-step hp-step-heal"
+                  disabled={deadMonster || !dmg.trim()}
+                  aria-label={`Heal ${combatant.name}`}
+                  title="Apply as healing (Shift+Enter)"
+                  onClick={() => submitField(true)}
+                >
+                  {active ? 'Heal' : '+'}
+                </button>
+              </div>
             )}
 
             <div
-              className={`row-dim flex items-center gap-2 ${
+              className={`row-hpblock row-dim flex items-center gap-2 ${
                 sharedScreen
                   ? 'min-w-[10rem] flex-1 sm:max-w-xs'
                   : 'min-w-[9rem] flex-1 md:w-48 md:flex-none md:shrink-0 lg:w-56'

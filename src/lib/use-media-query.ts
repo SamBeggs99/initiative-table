@@ -25,3 +25,6 @@ export function useMediaQuery(query: string): boolean {
 
 /** Below Tailwind's `md`, i.e. where the three-column layout stops fitting. */
 export const NARROW_QUERY = '(max-width: 767px)';
+
+/** Wide enough for the dock, the tracker and a stat block side by side. */
+export const INSPECTOR_QUERY = '(min-width: 1200px)';

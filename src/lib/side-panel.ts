@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /**
- * The right-hand panel (trackers and session log) is reference, not the
- * work: some sessions want the log wide open, most want it out of the way.
- * Its width, whether it is folded away, and whether the log section is shown
- * are the DM's to set, and they persist on this device between sessions.
+ * The panes either side of the tracker are reference, not the work: some
+ * sessions want them wide open, some want them out of the way. Their widths,
+ * whether each is folded away, and which log section shows are the DM's to
+ * set, and they persist on this device between sessions.
  */
 export interface SidePanelPrefs {
-  /** Right panel: trackers and session log. */
+  /** Right pane: the stat block. */
   width: number;
   collapsed: boolean;
-  /** Whether the bottom section (scratchpad or log) is unfolded. */
+  /** Whether the scratchpad / log section of the Trackers tab is unfolded. */
   logOpen: boolean;
   /** Which tab the bottom section shows. */
   bottomTab: 'scratch' | 'log';
-  /** Left panel: the campaign roster. */
+  /** Left pane: the DM dock. */
   leftWidth: number;
   leftCollapsed: boolean;
 }
@@ -22,11 +22,11 @@ export interface SidePanelPrefs {
 export const SIDE_PANEL_MIN = 200;
 export const SIDE_PANEL_MAX = 560;
 export const SIDE_PANEL_DEFAULT: SidePanelPrefs = {
-  width: 288,
+  width: 365,
   collapsed: false,
   logOpen: true,
   bottomTab: 'scratch',
-  leftWidth: 288,
+  leftWidth: 305,
   leftCollapsed: false,
 };
 
@@ -41,7 +41,9 @@ export function shouldSnapClosed(rawWidth: number): boolean {
   return rawWidth < SIDE_PANEL_MIN - SIDE_PANEL_SNAP;
 }
 
-const STORAGE_KEY = 'dmmt.sidePanel';
+// Renamed with the cockpit layout: widths saved for the old panels, which held
+// different things, would open the new ones at the wrong size.
+const STORAGE_KEY = 'dmmt.cockpitPanes';
 
 export function clampSidePanelWidth(width: number): number {
   if (!Number.isFinite(width)) return SIDE_PANEL_DEFAULT.width;

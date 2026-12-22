@@ -867,7 +867,12 @@ function MemberDetail({
   );
 }
 
-export function PartyPanel() {
+export function PartyPanel({
+  startImport = false,
+}: {
+  /** Open straight into the character import for this campaign's system. */
+  startImport?: boolean;
+} = {}) {
   const campaign = useStore((s) =>
     s.campaigns.find((c) => c.id === s.activeCampaignId) ?? null,
   );
@@ -885,7 +890,9 @@ export function PartyPanel() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheetEdit, setSheetEdit] = useState<PartyMember | null>(null);
   const [levelUpId, setLevelUpId] = useState<string | null>(null);
-  const [importKind, setImportKind] = useState<'ddb' | 'pathbuilder' | null>(null);
+  const [importKind, setImportKind] = useState<'ddb' | 'pathbuilder' | null>(
+    startImport ? (campaign?.system === 'pf2e' ? 'pathbuilder' : 'ddb') : null,
+  );
   const [pendingDelete, setPendingDelete] = useState(false);
   const [restOpen, setRestOpen] = useState(false);
   const restRef = useRef<HTMLDivElement>(null);

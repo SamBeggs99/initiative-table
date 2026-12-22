@@ -35,7 +35,7 @@ describe('side panel prefs', () => {
   it('reads the left panel independently of the right', () => {
     expect(
       parseSidePanelPrefs('{"leftWidth":100,"leftCollapsed":true}'),
-    ).toMatchObject({ leftWidth: SIDE_PANEL_MIN, leftCollapsed: true, width: 288 });
+    ).toMatchObject({ leftWidth: SIDE_PANEL_MIN, leftCollapsed: true, width: SIDE_PANEL_DEFAULT.width });
   });
 
   it('snaps closed only when dragged well past the minimum', () => {

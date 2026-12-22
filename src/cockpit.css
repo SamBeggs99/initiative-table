@@ -1,0 +1,868 @@
+/*
+ * The DM cockpit: a command bar, three panes and a dice footer.
+ *
+ * Loaded after index.css and deliberately unlayered, so it wins over the
+ * component layer there without touching it. Night takes the cockpit's own
+ * teal-and-gold palette by re-pointing the shared colour tokens, which is why
+ * every existing panel and dialog follows along. Day keeps its paper palette
+ * and gets the same layout. Phones (no .ck-shell) keep their own layout.
+ */
+:root {
+  --ck-gold: #8a5a2b;
+  --ck-gold-bright: #7a4c20;
+  --ck-gold-dim: rgba(138, 90, 43, 0.26);
+  --ck-gold-border: rgba(138, 90, 43, 0.45);
+  --ck-on-gold: #fff9f0;
+  --ck-gold-fill: linear-gradient(180deg, #9c6a37, #8a5a2b);
+  --ck-shell-bg: var(--color-surface);
+  --ck-bar-bg: linear-gradient(180deg, var(--color-panel), var(--color-panel-2));
+  --ck-spot-bg: radial-gradient(circle at 18% 35%, rgba(169, 124, 60, 0.24), var(--color-panel) 68%);
+  --ck-player-bg: linear-gradient(90deg, rgba(70, 112, 138, 0.2), rgba(70, 112, 138, 0.06));
+  --ck-player-border: rgba(70, 112, 138, 0.4);
+  --ck-npc-bg: linear-gradient(90deg, rgba(79, 122, 69, 0.18), rgba(79, 122, 69, 0.05));
+  --ck-npc-border: rgba(79, 122, 69, 0.38);
+  --ck-monster-bg: linear-gradient(90deg, rgba(166, 61, 42, 0.16), rgba(166, 61, 42, 0.05));
+  --ck-monster-border: rgba(166, 61, 42, 0.34);
+  --ck-hazard-bg: linear-gradient(90deg, rgba(148, 103, 19, 0.22), rgba(148, 103, 19, 0.07));
+  --ck-hazard-border: rgba(148, 103, 19, 0.45);
+}
+
+html[data-theme='night'] {
+  --color-surface: #0b1413;
+  --color-panel: #111f1d;
+  --color-panel-2: #162724;
+  --color-panel-3: #1d322e;
+  --color-border: #2c413a;
+  --color-border-strong: #5d6b55;
+  --color-muted: #95a8a1;
+  --color-text: #ebf0ec;
+  --color-accent: #c8a258;
+  --color-accent-2: #e5c37b;
+
+  --ck-gold: #c8a258;
+  --ck-gold-bright: #e5c37b;
+  --ck-gold-dim: rgba(200, 162, 88, 0.28);
+  --ck-gold-border: rgba(200, 162, 88, 0.48);
+  --ck-on-gold: #19130a;
+  --ck-gold-fill: linear-gradient(180deg, #e2c077, #b99145);
+  --ck-shell-bg: radial-gradient(circle at 50% 0%, #192d29 0%, #0b1413 72%);
+  --ck-bar-bg: linear-gradient(180deg, #132320, #0d1816);
+  --ck-spot-bg: radial-gradient(circle at 18% 35%, rgba(200, 162, 88, 0.22), rgba(22, 35, 31, 0.95) 68%);
+  --ck-player-bg: linear-gradient(90deg, rgba(25, 62, 84, 0.62), rgba(16, 33, 41, 0.5));
+  --ck-player-border: rgba(78, 158, 204, 0.38);
+  --ck-npc-bg: linear-gradient(90deg, rgba(34, 74, 50, 0.6), rgba(18, 38, 30, 0.5));
+  --ck-npc-border: rgba(92, 184, 122, 0.34);
+  --ck-monster-bg: linear-gradient(90deg, rgba(84, 26, 30, 0.65), rgba(34, 18, 20, 0.52));
+  --ck-monster-border: rgba(196, 76, 76, 0.4);
+  --ck-hazard-bg: linear-gradient(90deg, rgba(118, 66, 16, 0.62), rgba(42, 27, 14, 0.5));
+  --ck-hazard-border: rgba(230, 152, 53, 0.5);
+}
+
+/* Gold is light at night, so what sits on it has to be dark. */
+html[data-theme='night'] :is(.btn-primary, .init-pill-active) {
+  color: var(--ck-on-gold);
+}
+
+/* ---------- Shell ---------- */
+.ck-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ck-shell-bg);
+}
+
+.ck-workspace {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  gap: 12px;
+  padding: 12px 14px;
+  grid-template-columns: var(--left-w) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.ck-workspace.has-inspector {
+  grid-template-columns: var(--left-w) minmax(0, 1fr) var(--right-w);
+}
+
+.ck-workspace.is-shared {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ck-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--ck-gold-dim);
+  border-radius: 10px;
+  background: var(--color-panel);
+}
+
+.ck-pane.ck-rail {
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+}
+
+/* ---------- Command bar ---------- */
+.ck-topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-height: 84px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--ck-gold-border);
+  background: var(--ck-bar-bg);
+}
+
+.ck-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ck-crest {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border: 1.5px solid var(--ck-gold);
+  border-radius: 50%;
+  background: var(--color-panel-2);
+  box-shadow: 0 0 14px var(--ck-gold-dim);
+  color: var(--ck-gold-bright);
+  font-family: var(--font-mono-stats);
+  font-weight: 700;
+}
+
+.ck-campaign {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: transparent;
+  color: var(--ck-gold-bright);
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.ck-campaign option {
+  background: var(--color-panel);
+  color: var(--color-text);
+  font-family: var(--font-sans-ui);
+  font-size: 0.875rem;
+}
+
+.ck-breadcrumb {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 10px;
+  border: 1px solid var(--ck-gold-dim);
+  border-radius: 999px;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+}
+
+.ck-console {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 20px;
+  border-inline: 1px solid var(--ck-gold-dim);
+}
+
+.ck-console-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ck-round {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1.5px solid var(--ck-gold);
+  border-radius: 50%;
+  background: var(--color-panel);
+  line-height: 1;
+}
+
+.ck-round span {
+  color: var(--ck-gold-bright);
+  font-size: 0.5rem;
+  letter-spacing: 0.06em;
+}
+
+.ck-round strong {
+  font-family: var(--font-mono-stats);
+  font-size: 0.95rem;
+}
+
+.ck-turn-label {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+}
+
+.ck-pips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 14px;
+}
+
+.ck-pip {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--ck-gold-border);
+  border-radius: 50%;
+}
+
+.ck-pip.is-done {
+  border-color: var(--ck-gold);
+  background: var(--ck-gold);
+}
+
+.ck-pip.is-active {
+  border-color: var(--color-text);
+  background: var(--ck-gold-bright);
+  box-shadow: 0 0 8px var(--ck-gold-bright);
+  transform: scale(1.25);
+}
+
+.ck-shell .btn-primary {
+  border-color: var(--ck-gold);
+  background: var(--ck-gold-fill);
+  color: var(--ck-on-gold);
+  font-weight: 700;
+}
+
+.ck-shell .btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.ck-utilities {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ck-search {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: min(280px, 100%);
+  padding: 4px 12px;
+  border: 1px solid var(--ck-gold-dim);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ck-search:hover {
+  border-color: var(--ck-gold);
+  color: var(--color-text);
+}
+
+.ck-utility-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 1099.98px) {
+  .ck-crest,
+  .ck-wide-only {
+    display: none;
+  }
+
+  .ck-topbar {
+    gap: 10px;
+    padding-inline: 10px;
+  }
+
+  .ck-console {
+    padding-inline: 10px;
+  }
+}
+
+/* ---------- Left dock ---------- */
+.ck-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--ck-gold-dim);
+  background: var(--color-surface);
+}
+
+.ck-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 2px 5px;
+  border-bottom: 2px solid transparent;
+  color: var(--color-muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ck-tab:hover {
+  color: var(--color-text);
+}
+
+.ck-tab[aria-selected='true'] {
+  border-bottom-color: var(--ck-gold-bright);
+  background: color-mix(in srgb, var(--ck-gold) 12%, transparent);
+  color: var(--ck-gold-bright);
+}
+
+.ck-tab-icon {
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+
+.ck-mini-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-panel-2);
+  text-align: left;
+}
+
+button.ck-mini-card {
+  cursor: pointer;
+}
+
+button.ck-mini-card:hover {
+  border-color: var(--ck-gold);
+}
+
+/* ---------- Arena ---------- */
+.ck-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ck-gold-dim);
+  z-index: 20;
+}
+
+.ck-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+}
+
+.ck-arena-title {
+  color: var(--color-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ck-pill {
+  padding: 3px 10px;
+  border: 1px solid var(--ck-gold-dim);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.73rem;
+  cursor: pointer;
+}
+
+.ck-pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ck-pill[aria-pressed='true'] {
+  border-color: var(--ck-gold);
+  background: color-mix(in srgb, var(--ck-gold) 20%, transparent);
+  color: var(--ck-gold-bright);
+}
+
+/* The cockpit is panels and gold, not foliage and scrolls. */
+.ck-shell .stage-parchment {
+  background-color: var(--color-panel);
+  background-image: none;
+  box-shadow: none;
+}
+
+.ck-shell .stage-canopy::before,
+.ck-shell .stage-canopy::after,
+.ck-shell .parchment-roll,
+.ck-shell .turn-marker {
+  display: none;
+}
+
+.ck-shell .ck-arena-list {
+  container: arena / inline-size;
+  padding: 6px 12px 12px;
+}
+
+/* Padding, not margin or gap: the drag maths measures each slot's own box. */
+.ck-shell .row-slot {
+  padding-block: 3px;
+}
+
+.ck-shell .row-slot.is-spotlit {
+  padding-top: 16px;
+  padding-bottom: 6px;
+}
+
+.ck-spotlight-tag {
+  display: none;
+}
+
+.ck-shell .ck-spotlight-tag {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  z-index: 3;
+  display: block;
+  padding: 2px 14px;
+  border-radius: 4px;
+  background: var(--ck-gold-fill);
+  color: var(--ck-on-gold);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transform: translateX(-50%);
+}
+
+.ck-shell .row-combat {
+  border: 1px solid var(--row-line);
+  border-radius: 8px;
+  background: var(--row-bg);
+}
+
+.ck-shell .row-combat::after {
+  display: none;
+}
+
+.ck-shell .row-faction-pc {
+  --row-bg: var(--ck-player-bg);
+  --row-line: var(--ck-player-border);
+}
+
+.ck-shell .row-faction-npc {
+  --row-bg: var(--ck-npc-bg);
+  --row-line: var(--ck-npc-border);
+}
+
+.ck-shell .row-faction-monster {
+  --row-bg: var(--ck-monster-bg);
+  --row-line: var(--ck-monster-border);
+}
+
+.ck-shell .row-faction-lair {
+  --row-bg: var(--ck-hazard-bg);
+  --row-line: var(--ck-hazard-border);
+}
+
+.ck-shell .row-dead {
+  --row-bg: var(--color-panel-2);
+  --row-line: var(--color-border);
+}
+
+.ck-shell .row-combat:hover {
+  border-color: var(--ck-gold-border);
+}
+
+.ck-shell .row-selected {
+  outline: 2px dashed var(--color-damage);
+  outline-offset: -3px;
+}
+
+.ck-shell .row-inspected:not(.row-active) {
+  box-shadow: 0 0 0 1.5px var(--ck-gold-bright);
+}
+
+.ck-shell .row-dragging {
+  background: var(--color-panel-2);
+}
+
+.row-who {
+  min-width: 0;
+}
+
+.row-meta,
+.hp-step {
+  display: none;
+}
+
+.ck-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--ck-gold-dim);
+  border-radius: 50%;
+  background: var(--color-panel-2);
+  color: var(--color-muted);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.ck-avatar .portrait-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 50%;
+}
+
+:root[data-shared='true'] .ck-avatar {
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.2rem;
+}
+
+/*
+ * The damage field is the control used most, so on the desktop it is always
+ * on screen, with a minus and plus either side for the mouse.
+ */
+.ck-shell .row-quiet {
+  opacity: 1;
+}
+
+.ck-shell .hp-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--ck-gold-dim);
+  border-radius: 6px;
+  background: var(--color-surface);
+}
+
+.ck-shell .hp-stepper .field-tape {
+  width: 3.6rem;
+  border-bottom: 0;
+  text-align: center;
+}
+
+.ck-shell .hp-stepper:focus-within {
+  border-color: var(--ck-gold-bright);
+}
+
+.ck-shell .hp-step {
+  display: block;
+  padding: 2px 8px;
+  color: var(--color-damage);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ck-shell .hp-step-heal {
+  color: var(--color-heal);
+}
+
+.ck-shell .hp-step:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ck-shell:not(.is-shared-shell) .row-combat:not(.row-active) .row-hpblock {
+  flex: 0 0 7rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 0;
+  width: 7rem;
+}
+
+.ck-shell:not(.is-shared-shell) .row-combat:not(.row-active) .row-hpblock > * {
+  flex: none;
+  width: 100%;
+}
+
+/* A narrow arena gives state its own line rather than crushing the name. */
+@container arena (max-width: 900px) {
+  .ck-shell:not(.is-shared-shell) .row-line {
+    flex-wrap: wrap;
+  }
+
+  .ck-shell:not(.is-shared-shell) .row-who {
+    flex: 1 1 6rem;
+    width: auto;
+  }
+
+  .ck-shell:not(.is-shared-shell) .row-lane {
+    order: 99;
+    flex: 1 0 100%;
+  }
+
+  /*
+   * A line with no state on it folds away. Clicking or ticking the row brings
+   * its controls back; hover does not, or rows would jump under the cursor.
+   */
+  .ck-shell .row-combat:not(.row-active, .row-focused, .row-selected) .row-lane-idle {
+    display: none;
+  }
+}
+
+/* A lair action has no armour or hit points to show. */
+.ck-shell .row-faction-lair :is(.vital-pair, .hp-stepper, .row-hpblock) {
+  display: none;
+}
+
+/* Toasts clear the footer, where the Next button lives. */
+.ck-shell .toast-host {
+  bottom: 60px;
+}
+
+/* ---------- Spotlight: whoever holds the turn ---------- */
+.ck-shell .row-active,
+.ck-shell .row-active:hover {
+  padding: 16px 16px 12px;
+  border: 1.5px solid var(--ck-gold);
+  background: var(--ck-spot-bg);
+  box-shadow:
+    0 8px 22px -6px rgba(0, 0, 0, 0.4),
+    inset 0 0 22px var(--ck-gold-dim);
+}
+
+.ck-shell:not(.is-shared-shell) .row-active .row-line {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+
+.ck-shell .row-active .init-pill {
+  min-width: 46px;
+  min-height: 50px;
+  font-size: 1.25rem;
+}
+
+.ck-shell .row-active .ck-avatar {
+  width: 68px;
+  height: 68px;
+  border: 2.5px solid var(--ck-gold-bright);
+  box-shadow: 0 0 18px var(--ck-gold-dim);
+  color: var(--ck-gold-bright);
+  font-size: 1.7rem;
+}
+
+.ck-shell:not(.is-shared-shell) .row-active .row-who {
+  flex: 1 1 10rem;
+  width: auto;
+}
+
+.ck-shell:not(.is-shared-shell) .row-active .row-name {
+  font-size: 1.3rem;
+}
+
+.ck-shell .row-active .row-meta {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.78rem;
+}
+
+.ck-shell .row-active .vital-pair {
+  font-size: 0.9rem;
+}
+
+.ck-shell:not(.is-shared-shell) .row-active .row-hpblock {
+  order: 97;
+  flex: 1 1 14rem;
+}
+
+.ck-shell .row-active .row-hp {
+  width: auto;
+  font-size: 1rem;
+}
+
+.ck-shell .row-active .hp-track {
+  height: 0.7rem;
+}
+
+.ck-shell:not(.is-shared-shell) .row-active .hp-stepper {
+  order: 98;
+}
+
+.ck-shell .row-active .hp-stepper .field-tape {
+  width: 6rem;
+}
+
+.ck-shell:not(.is-shared-shell) .row-active .row-lane {
+  order: 99;
+  flex: 1 0 100%;
+}
+
+/* ---------- Inspector ---------- */
+.ck-inspect-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ck-gold-dim);
+}
+
+.ck-inspect-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ck-gold-bright);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ck-inspect-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+/*
+ * Parchment in both themes. Re-pointing the tokens here turns the existing
+ * stat block, party card and NPC card into ink on vellum with no changes to
+ * any of them. Every colour below clears 4.5:1 on the sheet.
+ */
+.ck-parchment {
+  color-scheme: light;
+  --color-surface: #f8f1e2;
+  --color-panel: #f2e8d5;
+  --color-panel-2: #e7dbc3;
+  --color-panel-3: #dccdae;
+  --color-border: #cbb99a;
+  --color-border-strong: #b59b6d;
+  --color-muted: #5f4e3b;
+  --color-text: #241b12;
+  --color-accent: #7a3b1c;
+  --color-damage: #97301f;
+  --color-heal: #26633f;
+  --color-condition: #345b73;
+  --color-amber: #74500f;
+
+  padding: 4px;
+  border: 1px solid #b59b6d;
+  border-radius: 8px;
+  background: var(--color-panel);
+  box-shadow: inset 0 0 28px rgba(136, 102, 55, 0.16);
+  color: var(--color-text);
+}
+
+.ck-parchment .stat-sheet {
+  height: auto;
+  overflow: visible;
+  background: transparent;
+}
+
+/* ---------- Footer ---------- */
+.ck-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-top: 1px solid var(--ck-gold-border);
+  background: var(--ck-bar-bg);
+  font-size: 0.78rem;
+}
+
+.ck-footer-log {
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.ck-footer-log:hover {
+  color: var(--color-text);
+}
+
+.ck-dice {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ck-die {
+  padding: 3px 8px;
+  border: 1px solid var(--ck-gold-dim);
+  border-radius: 5px;
+  background: var(--color-panel-2);
+  color: var(--ck-gold-bright);
+  font-family: var(--font-mono-stats);
+  font-size: 0.73rem;
+  cursor: pointer;
+}
+
+.ck-die:hover {
+  border-color: var(--ck-gold-bright);
+}
+
+.ck-last-roll {
+  min-width: 6.5rem;
+  margin-left: 6px;
+  color: var(--ck-gold-bright);
+  font-family: var(--font-mono-stats);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A clicked row shows its controls, rather than reserving a blank line for them. */
+.ck-shell .row-focused .row-affordance {
+  visibility: visible;
+  opacity: 1;
+}
+
+.ck-shell .row-focused .row-tools {
+  display: flex;
+}
+
+/* Nothing can be typed into a dead creature's field; Revive needs the room. */
+.ck-shell .row-dead .hp-stepper {
+  display: none;
+}
+
+/* Stat sheets bring their own padding; the Adjust form does not. */
+.ck-parchment > :not(.stat-sheet) {
+  padding: 10px 12px;
+}

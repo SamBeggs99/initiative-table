@@ -3,6 +3,8 @@ import {
   combatantRole,
   applyResistance,
   damageAfterSave,
+  duplicateCombatant,
+  duplicateName,
   fillMissingInitiatives,
   foldLegendaryResistance,
   hpBarTone,
@@ -503,5 +505,40 @@ describe('foldLegendaryResistance on damaged saves', () => {
     });
     expect(folded.legendaryResistance).toEqual({ max: 0, used: 0 });
     expect(folded.limitedUses).toEqual([]);
+  });
+});
+
+describe('duplicating a combatant', () => {
+  it('takes the next free name in the style already in use', () => {
+    expect(duplicateName('Goblin A', ['Goblin A', 'Goblin B'])).toBe('Goblin C');
+    expect(duplicateName('Ogre', ['Ogre'])).toBe('Ogre 2');
+    expect(duplicateName('Ogre 2', ['Ogre', 'Ogre 2'])).toBe('Ogre 3');
+  });
+
+  it('comes in fresh, on the same initiative, without the roster link', () => {
+    const hurt = {
+      ...createCombatant({ name: 'Ogre', kind: 'npc', sourceNpcId: 'n1' }),
+      initiative: 12,
+      hp: 0,
+      maxHp: 59,
+      tempHp: 4,
+      conditions: [{ name: 'Prone' }],
+      limitedUses: [{ name: 'Roar', max: 1, used: 1 }],
+      legendaryActions: { max: 3, used: 2 },
+    };
+    const copy = duplicateCombatant(hurt, [hurt]);
+    expect(copy.id).not.toBe(hurt.id);
+    expect(copy).toMatchObject({
+      name: 'Ogre 2',
+      initiative: 12,
+      hp: 59,
+      tempHp: 0,
+      conditions: [],
+      sourceNpcId: undefined,
+      legendaryActions: { max: 3, used: 0 },
+    });
+    expect(copy.limitedUses[0]!.used).toBe(0);
+    // The original is untouched.
+    expect(hurt.limitedUses[0]!.used).toBe(1);
   });
 });

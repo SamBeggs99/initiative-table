@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Download, FilePlus2, Pin, Trash2 } from 'lucide-react';
 import {
   blankSessionNote,
   patchSessionNote,
@@ -35,14 +36,6 @@ export function NotesPanel() {
           : notes;
     return sortSessionNotes(base);
   }, [notes, filter, sessionNumber]);
-
-  // Keep selection inside the visible list so filter changes don't leave the
-  // editor pointed at a note the list is no longer showing.
-  useEffect(() => {
-    if (selectedId && !visible.some((n) => n.id === selectedId)) {
-      setSelectedId(visible[0]?.id ?? null);
-    }
-  }, [visible, selectedId]);
 
   const selected =
     (selectedId ? visible.find((n) => n.id === selectedId) : null) ??
@@ -112,6 +105,7 @@ export function NotesPanel() {
 
       <div className="mb-2 flex flex-wrap gap-1">
         <button type="button" className="btn btn-sm btn-accent" onClick={createNote}>
+          <FilePlus2 size={12} aria-hidden />
           New note
         </button>
         <button
@@ -120,7 +114,8 @@ export function NotesPanel() {
           disabled={notes.length === 0}
           onClick={exportNotes}
         >
-          Export.md
+          <Download size={12} aria-hidden />
+          Export .md
         </button>
       </div>
 
@@ -135,22 +130,20 @@ export function NotesPanel() {
             <li key={n.id}>
               <button
                 type="button"
-                className={`flex w-full items-center gap-1.5 rounded px-1.5 py-1.5 text-left ${
+                className={`flex w-full items-center gap-1.5 rounded-md border px-2 py-1.5 text-left transition-colors ${
                   selected?.id === n.id
-                    ? 'bg-accent/10 text-text'
-                    : 'text-muted hover:bg-panel-2 hover:text-text'
+                    ? 'border-accent/45 bg-accent/10 text-text'
+                    : 'border-transparent text-muted hover:border-border hover:bg-panel-2 hover:text-text'
                 }`}
                 onClick={() => setSelectedId(n.id)}
               >
                 {n.pinned && (
-                  <span className="text-accent" aria-label="Pinned" title="Pinned">
-                    ★
-                  </span>
+                  <Pin size={11} className="shrink-0 text-accent" aria-label="Pinned" />
                 )}
                 <span className="min-w-0 flex-1 truncate font-medium">
                   {n.title.trim() || `Session ${n.sessionNumber}`}
                 </span>
-                <span className="shrink-0 font-mono-stats opacity-70">
+                <span className="shrink-0 font-mono-stats text-[10px] opacity-70">
                   S{n.sessionNumber}
                 </span>
               </button>
@@ -162,7 +155,7 @@ export function NotesPanel() {
       {selected && (
         <div className="flex min-h-0 flex-1 flex-col space-y-1.5">
           <input
-            className="field w-full py-1.5 text-sm"
+            className="field w-full py-1.5 text-sm font-medium"
             value={selected.title}
             onChange={(e) =>
               upsertSessionNote(patchSessionNote(selected, { title: e.target.value }))
@@ -178,7 +171,7 @@ export function NotesPanel() {
             }
             aria-label="Note body"
           />
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1 pt-0.5">
             <button
               type="button"
               className={`btn btn-sm ${selected.pinned ? 'btn-accent' : ''}`}
@@ -188,13 +181,15 @@ export function NotesPanel() {
                 )
               }
             >
-              {selected.pinned ? 'Unpin' : 'Pin important'}
+              <Pin size={11} aria-hidden />
+              {selected.pinned ? 'Unpin' : 'Pin note'}
             </button>
             <button
               type="button"
               className="btn btn-sm btn-danger"
               onClick={() => setPendingDelete(selected)}
             >
+              <Trash2 size={11} aria-hidden />
               Delete
             </button>
           </div>

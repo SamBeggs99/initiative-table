@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { formatModifier } from '../../lib/statblock-derived';
 import {
   canonicalSkillName,
@@ -18,12 +18,14 @@ export function SkillListEditor({
   skills: Record<string, number>;
   onChange: (skills: Record<string, number>) => void;
 }) {
+  const [prevProps, setPrevProps] = useState({ skills, system });
   const [rows, setRows] = useState(() => skillEntries(skills, system));
   const [custom, setCustom] = useState('');
 
-  useEffect(() => {
+  if (prevProps.skills !== skills || prevProps.system !== system) {
+    setPrevProps({ skills, system });
     setRows(skillEntries(skills, system));
-  }, [skills, system]);
+  }
 
   const catalog = skillCatalog(system);
   const used = new Set(rows.map((r) => r.name.trim().toLowerCase()).filter(Boolean));

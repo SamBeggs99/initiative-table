@@ -49,7 +49,10 @@ export function CreatureSpellPicker({
   const system = block.system;
   const value = block.spellRefs;
   const [query, setQuery] = useState('');
-  const [hits, setHits] = useState<Spell[]>([]);
+  const [hitsState, setHitsState] = useState<{
+    key: string;
+    items: Spell[];
+  }>({ key: '', items: [] });
   const [ready, setReady] = useState(false);
   const [matching, setMatching] = useState(false);
   const [matchNote, setMatchNote] = useState<string | null>(null);
@@ -70,13 +73,17 @@ export function CreatureSpellPicker({
     };
   }, []);
 
+  const searchKey = ready && query.trim() ? `${system}:${campaignId ?? ''}:${query.trim()}` : '';
+  const attachedIds = new Set((value ?? []).map((r) => r.id));
+  const hits =
+    searchKey && hitsState.key === searchKey
+      ? hitsState.items.filter((s) => !attachedIds.has(s.id))
+      : [];
+
   useEffect(() => {
     if (!ready) return;
     const q = query.trim();
-    if (!q) {
-      setHits([]);
-      return;
-    }
+    if (!q || !searchKey) return;
     let cancelled = false;
     const handle = window.setTimeout(async () => {
       const found = await searchSpells({
@@ -86,19 +93,20 @@ export function CreatureSpellPicker({
       });
       if (!cancelled) {
         const attached = new Set((value ?? []).map((r) => r.id));
-        setHits(
-          found
+        setHitsState({
+          key: searchKey,
+          items: found
             .map((r) => r.spell)
             .filter((s) => !attached.has(s.id))
             .slice(0, 8),
-        );
+        });
       }
     }, 120);
     return () => {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query, system, campaignId, ready, value]);
+  }, [query, system, campaignId, ready, value, searchKey]);
 
   const patchCasting = (next: {
     ability?: Ability | '';
@@ -117,7 +125,7 @@ export function CreatureSpellPicker({
       spellcasting: block.spellcasting,
     });
     setQuery('');
-    setHits([]);
+    setHitsState({ key: '', items: [] });
     setMatchNote(null);
   };
 

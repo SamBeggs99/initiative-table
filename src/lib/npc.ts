@@ -1,5 +1,7 @@
 import { fuzzyScore } from './palette/fuzzy';
 import { open5eToStatBlock, type Open5eMonster } from './bestiary/normalize-open5e';
+import { sanitizePortraitDataUrl } from './portrait';
+import { safeJsonParse } from './safe-json';
 import { parseStatBlockText } from './statblock-import';
 import type { NpcRecord, StatBlock } from '../types';
 
@@ -167,14 +169,13 @@ export type NpcImportResult =
 
 /** Accept our NpcRecord / StatBlock export or Open5e-shaped JSON. */
 export function importNpcJson(raw: string): NpcImportResult {
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    return { ok: false, error: 'Invalid JSON' };
+  const parsed = safeJsonParse(raw);
+  if (!parsed.ok) {
+    return { ok: false, error: parsed.error };
   }
+  const data = parsed.value;
 
-  if (!data || typeof data !== 'object') {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
     return { ok: false, error: 'JSON must be an object' };
   }
 
@@ -187,7 +188,11 @@ export function importNpcJson(raw: string): NpcImportResult {
     const kind = obj.kind === 'character' ? 'character' : 'statted';
     let statBlock: StatBlock | undefined;
     if (obj.statBlock && typeof obj.statBlock === 'object') {
-      statBlock = obj.statBlock as StatBlock;
+      const rawBlock = obj.statBlock as StatBlock;
+      statBlock = {
+        ...rawBlock,
+        portraitDataUrl: sanitizePortraitDataUrl(rawBlock.portraitDataUrl),
+      };
     } else if (kind === 'statted') {
       warnings.push('statted NPC missing statBlock');
     }
@@ -216,15 +221,18 @@ export function importNpcJson(raw: string): NpcImportResult {
         tags: Array.isArray(obj.tags) ? obj.tags.map(String) : [],
         notes: typeof obj.notes === 'string' ? obj.notes : '',
         writeBackHp: obj.writeBackHp !== false && kind === 'statted',
-        portraitDataUrl:
-          typeof obj.portraitDataUrl === 'string' ? obj.portraitDataUrl : undefined,
+        portraitDataUrl: sanitizePortraitDataUrl(obj.portraitDataUrl),
       },
     };
   }
 
   // Bare StatBlock (our export)
   if (typeof obj.name === 'string' && typeof obj.hpAvg === 'number' && obj.abilities) {
-    const block = obj as unknown as StatBlock;
+    const rawBlock = obj as unknown as StatBlock;
+    const block: StatBlock = {
+      ...rawBlock,
+      portraitDataUrl: sanitizePortraitDataUrl(rawBlock.portraitDataUrl),
+    };
     return {
       ok: true,
       warnings: [],

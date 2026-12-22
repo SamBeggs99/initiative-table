@@ -1,10 +1,10 @@
 import { hpBarTone } from '../../lib/combat';
 import type { Combatant } from '../../types';
 
-const TONE_GRADIENT: Record<string, string> = {
-  green: 'linear-gradient(90deg, #10b981, #34d399)',
-  amber: 'linear-gradient(90deg, #d97706, #fbbf24)',
-  red: 'linear-gradient(90deg, #e11d48, #ff5d6c)',
+const TONE_FILL: Record<string, string> = {
+  green: 'linear-gradient(90deg, color-mix(in srgb, var(--color-heal) 82%, black), var(--color-heal))',
+  amber: 'linear-gradient(90deg, color-mix(in srgb, var(--color-amber) 82%, black), var(--color-amber))',
+  red: 'linear-gradient(90deg, color-mix(in srgb, var(--color-damage) 82%, black), var(--color-damage))',
 };
 
 export function HpBar({ combatant }: { combatant: Combatant }) {
@@ -24,14 +24,12 @@ export function HpBar({ combatant }: { combatant: Combatant }) {
         className="hp-fill"
         style={{
           width: `${pct}%`,
-          background: TONE_GRADIENT[tone] ?? 'var(--color-border)',
-          boxShadow:
-            pct > 0 ? '0 0 8px -1px color-mix(in srgb, currentColor 60%, transparent)' : undefined,
+          background: TONE_FILL[tone] ?? 'var(--color-border)',
         }}
       />
       {tempPct > 0 && (
         <div
-          className="hp-fill bg-accent/60"
+          className="hp-fill bg-accent/80"
           style={{ width: `${tempPct}%` }}
         />
       )}

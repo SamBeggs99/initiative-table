@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Cloud, CloudAlert, CloudOff, RefreshCw } from 'lucide-react';
 import {
   getCloudStatus,
   subscribeCloudStatus,
@@ -35,8 +36,7 @@ function agoLabel(at: number | null): string {
 }
 
 /**
- * Cloud save health, in the header where the DM can see it without asking.
- * A failing push used to be a `console.warn` and nothing else.
+ * Cloud save health in the header — quiet when healthy, clickable to retry on error.
  */
 export function CloudStatusPill() {
   const [state, setState] = useState<CloudStatusState>(getCloudStatus);
@@ -46,6 +46,7 @@ export function CloudStatusPill() {
   if (state.status === 'disabled') return null;
 
   const failing = state.status === 'error' || state.status === 'offline';
+  const busy = state.status === 'syncing' || state.status === 'saving';
   const label = LABEL[state.status];
   const title = failing
     ? `${state.error ?? 'Cloud save is failing'} — last cloud save ${agoLabel(
@@ -53,24 +54,32 @@ export function CloudStatusPill() {
       )}. Your table is still saved on this device. Click to retry.`
     : `Last cloud save ${agoLabel(state.lastOkAt)}`;
 
+  const Icon =
+    state.status === 'error'
+      ? CloudAlert
+      : state.status === 'offline'
+        ? CloudOff
+        : busy
+          ? RefreshCw
+          : Cloud;
+
   return (
     <button
       type="button"
-      className={`chip shrink-0 gap-1.5 text-[11px] ${TONE[state.status]} ${
-        failing ? 'border-damage/50' : ''
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+        TONE[state.status]
+      } ${
+        failing
+          ? 'cursor-pointer border-damage/50 bg-damage/10 hover:bg-damage/15'
+          : 'border-transparent bg-transparent'
       }`}
       title={title}
       onClick={failing ? () => flushCloudNow() : undefined}
       aria-live="polite"
     >
-      <span
-        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-          failing
-            ? 'bg-damage'
-            : state.status === 'saved'
-              ? 'bg-heal'
-              : 'bg-muted animate-pulse'
-        }`}
+      <Icon
+        size={13}
+        className={busy ? 'animate-spin' : undefined}
         aria-hidden
       />
       <span className="hidden sm:inline">{label}</span>

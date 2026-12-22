@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useStore } from '../store';
 
 export function ToastHost() {
@@ -11,24 +12,18 @@ export function ToastHost() {
       {toasts.map((t) => (
         <div
           key={t.id}
-          className="toast-in card pointer-events-auto border-accent/40 px-3 py-2.5 text-sm shadow-2xl"
+          className="toast-in card pointer-events-auto border-accent/40 px-3.5 py-2.5 text-xs shadow-2xl"
           role="status"
         >
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex min-w-0 items-start gap-2">
-              <span
-                className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
-                aria-hidden
-              />
-              <p className="min-w-0 text-text">{t.message}</p>
-            </div>
+          <div className="flex items-start justify-between gap-2.5">
+            <p className="min-w-0 leading-relaxed text-text">{t.message}</p>
             <button
               type="button"
-              className="shrink-0 text-muted transition-colors hover:text-text"
+              className="mt-0.5 shrink-0 rounded p-0.5 text-muted transition-colors hover:bg-panel-2 hover:text-text"
               onClick={() => dismissToast(t.id)}
               aria-label="Dismiss"
             >
-              ×
+              <X size={13} aria-hidden />
             </button>
           </div>
         </div>

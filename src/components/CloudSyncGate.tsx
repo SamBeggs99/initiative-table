@@ -15,26 +15,30 @@ import { migrateInlinePortraits } from '../lib/portrait-migrate';
 export function CloudSyncGate({ children }: { children: ReactNode }) {
   const { configured, session } = useCloudAuth();
   const userId = session?.user.id;
-  const [ready, setReady] = useState(!configured || !userId);
-  const [conflict, setConflict] = useState<CloudConflict | null>(null);
+  const syncKey = configured && userId ? userId : null;
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  const [conflictState, setConflictState] = useState<{
+    key: string | null;
+    conflict: CloudConflict | null;
+  }>({ key: null, conflict: null });
+
+  const ready = !syncKey || settledKey === syncKey;
+  const conflict =
+    syncKey && conflictState.key === syncKey ? conflictState.conflict : null;
 
   useEffect(() => {
-    if (!configured || !userId) {
+    if (!syncKey) {
       stopCloudSync();
-      setConflict(null);
-      setReady(true);
       return;
     }
     let cancelled = false;
-    setReady(false);
-    setConflict(null);
     void (async () => {
       try {
         const result = await startCloudSync();
         if (cancelled) return;
         const pushToast = useStore.getState().pushToast;
         if (result.kind === 'conflict') {
-          setConflict(result.conflict);
+          setConflictState({ key: syncKey, conflict: result.conflict });
         } else if (
           result.kind === 'uploaded' &&
           useStore.getState().campaigns.length > 0
@@ -62,13 +66,13 @@ export function CloudSyncGate({ children }: { children: ReactNode }) {
           err instanceof Error ? err.message : err,
         );
       } finally {
-        if (!cancelled) setReady(true);
+        if (!cancelled) setSettledKey(syncKey);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [configured, userId]);
+  }, [syncKey]);
 
   /*
    * A push refused mid-session — another device saved while this one sat open
@@ -76,9 +80,18 @@ export function CloudSyncGate({ children }: { children: ReactNode }) {
    * push would only show as a red pill while the DM kept editing a copy that
    * can no longer reach the cloud.
    */
-  useEffect(() => onCloudConflict(setConflict), []);
+  useEffect(
+    () =>
+      onCloudConflict((next) =>
+        setConflictState({ key: syncKey, conflict: next }),
+      ),
+    [syncKey],
+  );
 
-  const onResolved = useCallback(() => setConflict(null), []);
+  const onResolved = useCallback(
+    () => setConflictState({ key: null, conflict: null }),
+    [],
+  );
 
   if (!ready) {
     return (

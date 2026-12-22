@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Modal } from './Modal';
 import { NullableNumberField } from './NumberField';
 import type { ConditionDef } from '../../systems/types';
@@ -24,11 +24,13 @@ export function PromptDialog({
   onCancel: () => void;
 }) {
   const [value, setValue] = useState(defaultValue);
+  const [prevDefault, setPrevDefault] = useState(defaultValue);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
 
-  useEffect(() => {
+  if (prevDefault !== defaultValue) {
+    setPrevDefault(defaultValue);
     setValue(defaultValue);
-  }, [defaultValue]);
+  }
 
   const submit = () => onSubmit(value);
 

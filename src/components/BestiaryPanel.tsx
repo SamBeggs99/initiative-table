@@ -1,4 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Copy,
+  Image as ImageIcon,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  Upload,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { lazyRetry } from '../lib/lazy-retry';
 /** The panel renders this many rows; passing it down lets the search stop early. */
 /** Wait this long after the last keystroke before searching. */
@@ -34,6 +46,7 @@ import { StatBlockPreview } from './statblock/StatBlockPreview';
 import { creatureCatalogLine } from '../lib/creature-format';
 import { NpcQuickEditor } from './NpcPanel';
 import { PortraitField, PortraitThumb } from './ui/Portrait';
+import { autoAssignPortraitId } from '../lib/portrait-bank';
 import { Modal } from './ui/Modal';
 import { NumberField } from './ui/NumberField';
 
@@ -71,7 +84,7 @@ export function BestiaryPanel() {
   } | null>(null);
   const [npcDraft, setNpcDraft] = useState<NpcRecord | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [bestiaryReady, setBestiaryReady] = useState(false);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [portraitOpen, setPortraitOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [addDraft, setAddDraft] = useState<StatBlock | null>(null);
@@ -80,6 +93,8 @@ export function BestiaryPanel() {
   const adapter = campaign ? getSystemAdapter(campaign.system) : null;
   const campaignId = campaign?.id;
   const system = campaign?.system;
+  const readyKey = campaignId && system ? `${campaignId}:${system}:${refreshKey}` : null;
+  const bestiaryReady = readyKey !== null && loadedKey === readyKey;
 
   /*
    * Effects below read these through refs on purpose. The seed effect runs per
@@ -87,10 +102,13 @@ export function BestiaryPanel() {
    * the box says now, not what it said when seeding began.
    */
   const queryRef = useRef(query);
-  queryRef.current = query;
   /** The system on screen now, so a sync that outlives a campaign switch can tell. */
   const systemRef = useRef(system);
-  systemRef.current = system;
+
+  useEffect(() => {
+    queryRef.current = query;
+    systemRef.current = system;
+  }, [query, system]);
 
   const refreshStats = async () => {
     if (!campaign) return;
@@ -114,11 +132,10 @@ export function BestiaryPanel() {
   };
 
   useEffect(() => {
+    if (!campaignId || !system || !readyKey) return;
     let cancelled = false;
-    setBestiaryReady(false);
     (async () => {
       try {
-        if (!campaignId || !system || cancelled) return;
         const searchNow = () =>
           searchCreatures({
             system,
@@ -136,7 +153,7 @@ export function BestiaryPanel() {
           setStats(nextStats);
           setResults(found);
           setSelectedId((id) => id ?? found[0]?.creature.id ?? null);
-          setBestiaryReady(true);
+          setLoadedKey(readyKey);
         }
         await seed;
         if (cancelled || system !== 'dnd5e') return;
@@ -151,21 +168,17 @@ export function BestiaryPanel() {
       } catch (err) {
         if (!cancelled) {
           setSyncMsg(err instanceof Error ? err.message : 'Could not open bestiary');
-          setBestiaryReady(true);
+          setLoadedKey(readyKey);
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [campaignId, system, refreshKey]);
+  }, [campaignId, system, readyKey]);
 
   useEffect(() => {
-    if (!campaignId || !system) {
-      setResults([]);
-      return;
-    }
-    if (!bestiaryReady) return;
+    if (!campaignId || !system || !bestiaryReady) return;
     let cancelled = false;
     const handle = window.setTimeout(async () => {
       const found = await searchCreatures({
@@ -185,9 +198,15 @@ export function BestiaryPanel() {
     };
   }, [campaignId, system, query, bestiaryReady]);
 
+  const visibleResults = useMemo(
+    () => (campaignId && system ? results : []),
+    [campaignId, system, results],
+  );
+
   const selected = useMemo(
-    () => results.find((r) => r.creature.id === selectedId) ?? results[0],
-    [results, selectedId],
+    () =>
+      visibleResults.find((r) => r.creature.id === selectedId) ?? visibleResults[0],
+    [visibleResults, selectedId],
   );
 
   useEffect(() => {
@@ -225,7 +244,9 @@ export function BestiaryPanel() {
 
   // The auto-sync effect calls the latest runSync without re-running on it.
   const runSyncRef = useRef(runSync);
-  runSyncRef.current = runSync;
+  useEffect(() => {
+    runSyncRef.current = runSync;
+  });
 
   useEffect(() => {
     if (!bestiaryReady || !adapter?.bestiary.syncEnabled) return;
@@ -267,23 +288,25 @@ export function BestiaryPanel() {
   const catalogCount = (stats?.totalVisible ?? 0).toLocaleString();
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-1 text-xs text-muted">
-        <p className="min-w-0 flex-1">
+        <p className="min-w-0 flex-1 truncate">
           {adapter.bestiary.syncEnabled ? (
             <>
-              <span className="text-text">{catalogCount}</span>
+              <span className="font-mono-stats font-semibold tabular-nums text-text">
+                {catalogCount}
+              </span>
               {stats?.lastSyncedAt
                 ? ` · ${formatSyncedAt(stats.lastSyncedAt)}`
                 : busy
-                  ? ' · fetching catalog'
+                  ? ' · fetching'
                   : campaign.system === 'pf2e'
                     ? ' · Monster Core'
-                    : ' · bundled SRD'}
+                    : ' · SRD'}
               {stats && stats.retired > 0 ? ` · ${stats.retired} retired` : ''}
             </>
           ) : (
-            'PF2e: homebrew and paste only'
+            'PF2e: homebrew & paste'
           )}
         </p>
         {adapter.bestiary.syncEnabled && (
@@ -291,9 +314,11 @@ export function BestiaryPanel() {
             type="button"
             disabled={busy}
             className="btn btn-sm btn-ghost"
+            title="Sync creature catalog"
             onClick={() => void runSync()}
           >
-            {busy ? 'Syncing…' : 'Sync'}
+            <RefreshCw size={12} className={busy ? 'animate-spin' : undefined} aria-hidden />
+            <span>{busy ? 'Syncing' : 'Sync'}</span>
           </button>
         )}
         <button
@@ -301,6 +326,7 @@ export function BestiaryPanel() {
           className="btn btn-sm btn-ghost"
           onClick={() => setEditor({ mode: 'new' })}
         >
+          <Plus size={12} aria-hidden />
           New
         </button>
         <button
@@ -308,6 +334,7 @@ export function BestiaryPanel() {
           className="btn btn-sm btn-ghost"
           onClick={() => setEditor({ mode: 'import' })}
         >
+          <Upload size={12} aria-hidden />
           Import
         </button>
       </div>
@@ -320,12 +347,17 @@ export function BestiaryPanel() {
         </p>
       )}
 
-      <div className="flex items-center gap-1">
-        <label className="min-w-0 flex-1">
+      <div className="flex items-center gap-1.5">
+        <label className="relative min-w-0 flex-1">
           <span className="sr-only">Search creatures</span>
+          <Search
+            size={13}
+            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted"
+            aria-hidden
+          />
           <input
-            className="field w-full text-sm"
-            placeholder="Search, then Enter or +Combat"
+            className="field w-full pr-7 pl-8 text-xs"
+            placeholder="Search creatures…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -336,13 +368,23 @@ export function BestiaryPanel() {
             }}
             id="bestiary-search"
           />
+          {query && (
+            <button
+              type="button"
+              className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-0.5 text-muted hover:text-text"
+              aria-label="Clear search"
+              onClick={() => setQuery('')}
+            >
+              <X size={12} aria-hidden />
+            </button>
+          )}
         </label>
-        <label className="flex shrink-0 items-center gap-1 text-xs text-muted">
-          Qty
+        <label className="flex shrink-0 items-center gap-1 text-[11px] text-muted" title="Quantity to add">
+          <span>×</span>
           <NumberField
             min={1}
             max={12}
-            className="field w-12 py-0.5 font-mono-stats tabular-nums"
+            className="field w-11 py-1 text-center font-mono-stats text-xs tabular-nums"
             value={quantity}
             onChange={(n) =>
               setQuantity(Math.min(12, Math.max(1, n || 1)))
@@ -354,9 +396,9 @@ export function BestiaryPanel() {
       <ul className="min-h-0 flex-1 space-y-0.5 overflow-auto text-sm">
         {!bestiaryReady ? (
           <li className="text-muted">Loading creatures…</li>
-        ) : results.length === 0 && busy ? (
+        ) : visibleResults.length === 0 && busy ? (
           <li className="text-muted">{syncMsg ?? 'Fetching catalog…'}</li>
-        ) : results.length === 0 ? (
+        ) : visibleResults.length === 0 ? (
           <li className="space-y-2 py-2 text-xs leading-relaxed text-muted">
             {!adapter.bestiary.syncEnabled ? (
               <p>
@@ -401,13 +443,13 @@ export function BestiaryPanel() {
             </div>
           </li>
         ) : (
-          results.map((r) => (
+          visibleResults.map((r) => (
             <li key={r.creature.id} className="flex items-center gap-1">
               <button
                 type="button"
-                className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors ${
+                className={`flex min-w-0 flex-1 items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${
                   selected?.creature.id === r.creature.id
-                    ? 'border-accent/50 bg-accent/10 text-text'
+                    ? 'border-accent/45 bg-accent/10 text-text'
                     : 'border-transparent text-text hover:border-border hover:bg-panel-2'
                 }`}
                 onClick={() => {
@@ -424,17 +466,34 @@ export function BestiaryPanel() {
                 }}
               >
                 <PortraitThumb
-                  portraitId={r.creature.portraitId}
+                  portraitId={
+                    r.creature.portraitId ??
+                    (!r.creature.portraitDataUrl
+                      ? autoAssignPortraitId({
+                          name: r.creature.name,
+                          type: r.creature.type,
+                          kind: 'monster',
+                        })
+                      : undefined)
+                  }
                   src={r.creature.portraitDataUrl}
                   alt=""
                   size="xs"
                 />
-                <span className="name-identity min-w-0 flex-1 truncate">
-                  {r.creature.name}
+                <span className="min-w-0 flex-1">
+                  <span className="name-identity block truncate text-[13px] font-medium">
+                    {r.creature.name}
+                  </span>
+                  <span className="block truncate text-[10px] text-muted">
+                    {creatureCatalogLine(
+                      r.creature,
+                      adapter.statBlockForm.showPf2eBlock,
+                    )}
+                    {r.badge === 'Homebrew' || r.badge === 'This campaign'
+                      ? ' · Homebrew'
+                      : ''}
+                  </span>
                 </span>
-                {(r.badge === 'Homebrew' || r.badge === 'This campaign') && (
-                  <span className="badge-soft badge-condition shrink-0">HB</span>
-                )}
               </button>
               <button
                 type="button"
@@ -443,7 +502,8 @@ export function BestiaryPanel() {
                 title={`Add ${quantity} to combat`}
                 onClick={() => addCreature(r.creature, quantity)}
               >
-                +Combat
+                <Plus size={12} aria-hidden />
+                <span>Add</span>
               </button>
             </li>
           ))
@@ -451,15 +511,17 @@ export function BestiaryPanel() {
       </ul>
 
       {selected && (
-        <div className="space-y-2 border-t border-border pt-2">
+        <div className="space-y-2 border-t border-border pt-2.5">
           <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               className="min-w-0 flex-1 text-left"
               onClick={() => setSheetOpen(true)}
             >
-              <p className="name-identity truncate text-sm">{selected.creature.name}</p>
-              <p className="truncate text-[11px] text-text">
+              <p className="name-identity truncate text-xs font-semibold text-text">
+                {selected.creature.name}
+              </p>
+              <p className="truncate text-[10px] text-muted">
                 {creatureCatalogLine(
                   selected.creature,
                   adapter.statBlockForm.showPf2eBlock,
@@ -472,40 +534,49 @@ export function BestiaryPanel() {
               title="Roll or type hit points, saves and initiative bonus before adding"
               onClick={() => openAddDialog(selected.creature)}
             >
-              Add…
-            </button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={toNpc}>
-              To NPC
+              <SlidersHorizontal size={11} aria-hidden />
+              Custom
             </button>
             <button
               type="button"
               className="btn btn-sm btn-ghost"
+              title="Copy to NPC roster"
+              onClick={toNpc}
+            >
+              <UserPlus size={12} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              title="Clone as homebrew"
               disabled={!selected}
               onClick={() => {
                 setSheetOpen(false);
                 setEditor({ mode: 'clone', initial: selected.creature });
               }}
             >
-              Clone
+              <Copy size={12} aria-hidden />
             </button>
             {selected.creature.origin === 'homebrew' && (
               <button
                 type="button"
                 className="btn btn-sm btn-on"
+                title="Edit homebrew creature"
                 onClick={() => {
                   setSheetOpen(false);
                   setEditor({ mode: 'edit', initial: selected.creature });
                 }}
               >
-                Edit
+                <Pencil size={12} aria-hidden />
               </button>
             )}
             <button
               type="button"
               className={`btn btn-sm ${portraitOpen ? 'btn-on' : 'btn-ghost'}`}
+              title="Set portrait"
               onClick={() => setPortraitOpen((open) => !open)}
             >
-              Portrait
+              <ImageIcon size={12} aria-hidden />
             </button>
           </div>
           {portraitOpen && (
@@ -514,6 +585,11 @@ export function BestiaryPanel() {
               label={`Portrait · ${selected.creature.name}`}
               value={selected.creature.portraitDataUrl}
               portraitId={selected.creature.portraitId}
+              autoHint={{
+                name: selected.creature.name,
+                type: selected.creature.type,
+                kind: 'monster',
+              }}
               onChange={(portraitId) => {
                 void (async () => {
                   const saved = await setCreaturePortrait(
@@ -538,19 +614,13 @@ export function BestiaryPanel() {
             <>
               <button
                 type="button"
-                className="btn btn-sm btn-accent"
-                onClick={() => openAddDialog(selected.creature)}
-              >
-                Add…
-              </button>
-              <button
-                type="button"
                 className="btn btn-sm btn-ghost"
                 onClick={() => {
                   setSheetOpen(false);
                   toNpc();
                 }}
               >
+                <UserPlus size={12} aria-hidden />
                 To NPC
               </button>
               <button
@@ -561,6 +631,7 @@ export function BestiaryPanel() {
                   setEditor({ mode: 'clone', initial: selected.creature });
                 }}
               >
+                <Copy size={12} aria-hidden />
                 Clone
               </button>
               {selected.creature.origin === 'homebrew' && (
@@ -572,15 +643,25 @@ export function BestiaryPanel() {
                     setEditor({ mode: 'edit', initial: selected.creature });
                   }}
                 >
+                  <Pencil size={12} aria-hidden />
                   Edit
                 </button>
               )}
               <button
                 type="button"
-                className="btn btn-sm btn-accent"
+                className="btn btn-sm"
+                onClick={() => openAddDialog(selected.creature)}
+              >
+                <SlidersHorizontal size={12} aria-hidden />
+                Custom add…
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
                 onClick={() => addCreature(selected.creature, quantity)}
               >
-                +Combat
+                <Plus size={12} aria-hidden />
+                Add to combat
               </button>
             </>
           }

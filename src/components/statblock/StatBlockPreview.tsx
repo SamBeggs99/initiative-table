@@ -1,3 +1,4 @@
+import { Dices } from 'lucide-react';
 import {
   ABILITY_LABELS,
   abilityBonusOf,
@@ -24,6 +25,7 @@ import { formatRoutine, multiattackRoutine } from '../../lib/multiattack';
 import { AbilityBonusNudge } from './AbilityBonusNudge';
 import { DefenseTraitRow } from './DefenseTraitChips';
 import { CreatureSpellList } from './CreatureSpellList';
+import { autoAssignPortraitId } from '../../lib/portrait-bank';
 import { PortraitThumb } from '../ui/Portrait';
 
 function EntryBlock({
@@ -50,11 +52,11 @@ function EntryBlock({
 }) {
   if (entries.length === 0) return null;
   return (
-    <div className="mt-3">
-      <h4 className="border-b border-border text-xs font-semibold uppercase tracking-wider text-accent">
+    <div className="mt-3.5">
+      <h4 className="mm-section-head border-b border-border pb-0.5 font-display text-[13px] font-semibold tracking-wide text-accent">
         {title}
       </h4>
-      <ul className="mt-1 space-y-2 text-sm">
+      <ul className="mt-1.5 space-y-2 text-sm leading-snug">
         {entries.map((e) => {
           const cost = showActionCosts
             ? resolveActionCost(actionCosts, e.name)
@@ -124,20 +126,21 @@ function EntryBlock({
                 {canUse && (
                   <button
                     type="button"
-                    className="btn btn-sm btn-text ml-2 align-middle"
+                    className="btn btn-sm btn-accent ml-2 inline-flex align-middle py-0.5 text-[11px]"
                     disabled={tooExpensive}
                     title={
                       tooExpensive
                         ? `Need ${spend} actions (${live.remaining} left)`
                         : showActionCosts
                           ? `Spend ${actionCostLabel(cost)}${dmg ? ` · roll ${dmg}` : ''}`
-                          : dmg
-                            ? `Roll ${dmg} (applies to selection)`
+                          : offense || dmg || routine
+                            ? `Roll ${offense ? `${offense} ` : ''}${dmg || (routine ? formatRoutine(routine) : '')}`
                             : 'Use'
                     }
                     onClick={() => live.onUse(e, cost)}
                   >
-                    Use
+                    <Dices size={11} aria-hidden />
+                    <span>{offense || dmg || routine ? 'Roll' : 'Use'}</span>
                   </button>
                 )}
               </div>
@@ -176,11 +179,20 @@ export function StatBlockPreview({
     <article className="stat-sheet h-full overflow-auto p-3 text-sm">
       <header className="flex items-start gap-3">
         <PortraitThumb
-          portraitId={block.portraitId}
+          portraitId={
+            block.portraitId ??
+            (!block.portraitDataUrl
+              ? autoAssignPortraitId({
+                  name: block.name,
+                  type: block.type,
+                  kind: 'monster',
+                })
+              : undefined)
+          }
           src={block.portraitDataUrl}
           alt=""
           size="lg"
-          className="h-14 w-14 shrink-0"
+          className="h-16 w-16 shrink-0 rounded-lg border border-accent/45 shadow-md"
         />
         <div className="min-w-0">
           {!hideTitle && (
@@ -204,23 +216,25 @@ export function StatBlockPreview({
         </div>
       </header>
 
-      <dl className="mt-2 space-y-0.5 font-mono-stats text-xs tabular-nums">
+      <div className="mm-rule my-2" aria-hidden />
+
+      <dl className="space-y-0.5 font-mono-stats text-xs tabular-nums">
         <div>
-          <span className="text-muted">Armor Class </span>
+          <span className="mm-label font-semibold text-muted">Armor Class </span>
           <span className="text-text">
             {block.ac}
             {block.acDesc ? ` (${block.acDesc})` : ''}
           </span>
         </div>
         <div>
-          <span className="text-muted">Hit Points </span>
+          <span className="mm-label font-semibold text-muted">Hit Points </span>
           <span className="text-text">
             {block.hpAvg}
             {block.hitDice ? ` (${block.hitDice})` : ''}
           </span>
         </div>
         <div>
-          <span className="text-muted">Speed </span>
+          <span className="mm-label font-semibold text-muted">Speed </span>
           <span className="text-text">
             {Object.entries(block.speed)
               .map(([k, v]) => (k === 'walk' ? `${v} ft.` : `${k} ${v} ft.`))
@@ -229,12 +243,14 @@ export function StatBlockPreview({
         </div>
       </dl>
 
-      <div className="mt-2 grid grid-cols-6 gap-1 border-y border-border py-2 text-center font-mono-stats text-[11px] tabular-nums">
+      <div className="mm-rule my-2" aria-hidden />
+
+      <div className="grid grid-cols-6 gap-1 py-1.5 text-center font-mono-stats text-[11px] tabular-nums">
         {(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((ab) => {
           const bonus = abilityBonusOf(block.abilityBonuses, ab);
           return (
             <div key={ab}>
-              <div className="text-muted">{ABILITY_LABELS[ab]}</div>
+              <div className="mm-label font-bold text-muted">{ABILITY_LABELS[ab]}</div>
               <div className="text-text">
                 {formatAbility(abs[ab], form.abilityStyle, bonus)}
               </div>
@@ -249,7 +265,9 @@ export function StatBlockPreview({
         })}
       </div>
 
-      <dl className="mt-2 space-y-0.5 text-xs">
+      <div className="mm-rule my-2" aria-hidden />
+
+      <dl className="space-y-0.5 text-xs">
         {Object.keys(block.saves).length > 0 && (
           <div>
             <span className="text-muted">Saving Throws </span>

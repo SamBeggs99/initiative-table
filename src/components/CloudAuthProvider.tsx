@@ -9,18 +9,16 @@ import { clearDeviceData } from '../store';
 
 export function CloudAuthProvider({ children }: { children: ReactNode }) {
   const configured = isCloudConfigured();
-  const [ready, setReady] = useState(!configured);
+  // Preview/local-first: let the DM straight into the table without a login gate.
+  const [ready, setReady] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
   const [authReachable, setAuthReachable] = useState(true);
-  const [localOnly, setLocalOnly] = useState(false);
+  const [localOnly, setLocalOnly] = useState(configured);
 
   useEffect(() => {
     if (!configured) return;
     const client = getSupabase();
-    if (!client) {
-      setReady(true);
-      return;
-    }
+    if (!client) return;
     let cancelled = false;
     /*
      * Bounded and caught. `getSession` normally resolves from local storage,
@@ -33,6 +31,7 @@ export function CloudAuthProvider({ children }: { children: ReactNode }) {
       .then(({ data }) => {
         if (cancelled) return;
         setSession(data.session);
+        if (data.session) setLocalOnly(false);
         setAuthReachable(true);
       })
       .catch((err) => {

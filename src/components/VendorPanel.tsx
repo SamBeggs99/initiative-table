@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Plus, Search, Store, X } from 'lucide-react';
 import { lazyRetry } from '../lib/lazy-retry';
 import { LazyOverlay } from './ui/LazyOverlay';
 import { PromptDialog } from './ui/AskDialog';
@@ -55,30 +56,50 @@ export function VendorPanel() {
   );
 
   return (
-    <div className="flex min-h-0 flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2.5">
       <div className="flex flex-wrap gap-1">
-        <button type="button" className="btn" onClick={() => setNaming(true)}>
+        <button
+          type="button"
+          className="btn btn-sm btn-accent"
+          onClick={() => setNaming(true)}
+        >
+          <Plus size={12} aria-hidden />
           New shop
         </button>
       </div>
 
       {(campaign.vendors ?? []).length > 0 && (
-        <label className="block">
+        <label className="relative block">
           <span className="sr-only">Search shops</span>
+          <Search
+            size={13}
+            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted"
+            aria-hidden
+          />
           <input
-            className="w-full rounded border border-border bg-panel-2 px-2 py-1.5 text-sm text-text"
+            className="field w-full pr-7 pl-8 text-xs"
             placeholder="Search shops, trades, wares…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          {query && (
+            <button
+              type="button"
+              className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-0.5 text-muted hover:text-text"
+              aria-label="Clear search"
+              onClick={() => setQuery('')}
+            >
+              <X size={12} aria-hidden />
+            </button>
+          )}
         </label>
       )}
 
       <ul className="max-h-56 min-h-0 space-y-0.5 overflow-auto text-sm">
         {vendors.length === 0 ? (
-          <li className="text-muted">
+          <li className="rounded border border-dashed border-border p-3 text-xs text-muted">
             {(campaign.vendors ?? []).length === 0
-              ? 'No shops yet — add the smith, the apothecary, the fence. Each keeps its own wares, what is left on the shelf, and what the party has spent there.'
+              ? 'No shops yet — add the smith, apothecary, or fence to track stock and party spend.'
               : 'No matches.'}
           </li>
         ) : (
@@ -89,30 +110,31 @@ export function VendorPanel() {
               <li key={vendor.id}>
                 <button
                   type="button"
-                  className="w-full rounded px-1 py-1 text-left hover:bg-panel-2"
+                  className="w-full rounded-md border border-transparent px-2 py-1.5 text-left transition-colors hover:border-border hover:bg-panel-2"
                   onClick={() => setOpenId(vendor.id)}
                 >
-                  <div className="flex items-baseline gap-2">
-                    <span className="truncate font-medium text-text">
+                  <div className="flex items-center gap-1.5">
+                    <Store size={13} className="shrink-0 text-accent/80" aria-hidden />
+                    <span className="truncate text-[13px] font-medium text-text">
                       {vendor.name || 'Unnamed shop'}
                     </span>
                     {vendor.priceModifier !== 1 && (
-                      <span className="shrink-0 rounded bg-border/50 px-1 text-[10px] text-muted">
+                      <span className="ml-auto shrink-0 font-mono-stats text-[10px] text-accent">
                         {modifierLabel(vendor.priceModifier)}
                       </span>
                     )}
                   </div>
-                  <div className="truncate text-[11px] text-muted">
+                  <div className="mt-0.5 truncate text-[10px] text-muted">
                     {[vendor.trade, vendor.location].filter(Boolean).join(' · ') ||
                       'No trade set'}
                     {' · '}
                     {vendor.stock.length}{' '}
-                    {vendor.stock.length === 1 ? 'line' : 'lines'}
+                    {vendor.stock.length === 1 ? 'item' : 'items'}
                     {shelf.countedLines > 0 &&
-                      ` · ${formatCoins(shelf.valueCp, currency)} on the shelf`}
+                      ` · ${formatCoins(shelf.valueCp, currency)}`}
                   </div>
                   {spent.spentCp + spent.earnedCp > 0 && (
-                    <div className="font-mono-stats text-[11px] tabular-nums text-muted">
+                    <div className="mt-0.5 font-mono-stats text-[10px] tabular-nums text-muted">
                       {spent.spentCp > 0 && (
                         <span className="text-accent">
                           −{formatCoins(spent.spentCp, currency)}

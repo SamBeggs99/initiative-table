@@ -198,4 +198,24 @@ describe('payload round trip', () => {
     expect(await applyPortraitPayload(null)).toBe(0);
     expect(await applyPortraitPayload('nope')).toBe(0);
   });
+
+  it('rejects disallowed MIME types, bank:* ids, and oversized entries', async () => {
+    const validB64 = btoa('raster-bytes');
+    const oversizedB64 = 'A'.repeat(400_000);
+    const written = await applyPortraitPayload([
+      { id: 'sha256-svg', b64: btoa('<svg onload=alert(1)>'), type: 'image/svg+xml' },
+      { id: 'sha256-html', b64: btoa('<script>alert(1)</script>'), type: 'text/html' },
+      { id: 'bank:goblin', b64: validB64, type: 'image/jpeg' },
+      { id: 'sha256-huge', b64: oversizedB64, type: 'image/jpeg' },
+      { id: 'sha256-valid', b64: validB64, type: 'image/png' },
+    ]);
+    expect(written).toBe(1);
+    expect(await bestiaryDb.portraits.get('sha256-svg')).toBeUndefined();
+    expect(await bestiaryDb.portraits.get('sha256-html')).toBeUndefined();
+    expect(await bestiaryDb.portraits.get('bank:goblin')).toBeUndefined();
+    expect(await bestiaryDb.portraits.get('sha256-huge')).toBeUndefined();
+    expect((await bestiaryDb.portraits.get('sha256-valid'))?.blob.type).toBe(
+      'image/png',
+    );
+  });
 });

@@ -1,4 +1,6 @@
 import { bestiaryDb } from '../bestiary/db';
+import { ALLOWED_PORTRAIT_TYPES, PORTRAIT_MAX_BYTES } from '../portrait';
+import { isBankPortraitId } from '../portrait-bank';
 import { resetPortraitUrlCache } from '../portrait-store';
 import { useStore } from '../../store';
 
@@ -72,7 +74,7 @@ async function collectPortraitIds(
 ): Promise<Set<string>> {
   const ids = new Set<string>();
   const add = (id: string | undefined) => {
-    if (id) ids.add(id);
+    if (id && !isBankPortraitId(id)) ids.add(id);
   };
 
   for (const campaign of useStore.getState().campaigns) {
@@ -134,9 +136,16 @@ export async function buildPortraitPayload(): Promise<CloudPortrait[]> {
   return out;
 }
 
+/** Per-portrait ceiling for synced portraits pulled from the cloud. */
+const MAX_PULLED_PORTRAIT_BYTES = PORTRAIT_MAX_BYTES * 2;
+const MAX_PULLED_PORTRAIT_B64_CHARS = Math.ceil((MAX_PULLED_PORTRAIT_BYTES * 4) / 3) + 16;
+
 /**
  * Write pulled portraits into the local store. Additive: a local portrait the
  * cloud has not seen is left alone, because it may be mid-upload.
+ *
+ * Enforces an image MIME allowlist, rejects `bank:*` ids so synced records
+ * cannot shadow built-in headshots, and caps per-portrait size.
  */
 export async function applyPortraitPayload(
   payload: unknown,
@@ -146,11 +155,22 @@ export async function applyPortraitPayload(
   for (const entry of payload) {
     const row = entry as Partial<CloudPortrait>;
     if (typeof row?.id !== 'string' || typeof row.b64 !== 'string') continue;
-    if (await bestiaryDb.portraits.get(row.id)) continue;
+    const id = row.id.trim();
+    if (!id || isBankPortraitId(id)) continue;
+    if (row.b64.length > MAX_PULLED_PORTRAIT_B64_CHARS) continue;
+
+    const mimeType =
+      typeof row.type === 'string' && row.type.trim()
+        ? row.type.trim().toLowerCase()
+        : 'image/jpeg';
+    if (!ALLOWED_PORTRAIT_TYPES.has(mimeType)) continue;
+
+    if (await bestiaryDb.portraits.get(id)) continue;
     try {
-      const blob = base64ToBlob(row.b64, row.type || 'image/jpeg');
+      const blob = base64ToBlob(row.b64, mimeType);
+      if (blob.size > MAX_PULLED_PORTRAIT_BYTES) continue;
       await bestiaryDb.portraits.put({
-        id: row.id,
+        id,
         blob,
         bytes: blob.size,
         at: Date.now(),
@@ -158,7 +178,7 @@ export async function applyPortraitPayload(
       written += 1;
     } catch (err) {
       console.warn(
-        `Skipped an unreadable portrait (${row.id})`,
+        `Skipped an unreadable portrait (${id})`,
         err instanceof Error ? err.message : err,
       );
     }

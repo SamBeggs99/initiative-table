@@ -6,6 +6,29 @@ import {
   useState,
   type PointerEvent,
 } from 'react';
+import {
+  ArrowDownWideNarrow,
+  BookMarked,
+  ChevronDown,
+  ChevronLeft,
+  Download,
+  Eraser,
+  FileText,
+  Flame,
+  Heart,
+  Keyboard,
+  LogOut,
+  Monitor,
+  Play,
+  Plus,
+  ShieldAlert,
+  SkipForward,
+  Sparkles,
+  Square,
+  Swords,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { lazyRetry } from '../../lib/lazy-retry';
 import { getSystemAdapter } from '../../systems';
 import {
@@ -16,29 +39,41 @@ import {
 import { assignIdentityHues, hueHex } from '../../lib/identity';
 import { downloadText, sessionLogToMarkdown } from '../../lib/session-log';
 import { pendingLoot } from '../../lib/loot';
-import { entryDamageParts, formatDamageParts } from '../../lib/damage-types';
 import { hitEffect } from '../../lib/hit-effects';
 import { resolveHpField, applyTempHp } from '../../lib/combat';
 import { resolveCombatantPortrait } from '../../lib/portrait';
 import { spendActionsRemaining, type ActionCost } from '../../lib/pf2e-actions';
 import { arrivalsAwaitingInitiative } from '../../lib/turn-order';
+import { loadTestFight } from '../../lib/demo-fight';
 import {
-  formatRoutine,
-  multiattackRoutine,
-  routineAttacks,
-} from '../../lib/multiattack';
+  formatActionReference,
+  formatSwingLogLine,
+  rollCombatAction,
+  type ActionRollSummary,
+} from '../../lib/action-roll';
+import {
+  combatRowScale,
+  computeCombatHudSummary,
+  threatBadgeTone,
+} from '../../lib/combat-hud';
+import {
+  subscribeCombatFlash,
+  useCombatSelection,
+} from '../../lib/combat-selection';
+import type { AdvantageMode } from '../../lib/dice';
+import { newId } from '../../lib/uuid';
 import type { Entry } from '../../types';
 import { LazyOverlay } from '../ui/LazyOverlay';
 import { BloomCluster } from '../ornament/Botanical';
+import { ActionRollTray } from './ActionRollTray';
 import { BulkSaveDialog } from './BulkSaveDialog';
-import { CombatantAdjust } from './CombatantAdjust';
-import { CombatantInspect } from './CombatantInspect';
 import { CombatantRow } from './CombatantRow';
 import { HpFieldLegend } from './HpFieldLegend';
 import { CombatLootPanel } from './CombatLootPanel';
 import { ConcentrationBanner } from './ConcentrationBanner';
 import { DamageTypeSelect } from './DamageTypeSelect';
 import { InitiativePrompt } from './InitiativePrompt';
+import { MonsterManualDrawer } from './MonsterManualDrawer';
 import { useRowDrag } from './useRowDrag';
 import { ConditionDialog } from '../ui/AskDialog';
 import { Modal } from '../ui/Modal';
@@ -125,7 +160,10 @@ export function InitiativeTracker({
    * persisted — a mode you forgot is on should not survive a reload.
    */
   const [nonLethal, setNonLethal] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const rawSelectedIds = useCombatSelection((s) => s.selectedIds);
+  const setStoreSelectedIds = useCombatSelection((s) => s.setSelectedIds);
+  const toggleSelected = useCombatSelection((s) => s.toggleSelected);
+  const clearSelection = useCombatSelection((s) => s.clearSelection);
   const [focusIndex, setFocusIndex] = useState(0);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkDmg, setBulkDmg] = useState('');
@@ -134,19 +172,12 @@ export function InitiativeTracker({
   const [moreOpen, setMoreOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [statBlockId, setStatBlockId] = useState<string | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [adjusting, setAdjusting] = useState(false);
-  const [flashes, setFlashes] = useState<Map<string, { type?: string; n: number }>>(
-    () => new Map(),
-  );
+  const [activeRoll, setActiveRoll] = useState<ActionRollSummary | null>(null);
+  const [flashes, setFlashes] = useState<
+    Map<string, { type?: string; label?: string; n: number }>
+  >(() => new Map());
   const [pulseTurn, setPulseTurn] = useState(false);
   const [conditionForId, setConditionForId] = useState<string | null>(null);
-
-  // Adjust is a per-visit mode, not a preference. Opening the next creature
-  // should show its stat block, not the form left open on the last one.
-  useEffect(() => {
-    setAdjusting(false);
-  }, [modalOpen, statBlockId]);
   /** Pending clear / end that needs a loot decision first. */
   const [lootExit, setLootExit] = useState<
     'end-fight' | 'clear' | 'end-session' | null
@@ -159,7 +190,6 @@ export function InitiativeTracker({
   const listRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const moreRef = useRef<HTMLDivElement>(null);
-  const [markerTop, setMarkerTop] = useState(0);
   const prevTurnIndex = useRef(combat.turnIndex);
 
   const {
@@ -205,29 +235,33 @@ export function InitiativeTracker({
     ? combat.combatants[combat.turnIndex]
     : undefined;
   const activeId = activeCombatant?.id;
+  // Prune selection against live combatants during render — avoids cascading setState-in-effect.
+  const selectedIds = useMemo(() => {
+    const live = new Set(combat.combatants.map((c) => c.id));
+    const filtered = new Set<string>();
+    for (const id of rawSelectedIds) {
+      if (live.has(id)) filtered.add(id);
+    }
+    return filtered;
+  }, [combat.combatants, rawSelectedIds]);
   const selectedCombatants = useMemo(
     () => combat.combatants.filter((c) => selectedIds.has(c.id)),
     [combat.combatants, selectedIds],
   );
-  const focusedId = combat.combatants[focusIndex]?.id ?? activeId;
-
-  const updateMarker = useCallback(() => {
-    if (!activeId || !listRef.current) {
-      setMarkerTop(0);
-      return;
-    }
-    const row = rowRefs.current.get(activeId);
-    if (!row) return;
-    const listBox = listRef.current.getBoundingClientRect();
-    const rowBox = row.getBoundingClientRect();
-    setMarkerTop(
-      rowBox.top - listBox.top + listRef.current.scrollTop + rowBox.height / 2 - 6,
-    );
-  }, [activeId]);
-
-  useEffect(() => {
-    updateMarker();
-  }, [updateMarker, combat.turnIndex, combat.combatants.length]);
+  const clampedFocusIndex =
+    combat.combatants.length === 0
+      ? 0
+      : Math.min(focusIndex, combat.combatants.length - 1);
+  const focusedId = combat.combatants[clampedFocusIndex]?.id ?? activeId;
+  const hudSummary = useMemo(
+    () =>
+      computeCombatHudSummary({
+        combatants: combat.combatants,
+        party: campaign?.party ?? [],
+        system: campaign?.system ?? 'dnd5e',
+      }),
+    [combat.combatants, campaign?.party, campaign?.system],
+  );
 
   useEffect(() => {
     if (prevTurnIndex.current !== combat.turnIndex) {
@@ -235,7 +269,9 @@ export function InitiativeTracker({
       setPulseTurn(true);
       const id = combat.combatants[combat.turnIndex]?.id;
       if (id) {
-        rowRefs.current.get(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        rowRefs.current
+          .get(id)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
       }
       const t = window.setTimeout(() => setPulseTurn(false), 500);
       return () => window.clearTimeout(t);
@@ -263,11 +299,16 @@ export function InitiativeTracker({
    * before the node goes away.
    */
   const pulseRow = useCallback(
-    (id: string, type?: string, holdMs = hitEffect(type).durationMs + 80) => {
+    (
+      id: string,
+      type?: string,
+      label?: string,
+      holdMs = hitEffect(type).durationMs + 80,
+    ) => {
       const n = ++flashSeq.current;
       setFlashes((prev) => {
         const next = new Map(prev);
-        next.set(id, { type, n });
+        next.set(id, { type, label, n });
         return next;
       });
       window.setTimeout(() => {
@@ -310,23 +351,26 @@ export function InitiativeTracker({
     prevHp.current = seen;
   }, [combat.combatants, pulseRow, pushLog]);
 
+  useEffect(() => {
+    return subscribeCombatFlash(({ id, type, label }) => {
+      pulseRow(id, type, label);
+    });
+  }, [pulseRow]);
+
   const flashDamage = (id: string, n: number, type?: string) => {
     applyDamage(id, n, { ...(type ? { type } : {}), nonLethal });
-    pulseRow(id, type);
+    const tag = type ? `−${n} ${type}` : `−${n}`;
+    pulseRow(id, type, tag);
   };
 
   const flashHeal = (id: string, n: number) => {
     applyHealing(id, n);
-    pulseRow(id, 'heal');
+    pulseRow(id, 'heal', `+${n}`);
   };
 
-  const toggleSelected = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const flashTemp = (id: string, nextTemp: number) => {
+    setTempHp(id, nextTemp);
+    if (nextTemp > 0) pulseRow(id, 'temp', `+${nextTemp} TMP`);
   };
 
   const applyHpToIds = (ids: string[], raw: string, heal: boolean) => {
@@ -343,7 +387,7 @@ export function InitiativeTracker({
       if (kind === 'temp') {
         const current =
           combat.combatants.find((c) => c.id === id)?.tempHp ?? 0;
-        setTempHp(id, applyTempHp(current, parsed.amount, parsed.tempOp ?? 'set'));
+        flashTemp(id, applyTempHp(current, parsed.amount, parsed.tempOp ?? 'set'));
       } else if (kind === 'heal') flashHeal(id, parsed.amount);
       else flashDamage(id, parsed.amount, type);
     }
@@ -351,25 +395,17 @@ export function InitiativeTracker({
     return true;
   };
 
-  useEffect(() => {
-    const live = new Set(combat.combatants.map((c) => c.id));
-    setSelectedIds((prev) => {
-      let changed = false;
-      const next = new Set<string>();
-      for (const id of prev) {
-        if (live.has(id)) next.add(id);
-        else changed = true;
-      }
-      return changed ? next : prev;
-    });
-  }, [combat.combatants]);
-
-  const applyCombatAction = useCallback(
-    (actorId: string, entry: Entry, cost: ActionCost) => {
+  const runActionRoll = useCallback(
+    (
+      actorId: string,
+      entry: Entry,
+      mode: AdvantageMode = 'flat',
+      cost?: ActionCost,
+    ) => {
       const actor = combat.combatants.find((c) => c.id === actorId);
       if (!actor) return;
 
-      if (form.showPf2eBlock) {
+      if (cost && form.showPf2eBlock) {
         if (cost === 'reaction') {
           updateCombatant(actorId, { reactionUsed: true });
         } else if (cost !== 'free') {
@@ -382,58 +418,74 @@ export function InitiativeTracker({
         }
       }
 
-      /*
-       * The chip spends the action and writes the line; it does not roll.
-       *
-       * The app used to roll to hit against each target's AC and apply the
-       * damage it rolled. That is a fine trick and the wrong one for this
-       * table: a DM who rolls their own dice wants the app to remember the
-       * bookkeeping — whose turn, how many actions left, what the printed
-       * damage was — and wants the outcome to be theirs. So the log carries
-       * the attack bonus and the damage expression for reference, and the
-       * number lands via the row's HP field.
-       */
-      const reference = (e: Entry) => {
-        const offense =
-          e.attackBonus != null
-            ? ` ${e.attackBonus >= 0 ? '+' : ''}${e.attackBonus}`
-            : '';
-        const damageLine = formatDamageParts(entryDamageParts(e));
-        return `${e.name}${offense}${damageLine ? ` — ${damageLine}` : ''}`;
-      };
-
-      /*
-       * Multiattack writes out the routine it stands for.
-       *
-       * Same bargain as above, just repeated: the lines are reference, not
-       * results. One click saves the DM reading the sentence and clicking
-       * Beak then Claws themselves, and leaves them with every bonus and
-       * damage expression in front of them, in the order the attacks are
-       * made. A wording that names none of the creature's own actions gets
-       * the plain line it has always had.
-       */
       const actions = actor.statBlock?.actions ?? [];
-      const routine = multiattackRoutine(entry, actions);
-      if (routine) {
-        pushLog(
-          `${actor.name} uses ${entry.name} — ${formatRoutine(routine)}`,
-          'info',
-        );
-        for (const swing of routineAttacks(routine, actions)) {
-          pushLog(`↳ ${reference(swing)}`, 'info');
-        }
+      const rolled = rollCombatAction({
+        id: newId(),
+        actorId,
+        actorName: actor.name,
+        entry,
+        actions,
+        mode,
+      });
+
+      if (!rolled.hasRoll) {
+        pushLog(`${actor.name} uses ${formatActionReference(entry)}`, 'info');
         return;
       }
 
-      pushLog(`${actor.name} uses ${reference(entry)}`, 'info');
+      setActiveRoll(rolled);
+      if (rolled.routineLabel) {
+        pushLog(
+          `${actor.name} uses ${entry.name} (${rolled.routineLabel})`,
+          'info',
+        );
+        for (const swing of rolled.swings) {
+          pushLog(`↳ ${formatSwingLogLine(swing)}`, 'info');
+        }
+      } else if (rolled.swings[0]) {
+        pushLog(
+          `${actor.name} · ${formatSwingLogLine(rolled.swings[0])}`,
+          'info',
+        );
+      }
     },
-    [
-      combat.combatants,
-      form.showPf2eBlock,
-      updateCombatant,
-      pushLog,
-    ],
+    [combat.combatants, form.showPf2eBlock, updateCombatant, pushLog],
   );
+
+  const applyCombatAction = useCallback(
+    (actorId: string, entry: Entry, cost: ActionCost) => {
+      runActionRoll(actorId, entry, 'flat', cost);
+    },
+    [runActionRoll],
+  );
+
+  const applyRolledDamage = (
+    targetIds: string[],
+    parts: { amount: number; type?: string }[],
+    half: boolean,
+  ) => {
+    if (targetIds.length === 0 || parts.length === 0) return;
+    let totalApplied = 0;
+    for (const id of targetIds) {
+      for (const part of parts) {
+        const amt = half ? Math.floor(part.amount / 2) : part.amount;
+        if (amt <= 0) continue;
+        flashDamage(id, amt, part.type);
+        totalApplied += amt;
+      }
+    }
+    if (totalApplied > 0) {
+      const label =
+        targetIds.length === 1
+          ? combat.combatants.find((c) => c.id === targetIds[0])?.name ?? 'target'
+          : `${targetIds.length} targets`;
+      const perTarget = parts.reduce(
+        (sum, p) => sum + (half ? Math.floor(p.amount / 2) : p.amount),
+        0,
+      );
+      pushToast(`Applied ${perTarget}${half ? ' (half)' : ''} damage to ${label}`);
+    }
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -463,7 +515,7 @@ export function InitiativeTracker({
       if (e.key === 'Escape') {
         setBulkOpen(false);
         setStatBlockId(null);
-        setModalOpen(false);
+        setActiveRoll(null);
         setLibraryOpen(false);
         setMoreOpen(false);
         setHelpOpen(false);
@@ -473,10 +525,9 @@ export function InitiativeTracker({
       if (typing) return;
 
       /*
-       * Any open dialog owns the keyboard. The named flags cover this
-       * component's own overlays; the DOM check catches everything else (the
-       * stat block, campaign settings, shops, party and NPC sheets), so Space
-       * can never advance the turn behind a dialog the DM is reading.
+       * Any open modal dialog owns the keyboard. The non-blocking Monster
+       * Manual side sheet intentionally lets Space/j/k keep working so the DM
+       * can run turns while reading a stat block.
        */
       if (
         initiativePromptOpen ||
@@ -485,7 +536,6 @@ export function InitiativeTracker({
         lootExit ||
         libraryOpen ||
         bulkOpen ||
-        modalOpen ||
         document.querySelector('[role="dialog"], [aria-modal="true"]')
       ) {
         return;
@@ -549,8 +599,7 @@ export function InitiativeTracker({
         !sharedScreen
       ) {
         e.preventDefault();
-        setStatBlockId(focusedId);
-        setModalOpen(true);
+        setStatBlockId((cur) => (cur === focusedId ? null : focusedId));
       } else if (
         (e.key.toLowerCase() === 'd' || e.key.toLowerCase() === 'h') &&
         !sharedScreen
@@ -587,26 +636,12 @@ export function InitiativeTracker({
     lootExit,
     libraryOpen,
     bulkOpen,
-    modalOpen,
   ]);
 
   const promptCondition = (id: string) => {
     setConditionForId(id);
   };
 
-  /**
-   * Pointer props for one row's grip. The grip captures the pointer, so every
-   * move and the release come back to it rather than to whatever the cursor
-   * happens to be over — which is what lets the carried row travel the whole
-   * list without the drag being dropped halfway.
-   */
-  const statDialog = useDialog({
-    active: modalOpen,
-    onClose: () => {
-      setModalOpen(false);
-      setStatBlockId(null);
-    },
-  });
   const helpDialog = useDialog({ active: helpOpen, onClose: () => setHelpOpen(false) });
 
   const gripProps = (index: number) => ({
@@ -642,15 +677,18 @@ export function InitiativeTracker({
     [combat.combatants],
   );
 
-  // Keep keyboard focus on a real row after Sort / Remove reshuffles the tape.
-  useEffect(() => {
-    setFocusIndex((i) => {
-      if (combat.combatants.length === 0) return 0;
-      return Math.min(i, combat.combatants.length - 1);
-    });
-  }, [combat.combatants]);
-
-  const statBlockTarget = combat.combatants.find((c) => c.id === statBlockId);
+  const statBlockIndex = statBlockId
+    ? combat.combatants.findIndex((c) => c.id === statBlockId)
+    : -1;
+  const statBlockTarget =
+    statBlockIndex >= 0 ? combat.combatants[statBlockIndex] : undefined;
+  const cycleStatBlock = (delta: -1 | 1) => {
+    if (combat.combatants.length <= 1 || statBlockIndex < 0) return;
+    const nextIdx =
+      (statBlockIndex + delta + combat.combatants.length) %
+      combat.combatants.length;
+    setStatBlockId(combat.combatants[nextIdx]?.id ?? null);
+  };
   const canStart =
     hasCampaign && (combat.combatants.length > 0 || partyCount > 0);
   const canClearCanvas =
@@ -660,197 +698,281 @@ export function InitiativeTracker({
       combat.combatants.some((c) => !c.sourcePartyMemberId));
 
   const emptyHint =
-    'Add player characters under Players — they stay on this canvas so you can track HP between fights. Then press / to search creatures.';
+    'Add player characters under Party to track HP between encounters, or press / to add creatures from the Bestiary.';
 
   return (
-    <main className="stage-canopy stage-parchment flex min-h-0 min-w-0 flex-col">
-      <div className="header-vine flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-panel/60 px-2 py-2.5 sm:px-4">
-        <div className="flex items-center gap-2.5">
-          <div className="font-mono-stats text-2xl font-bold tabular-nums text-text">
-            <span className="text-muted">R</span>
+    <main className="stage-canopy flex min-h-0 min-w-0 flex-col">
+      <div className="workspace-candlelight" aria-hidden>
+        <span className="workspace-candle-ambient" />
+        <span className="workspace-candle-spill workspace-candle-spill-l" />
+        <span className="workspace-candle-spill workspace-candle-spill-r" />
+        <span className="workspace-candle-core workspace-candle-core-l" />
+        <span className="workspace-candle-core workspace-candle-core-r" />
+        <span className="workspace-candle-hearth" />
+        <span className="workspace-ember workspace-ember-1" />
+        <span className="workspace-ember workspace-ember-2" />
+        <span className="workspace-ember workspace-ember-3" />
+        <span className="workspace-ember workspace-ember-4" />
+        <span className="workspace-ember workspace-ember-5" />
+        <span className="workspace-ember workspace-ember-6" />
+        <span className="workspace-ember workspace-ember-7" />
+        <span className="workspace-ember workspace-ember-8" />
+      </div>
+      <div className="combat-hud-bar relative z-[2] flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border/85 px-3 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div
+            className="round-crest font-mono-stats text-xl font-bold leading-none tabular-nums text-text"
+            title={`Round ${combat.round}`}
+          >
+            <span className="mr-0.5 text-xs font-semibold text-accent">R</span>
             {combat.round}
           </div>
-          <div className="flex flex-col leading-tight">
-            <span
-              className={`text-xs font-semibold ${
-                combat.started ? 'text-heal' : 'text-muted'
-              }`}
-            >
-              {combat.started ? 'In combat' : 'Idle'}
-            </span>
-            <span className="text-[11px] text-muted">
-              {combat.combatants.length} combatants
-              {form.showPf2eBlock && activeCombatant
-                ? ` · ▸${activeCombatant.actionsRemaining ?? 3} MAP ${activeCombatant.mapPenalty ?? 0}`
-                : ''}
-            </span>
+          <div className="flex min-w-0 flex-col leading-tight">
+            <div className="flex items-center gap-1.5 text-xs">
+              {activeCombatant ? (
+                <>
+                  <span className="truncate font-semibold text-text">
+                    {activeCombatant.name}
+                  </span>
+                  <span className="shrink-0 text-muted">to act</span>
+                </>
+              ) : (
+                <span
+                  className={`font-semibold ${
+                    combat.started ? 'text-heal' : 'text-muted'
+                  }`}
+                >
+                  {combat.started ? 'In combat' : 'Ready'}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-muted">
+              <span>
+                {combat.combatants.length}{' '}
+                {combat.combatants.length === 1 ? 'combatant' : 'combatants'}
+              </span>
+              {!sharedScreen && (hudSummary.totalPcs > 0 || hudSummary.totalEnemies > 0) && (
+                <>
+                  <span aria-hidden>·</span>
+                  {hudSummary.totalPcs > 0 && (
+                    <span
+                      className={
+                        hudSummary.downedPcs > 0
+                          ? 'font-mono-stats font-semibold text-amber'
+                          : 'font-mono-stats text-heal'
+                      }
+                      title={
+                        hudSummary.downedPcs > 0
+                          ? `${hudSummary.standingPcs} of ${hudSummary.totalPcs} party members standing (${hudSummary.downedPcs} down)`
+                          : `All ${hudSummary.totalPcs} party members standing`
+                      }
+                    >
+                      PC {hudSummary.standingPcs}/{hudSummary.totalPcs}
+                    </span>
+                  )}
+                  {hudSummary.totalEnemies > 0 && (
+                    <span
+                      className="font-mono-stats text-damage"
+                      title={`${hudSummary.livingEnemies} of ${hudSummary.totalEnemies} enemies still standing`}
+                    >
+                      Foes {hudSummary.livingEnemies}/{hudSummary.totalEnemies}
+                    </span>
+                  )}
+                  {hudSummary.initialDifficulty && (
+                    <span
+                      className={`rounded border px-1.5 py-0 font-mono-stats text-[10px] font-semibold capitalize leading-4 ${threatBadgeTone(
+                        (
+                          hudSummary.remainingDifficulty ??
+                          hudSummary.initialDifficulty
+                        ).tier,
+                      )}`}
+                      title={
+                        hudSummary.remainingDifficulty &&
+                        hudSummary.livingEnemies < hudSummary.totalEnemies
+                          ? `Remaining threat: ${hudSummary.remainingDifficulty.tier} (${hudSummary.remainingDifficulty.adjustedXp} XP) · Initial fight: ${hudSummary.initialDifficulty.tier} (${hudSummary.initialDifficulty.adjustedXp} XP)`
+                          : `Encounter threat: ${hudSummary.initialDifficulty.tier} (${hudSummary.initialDifficulty.adjustedXp} adj. XP / ${hudSummary.initialDifficulty.rawXp} raw XP)`
+                      }
+                    >
+                      {
+                        (
+                          hudSummary.remainingDifficulty ??
+                          hudSummary.initialDifficulty
+                        ).tier
+                      }
+                    </span>
+                  )}
+                </>
+              )}
+              {form.showPf2eBlock && activeCombatant && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span className="font-mono-stats">
+                    ▸{activeCombatant.actionsRemaining ?? 3} MAP{' '}
+                    {activeCombatant.mapPenalty ?? 0}
+                  </span>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
-        {activeCombatant && (
-          <div className="chip max-w-[14rem] gap-1.5">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
-            <span className="truncate text-text">{activeCombatant.name}</span>
-            <span className="shrink-0 text-muted">to act</span>
-          </div>
-        )}
-
-        {/*
-          End fight lives with the round status, at the far end of the header
-          from Next: easy to find when the party runs, hard to hit by accident
-          while advancing turns.
-        */}
-        {!sharedScreen && combat.started && (
-          <button
-            type="button"
-            disabled={!hasCampaign}
-            className="btn btn-sm btn-danger"
-            onClick={() => requestCombatExit('end-fight')}
-            title="Stop the round clock. Party stays; enemies leave."
-          >
-            End fight
-          </button>
-        )}
-
-        <div className="flex w-full flex-wrap items-center gap-1 sm:ml-auto sm:w-auto">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {!sharedScreen && (
             <button
               type="button"
               disabled={!hasCampaign}
-              className="btn btn-ghost"
+              className="btn btn-ghost btn-sm"
               onClick={() => setLibraryOpen(true)}
               title="Build enemy packs and run them with your party"
             >
-              Library
+              <BookMarked size={14} aria-hidden />
+              <span className="hidden lg:inline">Encounters</span>
             </button>
           )}
           <button
             type="button"
-            className={`btn btn-ghost ${sharedScreen ? 'btn-on' : ''}`}
+            className={`btn btn-ghost btn-sm ${sharedScreen ? 'btn-on' : ''}`}
             onClick={toggleShared}
             title="Hide side panels, enlarge names, band HP for the table"
           >
-            <span className="sm:hidden">Shared</span>
-            <span className="hidden sm:inline">Shared screen</span>
+            <Monitor size={14} aria-hidden />
+            <span className="hidden xl:inline">Shared screen</span>
           </button>
 
           {!sharedScreen && (
             <div className="relative" ref={moreRef}>
               <button
                 type="button"
-                className="btn btn-ghost"
+                className="btn btn-ghost btn-sm"
                 aria-expanded={moreOpen}
                 aria-haspopup="menu"
                 onClick={() => setMoreOpen((v) => !v)}
               >
-                More ▾
+                <span>More</span>
+                <ChevronDown size={13} aria-hidden />
               </button>
               {moreOpen && (
                 <div
                   role="menu"
-                  className="card absolute right-0 z-40 mt-1 min-w-[11rem] p-1 shadow-2xl"
+                  className="card menu-pop-in absolute right-0 z-40 mt-1.5 min-w-[12.5rem] border-border-strong py-1 shadow-2xl"
                 >
                   <button
                     type="button"
                     role="menuitem"
                     disabled={logCount === 0}
-                    className="btn btn-ghost w-full justify-start"
+                    className="btn btn-ghost w-full justify-start rounded-none px-3 py-1.5 text-xs"
                     onClick={() => {
                       exportLog();
                       setMoreOpen(false);
                     }}
                   >
+                    <Download size={13} className="text-muted" aria-hidden />
                     Export log
                   </button>
                   <button
                     type="button"
                     role="menuitem"
                     disabled={!hasCampaign}
-                    className="btn btn-ghost w-full justify-start"
+                    className="btn btn-ghost w-full justify-start rounded-none px-3 py-1.5 text-xs"
                     onClick={() => {
                       addLairAction();
                       setMoreOpen(false);
                     }}
                   >
-                    + Lair
+                    <Sparkles size={13} className="text-accent" aria-hidden />
+                    Add lair action
                   </button>
                   <button
                     type="button"
                     role="menuitem"
                     disabled={selectedIds.size === 0}
-                    className="btn btn-ghost w-full justify-start"
+                    className="btn btn-ghost w-full justify-start rounded-none px-3 py-1.5 text-xs"
                     onClick={() => {
                       setBulkOpen(true);
                       setMoreOpen(false);
                     }}
                   >
-                    Bulk save
+                    <ShieldAlert size={13} className="text-muted" aria-hidden />
+                    Bulk saving throw
                   </button>
                   <button
                     type="button"
                     role="menuitem"
                     disabled={!hasCampaign || !combat.started}
-                    className="btn btn-ghost w-full justify-start"
+                    className="btn btn-ghost w-full justify-start rounded-none px-3 py-1.5 text-xs"
                     onClick={() => {
                       sortByInitiative();
                       setMoreOpen(false);
                     }}
                   >
-                    Sort
+                    <ArrowDownWideNarrow size={13} className="text-muted" aria-hidden />
+                    Sort by initiative
                   </button>
                   <button
                     type="button"
                     role="menuitem"
-                    className="btn btn-ghost w-full justify-start"
+                    className="btn btn-ghost w-full justify-start rounded-none px-3 py-1.5 text-xs"
+                    onClick={() => {
+                      loadTestFight();
+                      pushToast('Loaded test fight — Ambush at Blackthorn Ford');
+                      setMoreOpen(false);
+                    }}
+                  >
+                    <Swords size={13} className="text-accent" aria-hidden />
+                    Load test fight
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="btn btn-ghost w-full justify-start rounded-none px-3 py-1.5 text-xs"
                     onClick={() => {
                       setHelpOpen(true);
                       setMoreOpen(false);
                     }}
                   >
+                    <Keyboard size={13} className="text-muted" aria-hidden />
                     Shortcuts (?)
                   </button>
-                  {/*
-                    The ways out of a fight live here, a deliberate reach away
-                    from Next: the button pressed most often should never sit
-                    one slip of the mouse from the ones that end things.
-                  */}
-                  <div className="my-1 h-px bg-border" role="separator" />
+                  <div className="my-1 h-px bg-border/70" role="separator" />
                   <button
                     type="button"
                     role="menuitem"
                     disabled={!hasCampaign || !combat.started}
-                    className="btn btn-ghost w-full justify-start"
+                    className="btn btn-ghost w-full justify-start rounded-none px-3 py-1.5 text-xs text-damage"
                     title="Stop the round clock. Party stays; enemies leave."
                     onClick={() => {
                       requestCombatExit('end-fight');
                       setMoreOpen(false);
                     }}
                   >
+                    <Square size={12} aria-hidden />
                     End fight
                   </button>
                   <button
                     type="button"
                     role="menuitem"
                     disabled={!canClearCanvas}
-                    className="btn btn-ghost w-full justify-start"
+                    className="btn btn-ghost w-full justify-start rounded-none px-3 py-1.5 text-xs"
                     title="Remove enemies, loot, and turn order. Party stays on the tracker."
                     onClick={() => {
                       requestCombatExit('clear');
                       setMoreOpen(false);
                     }}
                   >
+                    <Eraser size={13} className="text-muted" aria-hidden />
                     Clear encounter
                   </button>
                   <button
                     type="button"
                     role="menuitem"
                     disabled={!hasCampaign}
-                    className="btn btn-ghost w-full justify-start"
+                    className="btn btn-ghost w-full justify-start rounded-none px-3 py-1.5 text-xs"
                     onClick={() => {
                       requestCombatExit('end-session');
                       setMoreOpen(false);
                     }}
                   >
+                    <LogOut size={13} className="text-muted" aria-hidden />
                     End session
                   </button>
                 </div>
@@ -858,16 +980,17 @@ export function InitiativeTracker({
             </div>
           )}
 
-          <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+          <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
 
           <button
             type="button"
             disabled={!hasCampaign}
-            className="btn btn-ghost"
+            className="btn btn-ghost btn-sm"
             onClick={prevTurn}
             title="Previous turn (←)"
           >
-            ‹ Back
+            <ChevronLeft size={14} aria-hidden />
+            <span>Back</span>
           </button>
           {combat.started ? (
             <button
@@ -877,7 +1000,8 @@ export function InitiativeTracker({
               onClick={nextTurn}
               title="Next turn (Space)"
             >
-              Next turn ›
+              <span>Next turn</span>
+              <SkipForward size={14} aria-hidden />
               <kbd className="btn-turn-key" aria-hidden>
                 Space
               </kbd>
@@ -894,22 +1018,20 @@ export function InitiativeTracker({
                   : 'Enter initiative, then start combat'
               }
             >
+              <Play size={13} fill="currentColor" aria-hidden />
               <span className="sm:hidden">Start</span>
               <span className="hidden sm:inline">Start combat</span>
             </button>
           )}
-
         </div>
       </div>
 
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {!sharedScreen && <ConcentrationBanner />}
 
-      {/*
-        A sticky mode has to be visible from outside the row it was armed on,
-        or the DM kills something they meant to capture.
-      */}
       {!sharedScreen && nonLethal && (
-        <div className="mx-2 mb-1.5 flex flex-wrap items-center gap-2 rounded-lg border border-amber/50 bg-amber/10 px-2.5 py-1.5 text-xs">
+        <div className="mx-3 mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber/45 bg-amber/10 px-3 py-1.5 text-xs">
           <span className="text-amber">
             Non-lethal is armed — damage knocks out instead of killing
           </span>
@@ -923,14 +1045,9 @@ export function InitiativeTracker({
         </div>
       )}
 
-      {/*
-        Reinforcements land at the bottom with a blank pill until the DM says
-        where they go. The bar is the prompt for that — asking only the
-        creatures that just walked in, never the whole table again.
-      */}
       {!sharedScreen && combat.started && arrivals.length > 0 && (
-        <div className="mx-2 mb-1.5 flex flex-wrap items-center gap-2 rounded-lg border border-amber/50 bg-amber/10 px-2.5 py-1.5 text-xs">
-          <span className="text-amber">
+        <div className="mx-3 mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-accent/45 bg-accent/10 px-3 py-1.5 text-xs">
+          <span className="text-accent">
             {arrivals.length === 1
               ? `${arrivals[0]!.name} has no initiative yet`
               : `${arrivals.length} arrivals have no initiative yet`}
@@ -947,23 +1064,26 @@ export function InitiativeTracker({
 
       <CombatLootPanel sharedScreen={sharedScreen} />
 
-      <div className="parchment-roll parchment-roll-top" aria-hidden />
-
-      <div ref={listRef} className="relative min-h-0 flex-1 overflow-auto">
-        {combat.started && combat.combatants.length > 0 && (
-          <div
-            className="turn-marker pointer-events-none absolute left-0 z-10 h-3 w-1 rounded-r bg-accent"
-            style={{ top: markerTop }}
-            aria-hidden
-          />
-        )}
-
+      <div ref={listRef} className="relative z-[1] min-h-0 flex-1 overflow-auto">
         {combat.combatants.length === 0 ? (
-          <div className="stage-bloom flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-            <BloomCluster size={132} />
-            <div className="text-sm font-medium text-text">No encounter yet</div>
+          <div className="flex h-full flex-col items-center justify-center gap-3.5 p-8 text-center">
+            <BloomCluster size={120} />
+            <div className="font-display text-lg font-semibold text-text">
+              No encounter active
+            </div>
             <p className="max-w-sm text-xs leading-relaxed text-muted">{emptyHint}</p>
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="mt-1 flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  loadTestFight();
+                  pushToast('Loaded test fight — Ambush at Blackthorn Ford');
+                }}
+              >
+                <Swords size={14} aria-hidden />
+                Load test fight
+              </button>
               <button
                 type="button"
                 className="btn btn-accent"
@@ -972,20 +1092,26 @@ export function InitiativeTracker({
                   onFocusSearch?.();
                 }}
               >
+                <Plus size={14} aria-hidden />
                 Add creatures
               </button>
               <button
                 type="button"
-                className="btn btn-ghost"
+                className="btn"
                 disabled={!hasCampaign}
                 onClick={() => setLibraryOpen(true)}
               >
+                <BookMarked size={14} aria-hidden />
                 Encounter Library
               </button>
             </div>
           </div>
         ) : (
-          combat.combatants.map((c, index) => (
+          <div
+            className="combat-list flex flex-col p-2.5 sm:p-3.5"
+            data-row-scale={combatRowScale(combat.combatants.length)}
+          >
+            {combat.combatants.map((c, index) => (
             <div
               key={c.id}
               ref={(el) => {
@@ -1006,7 +1132,7 @@ export function InitiativeTracker({
                 portrait={resolveCombatantPortrait(c, campaign)}
                 active={combat.started && index === combat.turnIndex}
                 selected={selectedIds.has(c.id)}
-                focused={focusIndex === index}
+                focused={clampedFocusIndex === index}
                 form={form}
                 hideHp={
                   settings.hideHpByDefault || settings.sharedScreen || c.hidden
@@ -1026,10 +1152,8 @@ export function InitiativeTracker({
                   if (e.shiftKey) {
                     const from = Math.min(selectAnchorRef.current, index);
                     const to = Math.max(selectAnchorRef.current, index);
-                    setSelectedIds(
-                      new Set(
-                        combat.combatants.slice(from, to + 1).map((row) => row.id),
-                      ),
+                    setStoreSelectedIds(
+                      combat.combatants.slice(from, to + 1).map((row) => row.id),
                     );
                     setFocusIndex(index);
                     return;
@@ -1054,15 +1178,14 @@ export function InitiativeTracker({
                   if (detail) pushToast(detail);
                 }}
                 onHeal={(n) => flashHeal(c.id, n)}
-                onTemp={(n) => setTempHp(c.id, n)}
+                onTemp={(n) => flashTemp(c.id, n)}
                 onOpenStatBlock={() => {
-                  setStatBlockId(c.id);
-                  setModalOpen(true);
+                  setStatBlockId((cur) => (cur === c.id ? null : c.id));
                 }}
                 onDeathSave={() => rollDeathSave(c.id)}
                 onRevive={() => {
                   reviveCombatant(c.id);
-                  pulseRow(c.id, 'revive');
+                  pulseRow(c.id, 'revive', 'REVIVED');
                 }}
                 nonLethal={nonLethal}
                 onNonLethalChange={setNonLethal}
@@ -1071,20 +1194,35 @@ export function InitiativeTracker({
                 onUseAction={(entry, cost) => applyCombatAction(c.id, entry, cost)}
               />
             </div>
-          ))
+            ))}
+          </div>
         )}
       </div>
 
-      <div className="parchment-roll parchment-roll-bottom" aria-hidden />
+      {activeRoll && !sharedScreen && (
+        <ActionRollTray
+          key={activeRoll.id}
+          roll={activeRoll}
+          combatants={combat.combatants}
+          selectedIds={[...selectedIds]}
+          onReroll={(mode) =>
+            runActionRoll(activeRoll.actorId, activeRoll.entry, mode)
+          }
+          onApplyDamage={applyRolledDamage}
+          onDismiss={() => setActiveRoll(null)}
+        />
+      )}
 
       {selectedIds.size > 0 && !sharedScreen && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-border bg-panel/60 px-4 py-2 text-xs">
-          <span className="badge-soft badge-accent">
+        <div className="flex flex-wrap items-center gap-2 border-t border-border bg-panel/90 px-4 py-2 text-xs">
+          <span className="font-mono-stats font-semibold tabular-nums text-accent">
             {selectedIds.size} selected
           </span>
+          <span className="h-4 w-px bg-border" aria-hidden />
           <input
             ref={bulkDmgRef}
-            className="field-tape w-36 py-0.5 font-mono-stats text-sm tabular-nums"
+            className="field-tape w-32 py-1 font-mono-stats text-xs tabular-nums"
+            placeholder="dmg / +heal"
             value={bulkDmg}
             onChange={(e) => setBulkDmg(e.target.value)}
             onKeyDown={(e) => {
@@ -1101,12 +1239,13 @@ export function InitiativeTracker({
           <DamageTypeSelect value={damageType} onChange={setDamageType} />
           <button
             type="button"
-            className="btn btn-sm btn-accent"
+            className="btn btn-sm btn-danger"
             disabled={!bulkDmg.trim()}
             onClick={() => {
               if (applyHpToIds([...selectedIds], bulkDmg, false)) setBulkDmg('');
             }}
           >
+            <Flame size={12} aria-hidden />
             Damage
           </button>
           <button
@@ -1117,6 +1256,7 @@ export function InitiativeTracker({
               if (applyHpToIds([...selectedIds], bulkDmg, true)) setBulkDmg('');
             }}
           >
+            <Heart size={12} aria-hidden />
             Heal
           </button>
           <button
@@ -1124,6 +1264,7 @@ export function InitiativeTracker({
             className="btn btn-sm btn-ghost"
             onClick={() => setBulkOpen(true)}
           >
+            <ShieldAlert size={12} aria-hidden />
             Save
           </button>
           <button
@@ -1136,9 +1277,9 @@ export function InitiativeTracker({
                   : selectedCombatants[0]?.id) ?? combat.combatants[0]?.id;
               if (!id) return;
               setStatBlockId(id);
-              setModalOpen(true);
             }}
           >
+            <FileText size={12} aria-hidden />
             Stats
           </button>
           <button
@@ -1149,7 +1290,6 @@ export function InitiativeTracker({
                 .map((id) => combat.combatants.find((x) => x.id === id))
                 .filter((c): c is NonNullable<typeof c> => Boolean(c));
               if (rows.length === 0) return;
-              // PCs are benched, not deleted — their sheet stays under Players.
               const benched = rows.filter((c) => c.sourcePartyMemberId);
               for (const c of benched) {
                 setPartyMemberBenched(c.sourcePartyMemberId!, true, {
@@ -1159,27 +1299,50 @@ export function InitiativeTracker({
               for (const c of rows) {
                 if (!c.sourcePartyMemberId) removeCombatant(c.id);
               }
-              setSelectedIds(new Set());
+              clearSelection();
               if (benched.length > 0) {
                 pushToast(
                   benched.length === 1
-                    ? `${benched[0]!.name} benched — sheet kept under Players`
-                    : `${benched.length} characters benched — sheets kept under Players`,
+                    ? `${benched[0]!.name} benched — sheet kept under Party`
+                    : `${benched.length} characters benched — sheets kept under Party`,
                 );
               }
             }}
           >
+            <Trash2 size={12} aria-hidden />
             Remove
           </button>
           <button
             type="button"
-            className="btn btn-sm btn-ghost"
-            onClick={() => setSelectedIds(new Set())}
+            className="btn btn-sm btn-ghost ml-auto"
+            onClick={clearSelection}
           >
-            Deselect
+            <X size={12} aria-hidden />
+            Clear
           </button>
         </div>
       )}
+        </div>
+
+        {statBlockTarget && !sharedScreen && (
+          <div className="absolute inset-0 z-30 flex justify-end md:static md:inset-auto md:z-auto">
+            <MonsterManualDrawer
+              key={statBlockTarget.id}
+              combatant={statBlockTarget}
+              system={campaign?.system ?? 'dnd5e'}
+              form={form}
+              canCycle={combat.combatants.length > 1}
+              onPrev={() => cycleStatBlock(-1)}
+              onNext={() => cycleStatBlock(1)}
+              onClose={() => setStatBlockId(null)}
+              onPatch={(patch) => updateCombatant(statBlockTarget.id, patch)}
+              onUseAction={(entry, cost) =>
+                applyCombatAction(statBlockTarget.id, entry, cost)
+              }
+            />
+          </div>
+        )}
+      </div>
 
       {bulkOpen && selectedCombatants.length > 0 && (
         <BulkSaveDialog
@@ -1191,72 +1354,6 @@ export function InitiativeTracker({
             }
           }}
         />
-      )}
-
-      {modalOpen && statBlockTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${statBlockTarget.name} stats`}
-          {...statDialog}
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) {
-              setModalOpen(false);
-              setStatBlockId(null);
-            }
-          }}
-        >
-          <div className="card max-h-[90vh] w-full max-w-lg overflow-auto p-4 shadow-2xl">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-text">
-                {statBlockTarget.name}
-              </h2>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  className={`btn btn-sm ${adjusting ? 'btn-on' : 'btn-ghost'}`}
-                  aria-pressed={adjusting}
-                  title="Edit this creature's HP, AC, saves and initiative bonus — this fight only"
-                  onClick={() => setAdjusting((on) => !on)}
-                >
-                  Adjust
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-ghost"
-                  onClick={() => {
-                    setModalOpen(false);
-                    setStatBlockId(null);
-                  }}
-                >
-                  Esc
-                </button>
-              </div>
-            </div>
-            {adjusting && campaign ? (
-              <CombatantAdjust
-                combatant={statBlockTarget}
-                system={campaign.system}
-                onPatch={(patch) => updateCombatant(statBlockTarget.id, patch)}
-              />
-            ) : (
-              <CombatantInspect
-                combatant={statBlockTarget}
-                form={form}
-                liveActions={
-                  statBlockTarget.statBlock
-                    ? {
-                        remaining: statBlockTarget.actionsRemaining ?? 3,
-                        onUse: (entry, cost) =>
-                          applyCombatAction(statBlockTarget.id, entry, cost),
-                      }
-                    : undefined
-                }
-              />
-            )}
-          </div>
-        </div>
       )}
 
       {helpOpen && (
@@ -1271,14 +1368,17 @@ export function InitiativeTracker({
           }}
         >
           <div className="card w-full max-w-md p-4 shadow-2xl">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-text">Keyboard shortcuts</h2>
+            <div className="mb-3 flex items-center justify-between border-b border-border/80 pb-2.5">
+              <h2 className="font-display text-base font-semibold text-text">
+                Keyboard shortcuts
+              </h2>
               <button
                 type="button"
                 className="btn btn-sm btn-ghost"
+                aria-label="Close"
                 onClick={() => setHelpOpen(false)}
               >
-                Esc
+                <X size={14} aria-hidden />
               </button>
             </div>
             <div className="max-h-[70vh] space-y-4 overflow-auto">
@@ -1305,8 +1405,8 @@ export function InitiativeTracker({
                   <li className="flex justify-between gap-4">
                     <kbd className="chip shrink-0">Click an action</kbd>
                     <span className="text-right text-muted">
-                      Spends the action and logs its attack bonus and damage. You
-                      roll; the result goes in the HP field
+                      Rolls attack &amp; damage (with crit detection &amp; Adv/Dis
+                      re-roll) and opens the quick-apply tray
                     </span>
                   </li>
                 </ul>

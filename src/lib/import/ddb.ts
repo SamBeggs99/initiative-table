@@ -9,6 +9,7 @@
 import type { PartyMember } from '../../types';
 import { emptySpellSlots } from '../../types';
 import { blankPartyMember } from '../party';
+import { safeJsonParse } from '../safe-json';
 import { abilityModifier } from '../statblock-derived';
 
 export type DdbImportResult =
@@ -260,12 +261,11 @@ export function importDdbJson(
   raw: string,
   campaignId: string,
 ): DdbImportResult {
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    return { ok: false, error: 'Invalid JSON', unreadFields: [] };
+  const parsed = safeJsonParse(raw);
+  if (!parsed.ok) {
+    return { ok: false, error: parsed.error, unreadFields: [] };
   }
+  const data = parsed.value;
 
   let root = asRecord(data);
   if (!root) {

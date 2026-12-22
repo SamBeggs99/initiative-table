@@ -196,8 +196,10 @@ export function EncounterLibrary({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQuery, setPickerQuery] = useState('');
-  const [pickerHits, setPickerHits] = useState<StatBlock[]>([]);
-  const [pickerBusy, setPickerBusy] = useState(false);
+  const [pickerResult, setPickerResult] = useState<{
+    key: string;
+    hits: StatBlock[];
+  } | null>(null);
   const [namePrompt, setNamePrompt] = useState<'new' | 'save-fight' | null>(null);
   const [pendingDelete, setPendingDelete] = useState(false);
 
@@ -216,22 +218,11 @@ export function EncounterLibrary({ onClose }: { onClose: () => void }) {
     [encounters, query, systemFilter, defaultTag, showAllTags, neverRun],
   );
 
-  // Selection must stay inside the filtered list, or the detail pane edits an
-  // encounter the list no longer shows.
-  useEffect(() => {
-    if (selectedId && !filtered.some((e) => e.id === selectedId)) {
-      setSelectedId(filtered[0]?.id ?? null);
-    }
-  }, [filtered, selectedId]);
-
+  // Selection stays inside the filtered list automatically via fallback.
   const selected =
     (selectedId ? filtered.find((e) => e.id === selectedId) : null) ??
     filtered[0] ??
     null;
-
-  useEffect(() => {
-    if (selected && !selectedId) setSelectedId(selected.id);
-  }, [selected, selectedId]);
 
   useEffect(() => {
     if (!selected) return;
@@ -275,13 +266,17 @@ export function EncounterLibrary({ onClose }: { onClose: () => void }) {
 
   const gate = selected && campaign ? systemGateReason(selected, campaign.system) : null;
 
+  const pickerKey =
+    pickerOpen && campaign
+      ? `${campaign.id}:${campaign.system}:${pickerQuery}`
+      : null;
+  const pickerHits =
+    pickerKey && pickerResult?.key === pickerKey ? pickerResult.hits : [];
+  const pickerBusy = pickerKey !== null && pickerResult?.key !== pickerKey;
+
   useEffect(() => {
-    if (!pickerOpen || !campaign) {
-      setPickerHits([]);
-      return;
-    }
+    if (!pickerKey || !campaign) return;
     let cancelled = false;
-    setPickerBusy(true);
     const handle = window.setTimeout(async () => {
       try {
         const found = await searchCreatures({
@@ -290,16 +285,18 @@ export function EncounterLibrary({ onClose }: { onClose: () => void }) {
           query: pickerQuery,
           limit: 20,
         });
-        if (!cancelled) setPickerHits(found.map((r) => r.creature));
-      } finally {
-        if (!cancelled) setPickerBusy(false);
+        if (!cancelled) {
+          setPickerResult({ key: pickerKey, hits: found.map((r) => r.creature) });
+        }
+      } catch {
+        if (!cancelled) setPickerResult({ key: pickerKey, hits: [] });
       }
     }, 120);
     return () => {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [pickerOpen, pickerQuery, campaign]);
+  }, [pickerKey, pickerQuery, campaign]);
 
   const patchSelected = (next: SavedEncounter) => {
     upsertEncounter(next);

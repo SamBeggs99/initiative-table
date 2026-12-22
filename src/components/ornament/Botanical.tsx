@@ -1,213 +1,97 @@
 /**
- * Decorative botanical marks. Every export is inert: aria-hidden, no pointer
- * events, and tinted from theme tokens so the motif follows the palette.
- * Ornament never encodes state — nothing here may be the only cue for data.
+ * Architectural Obsidian & Brass geometric emblems.
+ * Export names are preserved for backward compatibility across the workspace.
+ * Every mark is purely decorative (aria-hidden, pointer-events-none) and
+ * inherits live theme tokens cleanly in both Obsidian and Alabaster modes.
  */
 
-const LEAF = 'var(--color-leaf)';
-const LEAF_DEEP = 'var(--color-leaf-deep)';
-const STEM = 'var(--color-stem)';
-const BLOOM = 'var(--color-bloom)';
-const BLOOM_DEEP = 'var(--color-bloom-deep)';
-const BLOOM_CORE = 'var(--color-amber)';
+const BRASS = 'var(--color-accent)';
+const BRASS_HI = 'var(--color-accent-2)';
+const LINE = 'var(--color-border-strong)';
+const SURFACE = 'var(--color-panel-2)';
 
-/**
- * Layered five-petal bloom: an outer ring, a smaller inner ring offset by half
- * a petal, then the core. The offset is what stops it reading as a plain dot.
- */
-function Bloom({
-  cx,
-  cy,
-  r,
-  petal = BLOOM,
-  inner = BLOOM_DEEP,
-  core = BLOOM_CORE,
+/** Faceted brass D20 emblem — pairs with the Dungeon Master MultiTool title. */
+export function SproutMark({
+  size = 24,
+  className = '',
 }: {
-  cx: number;
-  cy: number;
-  r: number;
-  petal?: string;
-  inner?: string;
-  core?: string;
+  size?: number;
+  className?: string;
 }) {
-  return (
-    <g>
-      {[0, 72, 144, 216, 288].map((deg) => (
-        <ellipse
-          key={`o${deg}`}
-          cx={cx}
-          cy={cy - r * 0.62}
-          rx={r * 0.44}
-          ry={r * 0.7}
-          fill={petal}
-          transform={`rotate(${deg} ${cx} ${cy})`}
-        />
-      ))}
-      {[36, 108, 180, 252, 324].map((deg) => (
-        <ellipse
-          key={`i${deg}`}
-          cx={cx}
-          cy={cy - r * 0.38}
-          rx={r * 0.26}
-          ry={r * 0.42}
-          fill={inner}
-          opacity={0.85}
-          transform={`rotate(${deg} ${cx} ${cy})`}
-        />
-      ))}
-      <circle cx={cx} cy={cy} r={r * 0.3} fill={core} />
-    </g>
-  );
-}
-
-/** Closed bud — reads as "about to flower" and fills gaps between blooms. */
-function Bud({
-  x,
-  y,
-  rotate = 0,
-  scale = 1,
-}: {
-  x: number;
-  y: number;
-  rotate?: number;
-  scale?: number;
-}) {
-  return (
-    <g transform={`translate(${x} ${y}) rotate(${rotate}) scale(${scale})`}>
-      <path d="M0 0 C-3 -3 -3 -8 0 -11 C3 -8 3 -3 0 0 Z" fill={BLOOM} />
-      <path d="M0 0 C-4 -1 -5 -4 -4 -6 C-1 -5 0 -2 0 0 Z" fill={LEAF_DEEP} />
-      <path d="M0 0 C4 -1 5 -4 4 -6 C1 -5 0 -2 0 0 Z" fill={LEAF_DEEP} />
-    </g>
-  );
-}
-
-/** Veined leaf. Veins are what make it read as foliage rather than a blob. */
-function Leaf({
-  x,
-  y,
-  rotate = 0,
-  scale = 1,
-  fill = LEAF,
-}: {
-  x: number;
-  y: number;
-  rotate?: number;
-  scale?: number;
-  fill?: string;
-}) {
-  return (
-    <g transform={`translate(${x} ${y}) rotate(${rotate}) scale(${scale})`}>
-      <path
-        d="M0 0 C4 -5 10 -6 15 -1 C11 4 4 5 0 0 Z"
-        fill={fill}
-      />
-      <g stroke={STEM} strokeWidth={0.5} fill="none" opacity={0.5}>
-        <path d="M0 0 C5 -1 10 -1 14 -1" />
-        <path d="M4 -0.6 L6 -3.2" />
-        <path d="M8 -1 L10 -3.6" />
-        <path d="M5 -0.2 L6.5 2" />
-        <path d="M9 -0.6 L10.5 1.6" />
-      </g>
-    </g>
-  );
-}
-
-/** Curling tendril — the illuminated-margin flourish. */
-function Tendril({
-  x,
-  y,
-  rotate = 0,
-  scale = 1,
-  width = 0.9,
-}: {
-  x: number;
-  y: number;
-  rotate?: number;
-  scale?: number;
-  width?: number;
-}) {
-  return (
-    <path
-      d="M0 0 C6 -2 11 -5 12 -10 C12.6 -13.6 10 -16 7.4 -15 C4.6 -14 4.6 -10 7.6 -9.2 C9.6 -8.7 11.4 -9.8 12 -11.4"
-      fill="none"
-      stroke={STEM}
-      strokeWidth={width}
-      strokeLinecap="round"
-      opacity={0.85}
-      transform={`translate(${x} ${y}) rotate(${rotate}) scale(${scale})`}
-    />
-  );
-}
-
-/** Sprout brand mark — pairs with the app title. */
-export function SproutMark({ size = 24 }: { size?: number }) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="0 0 28 28"
       aria-hidden
       focusable="false"
-      className="pointer-events-none shrink-0"
+      className={`pointer-events-none shrink-0 ${className}`.trim()}
     >
-      <path
-        d="M12 23 C12 17 12 12 12 7"
-        stroke={STEM}
-        strokeWidth={1.7}
-        strokeLinecap="round"
-        fill="none"
+      {/* Outer icosahedron hexagon */}
+      <polygon
+        points="14,2 25,8.2 25,19.8 14,26 3,19.8 3,8.2"
+        fill={SURFACE}
+        stroke={BRASS}
+        strokeWidth="1.5"
+        strokeLinejoin="round"
       />
-      <path
-        d="M12 17 C8 17.5 4.5 15.5 3 12 C7.5 10.8 11 13 12 17 Z"
-        fill={LEAF_DEEP}
+      {/* Upper bevel highlight */}
+      <polygon
+        points="14,2 25,8.2 14,13.6 3,8.2"
+        fill={BRASS}
+        opacity="0.16"
       />
-      <path
-        d="M12 13.5 C16 14 19.5 12 21 8.5 C16.5 7.3 13 9.5 12 13.5 Z"
-        fill={LEAF}
+      {/* Central upward triangle facet */}
+      <polygon
+        points="14,6.4 20.6,18.2 7.4,18.2"
+        fill={BRASS}
+        fillOpacity="0.18"
+        stroke={BRASS_HI}
+        strokeWidth="1.15"
+        strokeLinejoin="round"
       />
-      <Tendril x={12} y={9} rotate={-28} scale={0.4} width={1.1} />
-      <Bloom cx={12} cy={5} r={4.4} />
+      {/* Facet ridge lines */}
+      <g stroke={BRASS} strokeWidth="0.95" opacity="0.65">
+        <line x1="14" y1="2" x2="14" y2="6.4" />
+        <line x1="25" y1="8.2" x2="20.6" y2="18.2" />
+        <line x1="3" y1="8.2" x2="7.4" y2="18.2" />
+        <line x1="25" y1="19.8" x2="20.6" y2="18.2" />
+        <line x1="3" y1="19.8" x2="7.4" y2="18.2" />
+        <line x1="14" y1="26" x2="7.4" y2="18.2" />
+        <line x1="14" y1="26" x2="20.6" y2="18.2" />
+      </g>
+      {/* Center brass pip */}
+      <circle cx="14" cy="14.2" r="1.45" fill={BRASS_HI} />
     </svg>
   );
 }
 
-/**
- * Horizontal divider: trailing vines flanking a centred bloom. Built from
- * flex + a fixed-size glyph so it never distorts at any container width.
- */
+/** Architectural hairline divider with a centered brass diamond. */
 export function VineRule({ className = '' }: { className?: string }) {
   return (
     <div
-      className={`vine-rule pointer-events-none flex select-none items-center gap-1.5 ${className}`}
+      className={`vine-rule pointer-events-none flex select-none items-center gap-3 ${className}`}
       aria-hidden
     >
-      <span className="vine-hair vine-hair-left h-px flex-1" />
-      <svg width="86" height="18" viewBox="0 0 86 18" focusable="false">
-        <path
-          d="M1 9 C10 9 14 4 22 4 M85 9 C76 9 72 14 64 14"
-          stroke={STEM}
-          strokeWidth={1}
+      <span className="h-px flex-1 bg-gradient-to-r from-transparent via-border to-border-strong/70" />
+      <svg width="16" height="10" viewBox="0 0 16 10" focusable="false">
+        <polygon
+          points="8,1 13,5 8,9 3,5"
           fill="none"
-          strokeLinecap="round"
-          opacity={0.75}
+          stroke={BRASS}
+          strokeWidth="1.1"
         />
-        <Leaf x={19} y={4} rotate={-30} scale={0.6} />
-        <Leaf x={24} y={5} rotate={26} scale={0.5} fill={LEAF_DEEP} />
-        <Leaf x={67} y={14} rotate={150} scale={0.6} />
-        <Leaf x={62} y={13} rotate={206} scale={0.5} fill={LEAF_DEEP} />
-        <Bud x={34} y={7} rotate={-24} scale={0.5} />
-        <Bud x={52} y={11} rotate={156} scale={0.5} />
-        <Bloom cx={43} cy={9} r={5} />
+        <circle cx="8" cy="5" r="1.1" fill={BRASS_HI} />
       </svg>
-      <span className="vine-hair vine-hair-right h-px flex-1" />
+      <span className="h-px flex-1 bg-gradient-to-l from-transparent via-border to-border-strong/70" />
     </div>
   );
 }
 
-/** Trailing vine for panel corners. */
+/** Subtle architectural brass corner bracket for dialogs and hero cards. */
 export function CornerVine({
   corner = 'top-right',
-  size = 88,
+  size = 56,
   className = 'ornament',
 }: {
   corner?: 'top-right' | 'bottom-left';
@@ -219,7 +103,7 @@ export function CornerVine({
     <svg
       width={size}
       height={size}
-      viewBox="0 0 88 88"
+      viewBox="0 0 64 64"
       aria-hidden
       focusable="false"
       className={`${className} pointer-events-none absolute ${
@@ -227,40 +111,35 @@ export function CornerVine({
       }`}
     >
       <path
-        d="M88 2 C68 5 53 16 43 32 C34 46 25 56 8 62"
-        stroke={STEM}
-        strokeWidth={1.5}
+        d="M16 10 H54 V48"
         fill="none"
-        strokeLinecap="round"
+        stroke={BRASS}
+        strokeWidth="1"
+        opacity="0.35"
       />
       <path
-        d="M62 9 C60 21 54 31 43 37"
-        stroke={STEM}
-        strokeWidth={1.1}
+        d="M32 16 H48 V32"
         fill="none"
-        strokeLinecap="round"
-        opacity={0.7}
+        stroke={LINE}
+        strokeWidth="0.75"
+        opacity="0.35"
       />
-      <Leaf x={64} y={12} rotate={-42} scale={0.95} />
-      <Leaf x={57} y={19} rotate={128} scale={0.7} fill={LEAF_DEEP} />
-      <Leaf x={46} y={29} rotate={18} scale={0.85} />
-      <Leaf x={38} y={40} rotate={-16} scale={0.75} fill={LEAF_DEEP} />
-      <Leaf x={26} y={52} rotate={12} scale={0.7} />
-      <Tendril x={44} y={35} rotate={124} scale={0.75} />
-      <Bud x={33} y={47} rotate={-38} scale={0.7} />
-      <Bloom cx={77} cy={8} r={6} />
-      <Bloom cx={53} cy={26} r={4} />
-      <Bloom cx={15} cy={58} r={4.6} />
+      <rect
+        x="51.5"
+        y="7.5"
+        width="5"
+        height="5"
+        transform="rotate(45 54 10)"
+        fill={BRASS}
+        opacity="0.55"
+      />
     </svg>
   );
 }
 
-/**
- * Small inline sprig for list headers and empty rows — the smallest botanical
- * mark that still reads as a plant rather than a bullet.
- */
+/** Compact inline diamond mark for quiet empty states. */
 export function Sprig({
-  size = 34,
+  size = 18,
   className = 'ornament-soft',
 }: {
   size?: number;
@@ -269,77 +148,98 @@ export function Sprig({
   return (
     <svg
       width={size}
-      height={size * 0.55}
-      viewBox="0 0 40 22"
+      height={size}
+      viewBox="0 0 20 20"
       aria-hidden
       focusable="false"
       className={`${className} pointer-events-none shrink-0`}
     >
-      <path
-        d="M2 20 C10 18 16 13 20 6"
-        stroke={STEM}
-        strokeWidth={1.1}
+      <polygon
+        points="10,2.5 17.5,10 10,17.5 2.5,10"
         fill="none"
-        strokeLinecap="round"
+        stroke={BRASS}
+        strokeWidth="1.25"
+        opacity="0.7"
       />
-      <Leaf x={9} y={15} rotate={-38} scale={0.66} />
-      <Leaf x={7} y={17} rotate={148} scale={0.54} fill={LEAF_DEEP} />
-      <Leaf x={16} y={9} rotate={-46} scale={0.6} />
-      <Tendril x={19} y={8} rotate={-14} scale={0.42} />
-      <Bud x={27} y={9} rotate={26} scale={0.62} />
-      <Bloom cx={22} cy={5} r={4.2} />
+      <polygon
+        points="10,6.5 13.5,10 10,13.5 6.5,10"
+        fill={BRASS}
+        opacity="0.35"
+      />
     </svg>
   );
 }
 
-/** Larger arrangement for empty states — gives blank panels a reason to exist. */
-export function BloomCluster({ size = 124 }: { size?: number }) {
+/** Precision brass compass & icosahedron crest for empty states and onboarding. */
+export function BloomCluster({ size = 88 }: { size?: number }) {
   return (
     <svg
       width={size}
-      height={size * 0.72}
-      viewBox="0 0 150 108"
+      height={size}
+      viewBox="0 0 96 96"
       aria-hidden
       focusable="false"
-      className="ornament pointer-events-none"
+      className="pointer-events-none shrink-0"
     >
-      <path
-        d="M75 104 C75 84 66 70 52 60 C40 51 32 42 28 30"
-        stroke={STEM}
-        strokeWidth={2.2}
+      {/* Subtle outer astrolabe ring */}
+      <circle
+        cx="48"
+        cy="48"
+        r="41"
         fill="none"
-        strokeLinecap="round"
+        stroke={LINE}
+        strokeWidth="1"
+        strokeDasharray="2 4"
+        opacity="0.55"
       />
-      <path
-        d="M75 104 C75 86 84 74 99 66 C112 59 120 50 124 38"
-        stroke={STEM}
-        strokeWidth={2.2}
-        fill="none"
-        strokeLinecap="round"
+      <circle
+        cx="48"
+        cy="48"
+        r="33"
+        fill={SURFACE}
+        fillOpacity="0.65"
+        stroke={BRASS}
+        strokeWidth="1"
+        opacity="0.45"
       />
-      <path
-        d="M75 104 C74 88 74 78 75 62"
-        stroke={STEM}
-        strokeWidth={1.8}
-        fill="none"
-        strokeLinecap="round"
-        opacity={0.8}
+      {/* Cardinal tick marks */}
+      <g stroke={BRASS} strokeWidth="1.2" strokeLinecap="round" opacity="0.7">
+        <line x1="48" y1="3" x2="48" y2="11" />
+        <line x1="48" y1="85" x2="48" y2="93" />
+        <line x1="3" y1="48" x2="11" y2="48" />
+        <line x1="85" y1="48" x2="93" y2="48" />
+      </g>
+      {/* Central faceted icosahedron */}
+      <polygon
+        points="48,20 71,33.5 71,62.5 48,76 25,62.5 25,33.5"
+        fill={SURFACE}
+        stroke={BRASS}
+        strokeWidth="1.6"
+        strokeLinejoin="round"
       />
-      <Leaf x={54} y={62} rotate={172} scale={2.4} />
-      <Leaf x={45} y={47} rotate={-26} scale={1.9} fill={LEAF_DEEP} />
-      <Leaf x={40} y={38} rotate={186} scale={1.5} />
-      <Leaf x={97} y={66} rotate={8} scale={2.4} />
-      <Leaf x={109} y={51} rotate={196} scale={1.9} fill={LEAF_DEEP} />
-      <Leaf x={116} y={44} rotate={16} scale={1.5} />
-      <Leaf x={74} y={84} rotate={200} scale={1.7} fill={LEAF_DEEP} />
-      <Leaf x={76} y={90} rotate={-20} scale={1.7} />
-      <Tendril x={64} y={74} rotate={188} scale={1.1} width={1.2} />
-      <Tendril x={88} y={78} rotate={-8} scale={1.1} width={1.2} />
-      <Bud x={57} y={40} rotate={-30} scale={1.1} />
-      <Bud x={98} y={44} rotate={26} scale={1.1} />
-      <Bloom cx={26} cy={26} r={12} />
-      <Bloom cx={126} cy={34} r={10} />
-      <Bloom cx={75} cy={56} r={13} />
+      <polygon
+        points="48,20 71,33.5 48,47 25,33.5"
+        fill={BRASS}
+        opacity="0.14"
+      />
+      <polygon
+        points="48,30 62,56 34,56"
+        fill={BRASS}
+        fillOpacity="0.16"
+        stroke={BRASS_HI}
+        strokeWidth="1.25"
+        strokeLinejoin="round"
+      />
+      <g stroke={BRASS} strokeWidth="0.95" opacity="0.55">
+        <line x1="48" y1="20" x2="48" y2="30" />
+        <line x1="71" y1="33.5" x2="62" y2="56" />
+        <line x1="25" y1="33.5" x2="34" y2="56" />
+        <line x1="71" y1="62.5" x2="62" y2="56" />
+        <line x1="25" y1="62.5" x2="34" y2="56" />
+        <line x1="48" y1="76" x2="34" y2="56" />
+        <line x1="48" y1="76" x2="62" y2="56" />
+      </g>
+      <circle cx="48" cy="47.5" r="2.5" fill={BRASS_HI} />
     </svg>
   );
 }

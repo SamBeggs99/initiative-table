@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { lazyRetry } from '../lib/lazy-retry';
 const SpellEditor = lazyRetry(() =>
   import('./spells/SpellEditor').then((m) => ({ default: m.SpellEditor })),
@@ -52,25 +53,30 @@ export function SpellsPanel() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [editor, setEditor] = useState<Spell | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [ready, setReady] = useState(false);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const autoSyncRef = useRef(false);
 
   const adapter = campaign ? getSystemAdapter(campaign.system) : null;
   const campaignId = campaign?.id;
   const system = campaign?.system;
   const maxLevel = system === 'pf2e' ? PF2E_MAX_SPELL_RANK : DND5E_MAX_SPELL_LEVEL;
+  const readyKey = campaignId && system ? `${campaignId}:${system}:${refreshKey}` : null;
+  const ready = readyKey !== null && loadedKey === readyKey;
 
   /*
    * The seed effect runs per campaign, not per keystroke; it reads the filters
    * through refs so its first search matches what the boxes say when it lands.
    */
   const queryRef = useRef(query);
-  queryRef.current = query;
   const levelRef = useRef(level);
-  levelRef.current = level;
   /** The system on screen now, so a sync that outlives a campaign switch can tell. */
   const systemRef = useRef(system);
-  systemRef.current = system;
+
+  useEffect(() => {
+    queryRef.current = query;
+    levelRef.current = level;
+    systemRef.current = system;
+  }, [query, level, system]);
 
   const refreshStats = async () => {
     if (!campaign) return;
@@ -78,12 +84,12 @@ export function SpellsPanel() {
   };
 
   useEffect(() => {
+    if (!campaignId || !system || !readyKey) return;
     let cancelled = false;
-    setReady(false);
     (async () => {
       try {
         await ensureSpellsSeeded();
-        if (!campaignId || !system || cancelled) return;
+        if (cancelled) return;
         const [nextStats, found] = await Promise.all([
           getSpellStats(system),
           searchSpells({
@@ -97,25 +103,22 @@ export function SpellsPanel() {
           setStats(nextStats);
           setResults(found.slice(0, RESULT_LIMIT));
           setSelectedId((id) => id ?? found[0]?.spell.id ?? null);
-          setReady(true);
+          setLoadedKey(readyKey);
         }
       } catch (err) {
         if (!cancelled) {
           setSyncMsg(err instanceof Error ? err.message : 'Could not open spells');
-          setReady(true);
+          setLoadedKey(readyKey);
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [campaignId, system, refreshKey]);
+  }, [campaignId, system, readyKey]);
 
   useEffect(() => {
-    if (!campaignId || !system || !ready) {
-      if (!campaignId) setResults([]);
-      return;
-    }
+    if (!campaignId || !system || !ready) return;
     let cancelled = false;
     const handle = window.setTimeout(async () => {
       const found = await searchSpells({
@@ -135,9 +138,15 @@ export function SpellsPanel() {
     };
   }, [campaignId, system, query, level, ready]);
 
+  const visibleResults = useMemo(
+    () => (campaignId && system ? results : []),
+    [campaignId, system, results],
+  );
+
   const selected = useMemo(
-    () => results.find((r) => r.spell.id === selectedId) ?? results[0],
-    [results, selectedId],
+    () =>
+      visibleResults.find((r) => r.spell.id === selectedId) ?? visibleResults[0],
+    [visibleResults, selectedId],
   );
 
   const runSync = async () => {
@@ -170,7 +179,9 @@ export function SpellsPanel() {
 
   // The auto-sync effect calls the latest runSync without re-running on it.
   const runSyncRef = useRef(runSync);
-  runSyncRef.current = runSync;
+  useEffect(() => {
+    runSyncRef.current = runSync;
+  });
 
   useEffect(() => {
     if (!ready || !adapter?.spells.syncEnabled) return;
@@ -184,19 +195,19 @@ export function SpellsPanel() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-1 text-xs text-muted">
-        <p className="min-w-0 flex-1">
+        <p className="min-w-0 flex-1 truncate">
           {adapter.spells.syncEnabled ? (
             <>
-              <span className="text-text">
+              <span className="font-mono-stats font-semibold tabular-nums text-text">
                 {(stats?.totalVisible ?? 0).toLocaleString()}
               </span>
               {stats?.lastSyncedAt
                 ? ` · ${formatSyncedAt(stats.lastSyncedAt)}`
                 : busy
-                  ? ' · fetching catalog'
-                  : ' · bundled subset'}
+                  ? ' · fetching'
+                  : ' · bundled'}
             </>
           ) : (
             (adapter.spells.syncDisabledReason ?? 'Player Core subset + homebrew')
@@ -209,7 +220,8 @@ export function SpellsPanel() {
             className="btn btn-sm btn-ghost"
             onClick={() => void runSync()}
           >
-            {busy ? 'Syncing…' : 'Sync'}
+            <RefreshCw size={12} className={busy ? 'animate-spin' : undefined} aria-hidden />
+            <span>{busy ? 'Syncing' : 'Sync'}</span>
           </button>
         )}
         <button
@@ -219,6 +231,7 @@ export function SpellsPanel() {
             setEditor(blankSpell(campaign.system, { campaignId: campaign.id }))
           }
         >
+          <Plus size={12} aria-hidden />
           New
         </button>
       </div>
@@ -226,13 +239,18 @@ export function SpellsPanel() {
         <p className="text-[11px] text-muted">{syncMsg}</p>
       )}
 
-      <div className="flex items-center gap-1">
-        <label className="min-w-0 flex-1">
+      <div className="flex items-center gap-1.5">
+        <label className="relative min-w-0 flex-1">
           <span className="sr-only">Search spells</span>
+          <Search
+            size={13}
+            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted"
+            aria-hidden
+          />
           <input
             id="spell-search"
-            className="field w-full text-sm"
-            placeholder="Search name, school, text…"
+            className="field w-full pr-7 pl-8 text-xs"
+            placeholder="Search spells…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -242,24 +260,34 @@ export function SpellsPanel() {
               }
             }}
           />
+          {query && (
+            <button
+              type="button"
+              className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-0.5 text-muted hover:text-text"
+              aria-label="Clear search"
+              onClick={() => setQuery('')}
+            >
+              <X size={12} aria-hidden />
+            </button>
+          )}
         </label>
         <label className="sr-only" htmlFor="spell-level">
           Level
         </label>
         <select
           id="spell-level"
-          className="field w-[6.5rem] shrink-0 py-1 text-xs"
+          className="field w-[5.75rem] shrink-0 py-1 text-xs"
           value={level === 'all' ? 'all' : String(level)}
           onChange={(e) => {
             const v = e.target.value;
             setLevel(v === 'all' ? 'all' : Number(v));
           }}
         >
-          <option value="all">All levels</option>
+          <option value="all">All</option>
           <option value="0">Cantrip</option>
           {Array.from({ length: maxLevel }, (_, i) => i + 1).map((n) => (
             <option key={n} value={String(n)}>
-              Level {n}
+              Lvl {n}
             </option>
           ))}
         </select>
@@ -268,18 +296,18 @@ export function SpellsPanel() {
       <ul className="min-h-0 flex-1 space-y-0.5 overflow-auto text-sm">
         {!ready ? (
           <li className="p-2 text-xs text-muted">Loading spells…</li>
-        ) : results.length === 0 ? (
+        ) : visibleResults.length === 0 ? (
           <li className="rounded border border-dashed border-border p-3 text-xs text-muted">
             No spells match. Try another name, or add homebrew.
           </li>
         ) : (
-          results.map((r) => (
+          visibleResults.map((r) => (
             <li key={r.spell.id}>
               <button
                 type="button"
-                className={`flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors ${
+                className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${
                   selected?.spell.id === r.spell.id
-                    ? 'border-accent/50 bg-accent/10 text-text'
+                    ? 'border-accent/45 bg-accent/10 text-text'
                     : 'border-transparent text-text hover:border-border hover:bg-panel-2'
                 }`}
                 onClick={() => {
@@ -290,21 +318,26 @@ export function SpellsPanel() {
                   if (r.spell.origin === 'homebrew') setEditor(r.spell);
                 }}
               >
-                <span className="name-identity min-w-0 flex-1 truncate">
-                  {r.spell.name}
+                <span className="min-w-0 flex-1">
+                  <span className="name-identity block truncate text-[13px] font-medium">
+                    {r.spell.name}
+                  </span>
+                  <span className="block truncate text-[10px] capitalize text-muted">
+                    {spellLevelLabel(r.spell)}
+                    {r.spell.school ? ` · ${r.spell.school}` : ''}
+                    {r.badge === 'Homebrew' || r.badge === 'This campaign'
+                      ? ` · ${r.badge}`
+                      : ''}
+                  </span>
                 </span>
-                <span className="shrink-0 font-mono-stats text-[10px] tabular-nums text-muted">
-                  {spellLevelLabel(r.spell)}
-                </span>
-                <span
-                  className={`badge-soft shrink-0 ${
-                    r.badge === 'Homebrew' || r.badge === 'This campaign'
-                      ? 'badge-condition'
-                      : ''
-                  }`}
-                >
-                  {r.badge}
-                </span>
+                {r.spell.concentration && (
+                  <span
+                    className="shrink-0 font-mono-stats text-[10px] font-semibold text-condition"
+                    title="Concentration"
+                  >
+                    C
+                  </span>
+                )}
               </button>
             </li>
           ))
@@ -326,6 +359,7 @@ export function SpellsPanel() {
                   setEditor(selected.spell);
                 }}
               >
+                <Pencil size={12} aria-hidden />
                 Edit
               </button>
             ) : undefined

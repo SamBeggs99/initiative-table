@@ -22,6 +22,7 @@ import {
   proficiencyBonusFromCr,
 } from '../../lib/statblock-derived';
 import { getSystemAdapter } from '../../systems';
+import { downloadText } from '../../lib/session-log';
 import { formatSpeedField, parseSpeedField } from '../../lib/speed-field';
 import type { Ability, StatBlock, System } from '../../types';
 import { ConfirmDialog } from '../ui/AskDialog';
@@ -100,13 +101,7 @@ function DefenseField({
 }
 
 function downloadJson(filename: string, contents: string) {
-  const blob = new Blob([contents], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadText(filename, contents, 'application/json');
 }
 
 export function CreatureEditor({
@@ -446,6 +441,11 @@ export function CreatureEditor({
               <PortraitField
                 value={draft.portraitDataUrl}
                 portraitId={draft.portraitId}
+                autoHint={{
+                  name: draft.name,
+                  type: draft.type,
+                  kind: 'monster',
+                }}
                 onChange={(portraitId) => patch({ portraitId })}
               />
               <div className="grid grid-cols-3 gap-2">

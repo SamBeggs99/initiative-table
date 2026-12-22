@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
+import { useState, type InputHTMLAttributes } from 'react';
 import {
   PARTIAL_NUMBER,
   clampTo,
@@ -8,30 +8,8 @@ import {
 } from '../../lib/number-field';
 
 /**
- * Numeric inputs that show what the number actually is.
- *
- * `<input type="number">` under React has a long-standing quirk: when the value
- * prop changes, react-dom decides whether to rewrite the DOM using **loose**
- * equality —
- *
- *     if (node.value != value) node.value = toString(value);
- *
- * `"01" == 1` is `true`, so React concludes the DOM already matches and leaves
- * it alone. Type a digit after a leading `0` and the field reads `01` forever,
- * even though state says `1`. The same trap catches `"1."`, `"+5"`, `"0.0"`
- * and `" 5"`; a default of `0` is simply the most common way to walk into it.
- *
- * So these keep the text the user is typing in local state, commit the parsed
- * number upward, and re-normalise the text on blur. React never has to
- * reconcile a number against a string, and the quirk cannot fire.
- *
- * Two things the raw inputs also got wrong, fixed here on the way:
- *
- * - **You can clear the field.** `Number('') || 0` snapped an emptied box
- *   straight back to `0`, so retyping meant select-all first. The box may sit
- *   empty while you type and only settles on blur.
- * - **You can type a negative.** `Number('-')` is `NaN`, which `|| 0` turned
- *   into `0` and re-rendered over the `-` you had just typed.
+ * Numeric inputs that show what the number actually is without `<input type="number">`
+ * quirks (stale leading zeros, broken empty states, broken negative typing).
  */
 
 type PassThrough = Omit<
@@ -39,28 +17,9 @@ type PassThrough = Omit<
   'value' | 'onChange' | 'min' | 'max' | 'type'
 >;
 
-interface NumericText {
+interface EditSession {
   text: string;
-  setText: (s: string) => void;
-  /** True while the user is the one driving the box. */
-  focused: React.MutableRefObject<boolean>;
-  /**
-   * True once the current text has been committed. Enter commits, and the blur
-   * that follows must not commit the same value a second time.
-   */
-  settled: React.MutableRefObject<boolean>;
-}
-
-function useNumericText(display: string): NumericText {
-  const [text, setText] = useState(display);
-  const focused = useRef(false);
-  const settled = useRef(true);
-  useEffect(() => {
-    // Follow the prop when the user is not the one driving it — an undo, a
-    // rest, a sheet reload. Never while focused, or it fights their typing.
-    if (!focused.current) setText(display);
-  }, [display]);
-  return { text, setText, focused, settled };
+  dirty: boolean;
 }
 
 /**
@@ -85,16 +44,20 @@ export function NumberField({
   allowEmpty?: boolean;
 } & PassThrough) {
   const display = allowEmpty && value === 0 ? '' : String(value);
-  const { text, setText, focused, settled } = useNumericText(display);
+  const [session, setSession] = useState<EditSession | null>(null);
+  const text = session ? session.text : display;
 
   /** Commit the typed text. `leaving` is a blur: Enter keeps the box focused. */
   const settle = (leaving: boolean) => {
-    if (leaving) focused.current = false;
-    if (settled.current) return;
-    settled.current = true;
-    const parsed = parseNumeric(text);
+    if (!session) return;
+    if (!session.dirty) {
+      if (leaving) setSession(null);
+      return;
+    }
+    const parsed = parseNumeric(session.text);
     const next = clampTo(parsed ?? 0, min, max);
-    setText(allowEmpty && next === 0 ? '' : String(next));
+    const nextText = allowEmpty && next === 0 ? '' : String(next);
+    setSession(leaving ? null : { text: nextText, dirty: false });
     onChange(next);
     onCommit?.(next);
   };
@@ -102,24 +65,18 @@ export function NumberField({
   return (
     <input
       {...rest}
-      // Deliberately text: `type="number"` is what carries the bug, and its
-      // spinners are useless at a table. inputMode still gives a phone the
-      // numeric keypad.
       type="text"
       inputMode="numeric"
       value={text}
       onFocus={(e) => {
-        focused.current = true;
-        settled.current = false;
+        setSession({ text: display, dirty: true });
         rest.onFocus?.(e);
       }}
       onChange={(e) => {
         const raw = e.target.value;
-        // Reject the keystroke rather than mangling it, so the caret stays put.
         if (!PARTIAL_NUMBER.test(raw)) return;
         const tidy = stripLeadingZeros(raw);
-        settled.current = false;
-        setText(tidy);
+        setSession({ text: tidy, dirty: true });
         onChange(clampWhileTyping(parseNumeric(tidy) ?? 0, max));
       }}
       onBlur={(e) => {
@@ -136,8 +93,7 @@ export function NumberField({
 
 /**
  * A number where blank is a real, distinct state — an un-rolled initiative, a
- * condition with no expiry. Empty emits `null` rather than collapsing to 0,
- * because "no initiative yet" and "initiative 0" are different facts.
+ * condition with no expiry. Empty emits `null` rather than collapsing to 0.
  */
 export function NullableNumberField({
   value,
@@ -154,16 +110,20 @@ export function NullableNumberField({
   max?: number;
 } & PassThrough) {
   const display = value == null ? '' : String(value);
-  const { text, setText, focused, settled } = useNumericText(display);
+  const [session, setSession] = useState<EditSession | null>(null);
+  const text = session ? session.text : display;
 
   /** Commit the typed text. `leaving` is a blur: Enter keeps the box focused. */
   const settle = (leaving: boolean) => {
-    if (leaving) focused.current = false;
-    if (settled.current) return;
-    settled.current = true;
-    const parsed = parseNumeric(text);
+    if (!session) return;
+    if (!session.dirty) {
+      if (leaving) setSession(null);
+      return;
+    }
+    const parsed = parseNumeric(session.text);
     const next = parsed == null ? null : clampTo(parsed, min, max);
-    setText(next == null ? '' : String(next));
+    const nextText = next == null ? '' : String(next);
+    setSession(leaving ? null : { text: nextText, dirty: false });
     onChange(next);
     onCommit?.(next);
   };
@@ -175,16 +135,14 @@ export function NullableNumberField({
       inputMode="numeric"
       value={text}
       onFocus={(e) => {
-        focused.current = true;
-        settled.current = false;
+        setSession({ text: display, dirty: true });
         rest.onFocus?.(e);
       }}
       onChange={(e) => {
         const raw = e.target.value;
         if (!PARTIAL_NUMBER.test(raw)) return;
         const tidy = stripLeadingZeros(raw);
-        settled.current = false;
-        setText(tidy);
+        setSession({ text: tidy, dirty: true });
         const parsed = parseNumeric(tidy);
         onChange(parsed == null ? null : clampWhileTyping(parsed, max));
       }}

@@ -133,3 +133,68 @@ describe('ledger buyers across export/import', () => {
     expect(anaLine.buyerId).toBe(imported.party[0]!.id);
   });
 });
+
+describe('parseCampaignImport: security hardening', () => {
+  it('strips unsafe external and SVG portraitDataUrl values while keeping valid raster portraits', () => {
+    const validJpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    const raw = JSON.stringify({
+      campaign: {
+        name: 'Ravenloft',
+        system: 'dnd5e',
+        party: [
+          { id: 'p1', name: 'Hero', portraitDataUrl: 'https://evil.example/pixel.png' },
+          { id: 'p2', name: 'Cleric', portraitDataUrl: validJpeg },
+        ],
+        npcs: [
+          {
+            id: 'n1',
+            name: 'Strahd',
+            portraitDataUrl: 'data:image/svg+xml;base64,PHN2Zy8+',
+            statBlock: {
+              name: 'Strahd',
+              portraitDataUrl: 'javascript:alert(1)',
+            },
+          },
+        ],
+      },
+      combat: {
+        combatants: [
+          {
+            id: 'cb1',
+            name: 'Wight',
+            statBlock: {
+              name: 'Wight',
+              portraitDataUrl: 'https://evil.example/wight.png',
+            },
+          },
+        ],
+        loot: [],
+      },
+    });
+
+    const result = parseCampaignImport(raw);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.payload.campaign.party[0]?.portraitDataUrl).toBeUndefined();
+    expect(result.payload.campaign.party[1]?.portraitDataUrl).toBe(validJpeg);
+    expect(result.payload.campaign.npcs[0]?.portraitDataUrl).toBeUndefined();
+    expect(result.payload.campaign.npcs[0]?.statBlock?.portraitDataUrl).toBeUndefined();
+    expect(result.payload.combat?.combatants[0]?.statBlock?.portraitDataUrl).toBeUndefined();
+  });
+
+  it('strips prototype-polluting keys from imported campaign JSON', () => {
+    const raw =
+      '{"__proto__":{"polluted":true},"campaign":{"name":"Safe","system":"dnd5e","__proto__":{"evil":1},"party":[{"id":"p1","name":"Aria","__proto__":{"admin":true}}]}}';
+    const result = parseCampaignImport(raw);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(
+      Object.prototype.hasOwnProperty.call(result.payload.campaign, '__proto__'),
+    ).toBe(false);
+    expect(
+      Object.prototype.hasOwnProperty.call(result.payload.campaign.party[0]!, '__proto__'),
+    ).toBe(false);
+    expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+  });
+});

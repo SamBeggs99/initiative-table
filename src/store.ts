@@ -134,10 +134,7 @@ import {
  * user no longer gets a full-brightness flash on load.
  */
 function preferredTheme(): Settings['theme'] {
-  if (typeof window === 'undefined' || !window.matchMedia) return 'night';
-  return window.matchMedia('(prefers-color-scheme: light)').matches
-    ? 'day'
-    : 'night';
+  return 'night';
 }
 
 const defaultSettings: Settings = {

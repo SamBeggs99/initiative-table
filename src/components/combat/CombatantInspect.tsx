@@ -3,6 +3,7 @@ import { adjustAbilityBonus } from '../../lib/statblock-derived';
 import { selectActiveCampaign, useStore } from '../../store';
 import type { StatBlockFormModel } from '../../systems';
 import type { Combatant, Entry, NpcRecord, PartyMember } from '../../types';
+import { autoAssignPortraitId } from '../../lib/portrait-bank';
 import { PortraitThumb } from '../ui/Portrait';
 import { StatBlockPreview } from '../statblock/StatBlockPreview';
 import type { ActionCost } from '../../lib/pf2e-actions';
@@ -90,10 +91,20 @@ function PartyCard({
     >
       <header className="mb-2 flex items-start gap-3">
         <PortraitThumb
-          portraitId={member.portraitId}
+          portraitId={
+            member.portraitId ??
+            (!member.portraitDataUrl
+              ? autoAssignPortraitId({
+                  name: member.name,
+                  charClass: member.class,
+                  kind: 'pc',
+                })
+              : undefined)
+          }
           src={member.portraitDataUrl}
           alt=""
           size="md"
+          className="h-14 w-14 shrink-0 rounded-lg border border-accent/40 shadow-md"
         />
         <div className="min-w-0">
           <h3 className="sheet-title text-2xl leading-tight">{member.name}</h3>
@@ -131,10 +142,23 @@ function NpcCard({ npc, combatant }: { npc: NpcRecord; combatant: Combatant }) {
     >
       <header className="mb-2 flex items-start gap-3">
         <PortraitThumb
-          portraitId={npc.portraitId ?? npc.statBlock?.portraitId}
+          portraitId={
+            npc.portraitId ??
+            npc.statBlock?.portraitId ??
+            (!(npc.portraitDataUrl || npc.statBlock?.portraitDataUrl)
+              ? autoAssignPortraitId({
+                  name: npc.name,
+                  role: npc.role,
+                  type: npc.statBlock?.type,
+                  tags: npc.tags,
+                  kind: npc.statBlock ? 'monster' : 'npc',
+                })
+              : undefined)
+          }
           src={npc.portraitDataUrl ?? npc.statBlock?.portraitDataUrl}
           alt=""
           size="md"
+          className="h-14 w-14 shrink-0 rounded-lg border border-accent/40 shadow-md"
         />
         <div className="min-w-0">
           <h3 className="sheet-title text-2xl leading-tight">{npc.name}</h3>
@@ -219,15 +243,29 @@ export function CombatantInspect({
 
   return (
     <div className="stat-sheet p-3 text-sm">
-      <h3 className="sheet-title text-2xl leading-tight">{combatant.name}</h3>
-      <p className="mb-2 text-xs italic text-muted">
-        {combatant.kind === 'pc'
-          ? 'Player character'
-          : combatant.kind === 'lair'
-            ? 'Lair action'
-            : 'Combatant'}
-        {combatant.charClass ? ` · ${combatant.charClass}` : ''}
-      </p>
+      <header className="mb-2 flex items-start gap-3">
+        <PortraitThumb
+          portraitId={autoAssignPortraitId({
+            name: combatant.name,
+            charClass: combatant.charClass,
+            kind: combatant.kind === 'pc' ? 'pc' : 'monster',
+          })}
+          alt=""
+          size="md"
+          className="h-14 w-14 shrink-0 rounded-lg border border-accent/40 shadow-md"
+        />
+        <div className="min-w-0">
+          <h3 className="sheet-title text-2xl leading-tight">{combatant.name}</h3>
+          <p className="text-xs italic text-muted">
+            {combatant.kind === 'pc'
+              ? 'Player character'
+              : combatant.kind === 'lair'
+                ? 'Lair action'
+                : 'Combatant'}
+            {combatant.charClass ? ` · ${combatant.charClass}` : ''}
+          </p>
+        </div>
+      </header>
       <LiveLine combatant={combatant} />
       {combatant.notes.trim() ? (
         <p className="whitespace-pre-wrap text-xs text-text">{combatant.notes}</p>

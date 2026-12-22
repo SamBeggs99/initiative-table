@@ -1,4 +1,32 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  BookOpen,
+  Calculator,
+  ChevronDown,
+  ChevronRight,
+  FolderKanban,
+  FolderOpen,
+  LogOut,
+  Moon,
+  MoreHorizontal,
+  PanelLeftClose,
+  PanelRightClose,
+  PanelRightOpen,
+  Pin,
+  Plus,
+  Rows3,
+  ScrollText,
+  Search,
+  Settings,
+  Skull,
+  Sparkles,
+  Store,
+  Sun,
+  Swords,
+  Timer,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 import { lazyRetry } from './lib/lazy-retry';
 import { LazyOverlay } from './components/ui/LazyOverlay';
 import { BestiaryPanel } from './components/BestiaryPanel';
@@ -13,6 +41,7 @@ import { TrackersPanel } from './components/TrackersPanel';
 import { ScratchpadPanel } from './components/ScratchpadPanel';
 import { ToastHost } from './components/ToastHost';
 import { promoteLogToSessionNotes } from './lib/session-notes';
+import { seedDemoFightIfEmpty } from './lib/demo-fight';
 import {
   BloomCluster,
   Sprig,
@@ -67,21 +96,20 @@ const SignOutDialog = lazyRetry(() =>
 );
 
 type SessionMode = 'setup' | 'combat' | 'downtime';
-type RosterSection = 'players' | 'npcs' | 'shops' | 'library' | 'notes';
+type RosterSection = 'players' | 'npcs' | 'shops' | 'bestiary' | 'spells' | 'notes';
 
-/**
- * The name the pane no longer prints. A sighted DM reads it off the selected
- * tab; a screen-reader user has no strip to glance at, so the region keeps
- * saying what it is.
- */
-const SECTION_LABELS: Record<RosterSection, string> = {
-  players: 'Players & characters',
-  npcs: 'NPC roster',
-  shops: 'Shops & merchants',
-  library: 'Library',
-  notes: 'Session notes',
+const SECTION_META: Record<
+  RosterSection,
+  { label: string; shortLabel: string; ariaLabel: string }
+> = {
+  players: { label: 'Party', shortLabel: 'Party', ariaLabel: 'Players & characters' },
+  npcs: { label: 'NPCs', shortLabel: 'NPCs', ariaLabel: 'NPC roster' },
+  shops: { label: 'Shops', shortLabel: 'Shops', ariaLabel: 'Shops & merchants' },
+  bestiary: { label: 'Bestiary', shortLabel: 'Bestiary', ariaLabel: 'Bestiary & creatures' },
+  spells: { label: 'Spells', shortLabel: 'Spells', ariaLabel: 'Spell library' },
+  notes: { label: 'Session Notes', shortLabel: 'Notes', ariaLabel: 'Session notes' },
 };
-type LibraryPane = 'creatures' | 'spells';
+
 /** Below `md` the app shows one of these at a time, chosen from a bottom bar. */
 type MobilePane = 'roster' | 'combat' | 'log';
 
@@ -106,22 +134,26 @@ function CampaignStrip({
   const campaigns = useStore((s) => s.campaigns);
   const activeCampaignId = useStore((s) => s.activeCampaignId);
   const setActiveCampaign = useStore((s) => s.setActiveCampaign);
+  const theme = useStore((s) => s.settings.theme);
+  const updateSettings = useStore((s) => s.updateSettings);
   const active = campaigns.find((c) => c.id === activeCampaignId);
+  const adapter = active ? getSystemAdapter(active.system) : null;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
   // The open campaign stays listed even if archived, so the select can show it.
   const listed = campaigns.filter((c) => !c.archived || c.id === activeCampaignId);
   const archivedCount = campaigns.filter((c) => c.archived).length;
+  const isNight = theme === 'night';
 
   return (
     <>
-      <header className="rail header-vine flex min-h-12 shrink-0 items-center gap-2 border-b border-border px-3 py-1.5 sm:px-4">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <SproutMark />
-          <label className="flex min-w-0 flex-1 items-center">
+      <header className="rail flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-1.5 sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <SproutMark size={24} className="shrink-0" />
+          <label className="group relative flex min-w-0 max-w-xs items-center">
             <span className="sr-only">Campaign</span>
             <select
-              className="max-w-full min-w-0 truncate border-0 bg-transparent py-1 font-display text-base font-semibold text-text outline-none focus:text-accent"
+              className="max-w-full min-w-0 cursor-pointer appearance-none truncate rounded-md border border-transparent bg-transparent py-1 pr-6 pl-1.5 font-display text-base font-semibold text-text outline-none transition-colors hover:border-border hover:bg-panel-2 focus:border-accent/50 focus:bg-panel-2"
               value={activeCampaignId ?? ''}
               onChange={(e) => {
                 if (e.target.value === '__new__') {
@@ -146,17 +178,44 @@ function CampaignStrip({
                 Manage campaigns…{archivedCount > 0 ? ` (${archivedCount} archived)` : ''}
               </option>
             </select>
+            <ChevronDown
+              size={14}
+              aria-hidden
+              className="pointer-events-none absolute right-1.5 text-muted transition-colors group-hover:text-accent"
+            />
           </label>
+          {adapter && (
+            <span className="hidden items-center gap-2 text-xs text-muted sm:inline-flex">
+              <span className="h-3.5 w-px bg-border" aria-hidden />
+              <span className="whitespace-nowrap font-medium">
+                {adapter.label}
+              </span>
+            </span>
+          )}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+
+        <div className="flex shrink-0 items-center gap-1.5">
           <CloudStatusPill />
           <button
             type="button"
-            className="btn btn-text btn-sm hidden sm:inline-flex shared-hide"
-            title="Command palette"
+            className="btn btn-sm shared-hide hidden sm:inline-flex text-muted hover:text-text"
+            title="Command palette (Ctrl+K)"
             onClick={onOpenPalette}
           >
-            <kbd className="chip font-mono-stats text-[10px]">Ctrl+K</kbd>
+            <Search size={13} aria-hidden />
+            <span className="hidden md:inline text-xs font-normal">Command…</span>
+            <kbd className="ml-0.5 rounded border border-border bg-surface/70 px-1 py-0.5 font-mono-stats text-[10px] leading-none text-muted">
+              Ctrl+K
+            </kbd>
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm shared-hide"
+            title={isNight ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={isNight ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={() => updateSettings({ theme: isNight ? 'day' : 'night' })}
+          >
+            {isNight ? <Sun size={15} aria-hidden /> : <Moon size={15} aria-hidden />}
           </button>
           <HeaderOverflow
             hasCampaign={Boolean(active)}
@@ -227,65 +286,74 @@ function HeaderOverflow({
         title="Campaign and account menu"
         onClick={() => setOpen((v) => !v)}
       >
-        ⋯
+        <MoreHorizontal size={16} aria-hidden />
       </button>
       {open && (
         <div
           role="menu"
-          className="card absolute right-0 z-40 mt-1 min-w-44 overflow-hidden py-1 shadow-2xl"
+          className="card menu-pop-in absolute right-0 z-40 mt-1.5 min-w-52 overflow-hidden border-border-strong py-1 shadow-2xl"
         >
           <button
             type="button"
             role="menuitem"
-            className="btn btn-ghost w-full justify-start rounded-none"
+            className="btn btn-ghost w-full justify-start rounded-none px-3 py-2 text-xs"
             onClick={() => {
               setOpen(false);
               onNewCampaign();
             }}
           >
+            <Plus size={14} className="text-accent" aria-hidden />
             New campaign
           </button>
           <button
             type="button"
             role="menuitem"
-            className="btn btn-ghost w-full justify-start rounded-none"
+            className="btn btn-ghost w-full justify-start rounded-none px-3 py-2 text-xs"
             onClick={() => {
               setOpen(false);
               onManageCampaigns();
             }}
           >
+            <FolderKanban size={14} className="text-muted" aria-hidden />
             Manage campaigns
           </button>
           {hasCampaign && (
             <button
               type="button"
               role="menuitem"
-              className="btn btn-ghost w-full justify-start rounded-none"
+              className="btn btn-ghost w-full justify-start rounded-none px-3 py-2 text-xs"
               onClick={() => {
                 setOpen(false);
                 onOpenSettings();
               }}
             >
-              Settings
+              <Settings size={14} className="text-muted" aria-hidden />
+              Campaign settings
             </button>
           )}
+          <div className="my-1 border-t border-border/70" role="separator" />
           <button
             type="button"
             role="menuitem"
-            className="btn btn-ghost w-full justify-start rounded-none"
+            className="btn btn-ghost w-full justify-start rounded-none px-3 py-2 text-xs"
             onClick={() =>
               updateSettings({
                 theme: settings.theme === 'night' ? 'day' : 'night',
               })
             }
           >
-            {settings.theme === 'night' ? 'Day theme' : 'Night theme'}
+            {settings.theme === 'night' ? (
+              <Sun size={14} className="text-muted" aria-hidden />
+            ) : (
+              <Moon size={14} className="text-muted" aria-hidden />
+            )}
+            {settings.theme === 'night' ? 'Light theme' : 'Dark theme'}
           </button>
           {hasCampaign && (
             <button
               type="button"
               role="menuitem"
-              className="btn btn-ghost w-full justify-start rounded-none"
+              className="btn btn-ghost w-full justify-start rounded-none px-3 py-2 text-xs"
               onClick={() =>
                 updateSettings({
                   density:
@@ -293,22 +361,29 @@ function HeaderOverflow({
                 })
               }
             >
-              {settings.density === 'compact' ? 'Comfortable density' : 'Compact density'}
+              <Rows3 size={14} className="text-muted" aria-hidden />
+              {settings.density === 'compact'
+                ? 'Comfortable density'
+                : 'Compact density'}
             </button>
           )}
           {configured && session && (
-            <button
-              type="button"
-              role="menuitem"
-              className="btn btn-ghost w-full justify-start rounded-none"
-              title={email ? `Signed in as ${email}` : 'Sign out'}
-              onClick={() => {
-                setOpen(false);
-                setSignOutOpen(true);
-              }}
-            >
-              Sign out
-            </button>
+            <>
+              <div className="my-1 border-t border-border/70" role="separator" />
+              <button
+                type="button"
+                role="menuitem"
+                className="btn btn-ghost w-full justify-start rounded-none px-3 py-2 text-xs text-damage"
+                title={email ? `Signed in as ${email}` : 'Sign out'}
+                onClick={() => {
+                  setOpen(false);
+                  setSignOutOpen(true);
+                }}
+              >
+                <LogOut size={14} aria-hidden />
+                Sign out
+              </button>
+            </>
           )}
         </div>
       )}
@@ -324,21 +399,16 @@ function HeaderOverflow({
 function LeftColumn({
   section,
   setSection,
-  libraryPane,
-  setLibraryPane,
-  mode,
   collapsed,
   onExpand,
   onCollapse,
   onStartWizard,
   width,
   onResize,
+  isMobile = false,
 }: {
   section: RosterSection;
   setSection: (s: RosterSection) => void;
-  libraryPane: LibraryPane;
-  setLibraryPane: (p: LibraryPane) => void;
-  mode: SessionMode;
   collapsed: boolean;
   onExpand?: () => void;
   onCollapse?: () => void;
@@ -346,177 +416,251 @@ function LeftColumn({
   /** Desktop only: drag the roster's right edge to resize it. */
   width?: number;
   onResize?: (width: number) => void;
+  isMobile?: boolean;
 }) {
   const active = useStore(selectActiveCampaign);
   const adapter = active ? getSystemAdapter(active.system) : null;
 
-  if (collapsed) {
+  const navItems: {
+    id: RosterSection;
+    label: string;
+    shortLabel: string;
+    icon: typeof Users;
+    count: number | null;
+  }[] = [
+    {
+      id: 'players',
+      label: 'Party',
+      shortLabel: 'Party',
+      icon: Users,
+      count: active && active.party.length > 0 ? active.party.length : null,
+    },
+    {
+      id: 'npcs',
+      label: 'NPCs',
+      shortLabel: 'NPCs',
+      icon: UserCheck,
+      count: active && active.npcs.length > 0 ? active.npcs.length : null,
+    },
+    {
+      id: 'shops',
+      label: 'Shops',
+      shortLabel: 'Shops',
+      icon: Store,
+      count:
+        active && (active.vendors ?? []).length > 0
+          ? (active.vendors ?? []).length
+          : null,
+    },
+    {
+      id: 'bestiary',
+      label: 'Bestiary',
+      shortLabel: 'Bestiary',
+      icon: Skull,
+      count: null,
+    },
+    {
+      id: 'spells',
+      label: 'Spells',
+      shortLabel: 'Spells',
+      icon: Sparkles,
+      count: null,
+    },
+    {
+      id: 'notes',
+      label: 'Session Notes',
+      shortLabel: 'Notes',
+      icon: BookOpen,
+      count:
+        active && (active.sessionNotes ?? []).length > 0
+          ? (active.sessionNotes ?? []).length
+          : null,
+    },
+  ];
+
+  const handleRailClick = (id: RosterSection) => {
+    if (!collapsed && section === id && onCollapse) {
+      onCollapse();
+      return;
+    }
+    setSection(id);
+    if (collapsed) onExpand?.();
+  };
+
+  if (!isMobile && collapsed) {
     return (
-      <aside className="rail hidden min-h-0 w-12 flex-col items-center gap-2 border-r border-border py-3 md:flex">
-        {(
-          [
-            ['players', 'P', 'Players'],
-            ['npcs', 'N', 'NPCs'],
-            ['shops', 'S', 'Shops'],
-            ['library', 'L', 'Library'],
-            ['notes', 'Nt', 'Notes'],
-          ] as const
-        ).map(([id, letter, title]) => (
-          <button
-            key={id}
-            type="button"
-            className={`btn btn-sm ${section === id ? 'btn-accent' : 'btn-ghost'}`}
-            title={title}
-            onClick={() => {
-              setSection(id);
-              onExpand?.();
-            }}
-          >
-            {letter}
-          </button>
-        ))}
-      </aside>
+      <nav
+        className="activity-rail hidden md:flex"
+        aria-label="Workspace navigation"
+      >
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const isCurrent = section === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className="activity-btn"
+              aria-pressed={false}
+              data-last={isCurrent || undefined}
+              title={
+                item.count != null
+                  ? `${item.label} (${item.count}) — click to open`
+                  : `${item.label} — click to open`
+              }
+              aria-label={item.label}
+              onClick={() => handleRailClick(item.id)}
+            >
+              <Icon size={17} strokeWidth={1.75} aria-hidden />
+              <span className="activity-btn-label">{item.shortLabel}</span>
+              {item.count != null && (
+                <span className="activity-badge">{item.count}</span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
     );
   }
 
   return (
-    <aside className="rail rail-vine rail-vine-left relative flex min-h-0 flex-col border-r border-border">
-      {width != null && onResize && onCollapse && (
-        <PanelResizeHandle
-          edge="right"
-          label="Resize campaign roster"
-          width={width}
-          onResize={onResize}
-          onSnapClosed={onCollapse}
-        />
+    <div className="relative flex min-h-0 flex-1 md:flex-none">
+      {/* Desktop persistent left icon dock */}
+      {!isMobile && (
+        <nav
+          className="activity-rail hidden md:flex"
+          aria-label="Workspace navigation"
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isCurrent = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className="activity-btn"
+                aria-pressed={isCurrent}
+                title={
+                  item.count != null
+                    ? `${item.label} (${item.count})`
+                    : item.label
+                }
+                aria-label={item.label}
+                onClick={() => handleRailClick(item.id)}
+              >
+                <Icon size={17} strokeWidth={1.75} aria-hidden />
+                <span className="activity-btn-label">{item.shortLabel}</span>
+                {item.count != null && (
+                  <span className="activity-badge">{item.count}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
       )}
-      <div className="header-vine panel-sprig relative border-b border-border px-3 py-3">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <div className="section-title section-title-leaf">Campaign roster</div>
-          <div className="flex items-center gap-1">
-            <span className="badge-soft text-[10px] capitalize">{mode}</span>
+
+      <aside className="rail relative flex min-h-0 min-w-0 flex-1 flex-col border-r border-border">
+        {!isMobile && width != null && onResize && onCollapse && (
+          <PanelResizeHandle
+            edge="right"
+            label="Resize campaign drawer"
+            width={width}
+            onResize={onResize}
+            onSnapClosed={onCollapse}
+          />
+        )}
+
+        {/* Drawer header */}
+        <div className="shrink-0 border-b border-border px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="truncate font-display text-[15px] font-semibold text-text">
+              {SECTION_META[section].label}
+            </h2>
             {onCollapse && (
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
-                title="Collapse roster"
+                className="btn btn-ghost btn-sm text-muted hover:text-text"
+                title="Collapse sidebar"
+                aria-label="Collapse sidebar"
                 onClick={onCollapse}
               >
-                Hide
+                <PanelLeftClose size={15} aria-hidden />
               </button>
             )}
           </div>
-        </div>
-        {active && (
-          <div
-            className="seg grid-cols-5"
-            role="tablist"
-            aria-label="Roster sections"
-          >
-            {/*
-              A count only when there is something to count. Zero is the least
-              informative thing a badge can say, and it said it on the very
-              screen — a fresh campaign — with the least room to spare.
-            */}
-            {(
-              [
-                ['players', 'Players', active.party.length || null],
-                ['npcs', 'NPCs', active.npcs.length || null],
-                ['shops', 'Shops', (active.vendors ?? []).length || null],
-                ['library', 'Library', null],
-                [
-                  'notes',
-                  'Notes',
-                  (active.sessionNotes ?? []).length || null,
-                ],
-              ] as const
-            ).map(([id, label, count]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={section === id}
-                className="seg-item"
-                onClick={() => setSection(id)}
-              >
-                {label}
-                {count != null && (
-                  <span className="ml-0.5 font-mono-stats tabular-nums opacity-70">
-                    {count}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-auto p-3 text-sm">
-        {!active || !adapter ? (
-          <div className="flex flex-col items-center px-2 py-8 text-center">
-            <BloomCluster />
-            <p className="mt-3 text-muted">
-              Create or select a campaign to manage players, NPCs, creatures, and
-              notes.
-            </p>
-            <button
-              type="button"
-              className="btn btn-accent mt-3"
-              onClick={onStartWizard}
+
+          {/* Mobile section selector strip */}
+          {isMobile && active && (
+            <div
+              className="mt-2.5 flex gap-1 overflow-x-auto pb-0.5"
+              role="tablist"
+              aria-label="Campaign sections"
             >
-              Get started
-            </button>
-          </div>
-        ) : (
-          <section
-            className="flex min-h-0 flex-1 flex-col"
-            aria-label={SECTION_LABELS[section]}
-          >
-            {/*
-              No heading, and no standing paragraph of explanation. The tab
-              above already names the section, and a blurb that restates it
-              cost three lines of a 14rem rail, for the whole life of the
-              campaign, to say something a DM needs once. What was worth
-              keeping now lives in each panel's empty state, where it is read
-              at the moment it helps and goes away as soon as there is
-              anything real to look at.
-            */}
-            {section === 'players' && <PartyPanel />}
-            {section === 'npcs' && <NpcPanel />}
-            {section === 'shops' && <VendorPanel />}
-            {section === 'library' && (
-              <>
-                <div
-                  className="seg mb-3 grid-cols-2"
-                  role="tablist"
-                  aria-label="Library"
-                >
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const selected = section === item.id;
+                return (
                   <button
+                    key={item.id}
                     type="button"
                     role="tab"
-                    aria-selected={libraryPane === 'creatures'}
-                    className="seg-item"
-                    onClick={() => setLibraryPane('creatures')}
+                    aria-selected={selected}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                      selected
+                        ? 'border-accent/45 bg-accent/12 text-accent'
+                        : 'border-border/80 bg-panel-2/60 text-muted hover:text-text'
+                    }`}
+                    onClick={() => setSection(item.id)}
                   >
-                    Creatures
+                    <Icon size={13} aria-hidden />
+                    <span>{item.shortLabel}</span>
+                    {item.count != null && (
+                      <span className="font-mono-stats text-[10px] tabular-nums opacity-75">
+                        {item.count}
+                      </span>
+                    )}
                   </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={libraryPane === 'spells'}
-                    className="seg-item"
-                    onClick={() => setLibraryPane('spells')}
-                  >
-                    Spells
-                  </button>
-                </div>
-                {libraryPane === 'creatures' ? <BestiaryPanel /> : <SpellsPanel />}
-              </>
-            )}
-            {section === 'notes' && <NotesPanel />}
-          </section>
-        )}
-      </div>
-    </aside>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Drawer content */}
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-auto p-3 text-sm">
+          {!active || !adapter ? (
+            <div className="flex flex-col items-center px-3 py-10 text-center">
+              <BloomCluster />
+              <p className="mt-3 text-xs leading-relaxed text-muted">
+                Create or select a campaign to manage your party, NPCs, shops,
+                bestiary, spells, and notes.
+              </p>
+              <button
+                type="button"
+                className="btn btn-accent mt-4"
+                onClick={onStartWizard}
+              >
+                <Plus size={14} aria-hidden />
+                Get started
+              </button>
+            </div>
+          ) : (
+            <section
+              key={section}
+              className="panel-enter flex min-h-0 flex-1 flex-col"
+              aria-label={SECTION_META[section].ariaLabel}
+            >
+              {section === 'players' && <PartyPanel />}
+              {section === 'npcs' && <NpcPanel />}
+              {section === 'shops' && <VendorPanel />}
+              {section === 'bestiary' && <BestiaryPanel />}
+              {section === 'spells' && <SpellsPanel />}
+              {section === 'notes' && <NotesPanel />}
+            </section>
+          )}
+        </div>
+      </aside>
+    </div>
   );
 }
 
@@ -545,18 +689,11 @@ function PanelResizeHandle({
     live: number;
     grid: HTMLElement | null;
   } | null>(null);
-  // A grip on the panel's left edge widens it when dragged left, and vice versa.
   const sign = edge === 'left' ? -1 : 1;
-  // The grid column this grip drives: the log sits right, the roster left.
   const cssVar = edge === 'left' ? '--right-w' : '--left-w';
   const grow = edge === 'left' ? 'ArrowLeft' : 'ArrowRight';
   const shrink = edge === 'left' ? 'ArrowRight' : 'ArrowLeft';
-  /*
-   * While dragging, the width goes straight onto the grid's CSS variable:
-   * committing it to React state on every pointer move re-rendered the whole
-   * table and rewrote localStorage dozens of times a second. State (and the
-   * saved preference) only hear about it once, when the drag ends.
-   */
+
   const end = (el: HTMLElement, pointerId?: number, commit = true) => {
     const d = drag.current;
     drag.current = null;
@@ -594,7 +731,6 @@ function PanelResizeHandle({
         const raw = d.width + sign * (e.clientX - d.x);
         if (shouldSnapClosed(raw)) {
           end(e.currentTarget, e.pointerId, false);
-          // Put back the width React last rendered, so reopening restores it.
           d.grid?.style.setProperty(cssVar, `${d.width}px`);
           onSnapClosed();
           return;
@@ -619,7 +755,7 @@ function PanelResizeHandle({
   );
 }
 
-/** The folded-away panel: a thin rail that brings it back. */
+/** The folded-away right utility panel: a sleek rail that expands it. */
 function CollapsedRightRail({
   logCount,
   onExpand,
@@ -628,21 +764,21 @@ function CollapsedRightRail({
   onExpand: () => void;
 }) {
   return (
-    <aside className="rail flex min-h-0 flex-col items-center gap-2 border-l border-border py-3">
+    <aside className="rail flex min-h-0 flex-col items-center gap-3 border-l border-border py-3">
       <button
         type="button"
-        className="btn btn-ghost btn-sm"
+        className="btn btn-ghost btn-sm text-muted hover:text-accent"
         onClick={onExpand}
-        title="Show trackers and session log"
-        aria-label="Show trackers and session log"
+        title="Show trackers, scratchpad, and log"
+        aria-label="Show trackers, scratchpad, and log"
       >
-        «
+        <PanelRightOpen size={16} aria-hidden />
       </button>
       <button
         type="button"
         className="panel-rail-label"
         onClick={onExpand}
-        title="Show trackers and session log"
+        title="Show trackers, scratchpad, and log"
       >
         Trackers · Log{logCount > 0 ? ` (${logCount})` : ''}
       </button>
@@ -671,7 +807,7 @@ function RightColumn({
       entry,
     );
     upsertSessionNote(note);
-    pushToast('Pinned to Notes (left roster)');
+    pushToast('Pinned to Session Notes');
   };
 
   const [localTab, setLocalTab] = useState<'scratch' | 'log'>('scratch');
@@ -686,14 +822,13 @@ function RightColumn({
     );
   }
   const logOpen = prefs?.logOpen ?? true;
-  // The phone pane has no saved prefs: it keeps its tab for as long as it is open.
   const tab = prefs?.bottomTab ?? localTab;
   const setTab = (t: 'scratch' | 'log') =>
     onPrefs ? onPrefs({ bottomTab: t, logOpen: true }) : setLocalTab(t);
   const showLog = logOpen && tab === 'log';
 
   return (
-    <aside className="rail rail-vine rail-vine-right relative flex min-h-0 flex-col border-l border-border">
+    <aside className="rail relative flex min-h-0 flex-col border-l border-border">
       {resizable && (
         <PanelResizeHandle
           edge="left"
@@ -709,61 +844,82 @@ function RightColumn({
             resizable && (
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-ghost btn-sm text-muted hover:text-text"
                 onClick={() => onPrefs({ collapsed: true })}
                 title="Hide trackers and session log"
                 aria-label="Hide trackers and session log"
               >
-                »
+                <PanelRightClose size={15} aria-hidden />
               </button>
             )
           }
         />
         <section
           className={`flex flex-col px-3 ${
-            logOpen ? (tab === 'scratch' ? 'min-h-72 flex-1 py-3' : 'min-h-32 py-3') : 'shrink-0 py-2'
+            logOpen
+              ? tab === 'scratch'
+                ? 'min-h-72 flex-1 py-3'
+                : 'min-h-32 py-3'
+              : 'shrink-0 py-2'
           }`}
         >
-          <div className="mb-2 flex items-center gap-1" role="tablist" aria-label="Scratchpad and session log">
+          <div className="mb-2.5 flex items-center gap-1.5">
             {onPrefs && (
               <button
                 type="button"
-                className="section-title flex items-center text-left"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-panel-2 hover:text-text"
                 aria-expanded={logOpen}
                 onClick={() => onPrefs({ logOpen: !logOpen })}
                 title={logOpen ? 'Fold this section away' : 'Show this section'}
-                aria-label={logOpen ? 'Fold scratchpad and log' : 'Show scratchpad and log'}
+                aria-label={
+                  logOpen ? 'Fold scratchpad and log' : 'Show scratchpad and log'
+                }
               >
-                <span aria-hidden>{logOpen ? '▾' : '▸'}</span>
-              </button>
-            )}
-            {(
-              [
-                ['scratch', 'Scratchpad'],
-                ['log', 'Session log'],
-              ] as const
-            ).map(([id, name]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
-                className={`section-title rounded px-1.5 py-0.5 transition-colors ${
-                  tab === id ? 'text-text' : 'text-muted/70 hover:text-muted'
-                }`}
-                onClick={() => setTab(id)}
-              >
-                {name}
-                {id === 'log' && tab !== 'log' && log.length > 0 && (
-                  <span className="ml-1 font-normal normal-case tracking-normal text-muted">
-                    ({log.length})
-                  </span>
+                {logOpen ? (
+                  <ChevronDown size={14} aria-hidden />
+                ) : (
+                  <ChevronRight size={14} aria-hidden />
                 )}
               </button>
-            ))}
+            )}
+            <div
+              className="seg flex-1 grid-cols-2"
+              role="tablist"
+              aria-label="Scratchpad and session log"
+            >
+              {(
+                [
+                  ['scratch', 'Scratchpad', Calculator],
+                  ['log', 'Log', ScrollText],
+                ] as const
+              ).map(([id, name, Icon]) => {
+                const selected = tab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    className="seg-item inline-flex items-center justify-center gap-1.5"
+                    onClick={() => setTab(id)}
+                  >
+                    <Icon size={12} aria-hidden />
+                    <span>{name}</span>
+                    {id === 'log' && log.length > 0 && (
+                      <span className="font-mono-stats text-[10px] font-normal tabular-nums opacity-75">
+                        {log.length}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          {logOpen && tab === 'scratch' && <ScratchpadPanel />}
-          {/* Folded, the log is one line: just the latest thing that happened. */}
+          {logOpen && tab === 'scratch' && (
+            <div className="panel-enter flex min-h-0 flex-1 flex-col">
+              <ScratchpadPanel />
+            </div>
+          )}
           {!logOpen && tab === 'log' && log.length > 0 && (
             <p
               className="-mt-1 truncate font-mono-stats text-[11px] text-muted"
@@ -773,13 +929,6 @@ function RightColumn({
               {log[log.length - 1]!.message}
             </p>
           )}
-          {/*
-            The log is the app's running narration — damage, saves, expiring
-            conditions. Announcing it politely means a screen-reader user hears
-            what the table just saw, instead of it being visual-only. Folding
-            the log away, or switching to the scratchpad, hides it from sight
-            only, so it keeps announcing.
-          */}
           <div
             className={
               showLog
@@ -792,26 +941,29 @@ function RightColumn({
             aria-label="Session log"
           >
             {log.length === 0 ? (
-              <div className="flex items-center gap-2 text-muted">
+              <div className="flex items-center gap-2 py-2 text-muted">
                 <Sprig />
-                <p>No events yet.</p>
+                <p>No combat events recorded yet.</p>
               </div>
             ) : (
               <ul className="space-y-0.5">
                 {[...log].reverse().map((entry) => (
                   <li
                     key={entry.id}
-                    className="group flex items-start gap-1 rounded px-1.5 py-0.5 text-muted transition-colors hover:bg-panel-2 hover:text-text"
+                    className="group flex items-start gap-1.5 rounded-md px-2 py-1 text-muted transition-colors hover:bg-panel-2 hover:text-text"
                   >
-                    <span className="min-w-0 flex-1">{entry.message}</span>
+                    <span className="min-w-0 flex-1 leading-snug">
+                      {entry.message}
+                    </span>
                     {campaign && (
                       <button
                         type="button"
-                        className="btn btn-ghost btn-sm shrink-0 opacity-0 group-hover:opacity-100"
+                        className="btn btn-ghost btn-sm shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
                         title="Pin to session notes"
+                        aria-label="Pin to session notes"
                         onClick={() => promote(entry)}
                       >
-                        +
+                        <Pin size={11} aria-hidden />
                       </button>
                     )}
                   </li>
@@ -857,8 +1009,6 @@ export default function App() {
     return <LoginScreen />;
   }
 
-  // Local-only skips the sync gate entirely — there is no session to sync with,
-  // and the work done now is what the next sign-in pushes.
   if (localOnly) {
     return <TableApp />;
   }
@@ -873,19 +1023,16 @@ export default function App() {
 function TableApp() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [section, setSection] = useState<RosterSection>('players');
-  const [libraryPane, setLibraryPane] = useState<LibraryPane>('creatures');
-  const [rosterExpanded, setRosterExpanded] = useState(false);
+  const [rosterExpanded, setRosterExpanded] = useState(
+    () =>
+      useStore.getState().campaigns.length === 0 &&
+      !useStore.getState().settings.onboardingComplete,
+  );
   // Combat first: it is what the DM opens the app to do.
   const [mobilePane, setMobilePane] = useState<MobilePane>('combat');
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardForced, setWizardForced] = useState(false);
-  /*
-   * Primitives only. This component frames the whole table, and it used to
-   * subscribe to the whole combat, campaign and settings objects, so every
-   * hit point, condition and note re-rendered the roster, tracker and log
-   * together. It only needs counts and flags; each of these selectors returns
-   * a number or boolean, so zustand skips the render unless that value moved.
-   */
+
   const combatStarted = useStore((s) => selectActiveCombat(s).started);
   const combatantCount = useStore((s) => selectActiveCombat(s).combatants.length);
   const hasEnemy = useStore((s) =>
@@ -898,12 +1045,11 @@ function TableApp() {
   const theme = useStore((s) => s.settings.theme);
   const sharedScreen = useStore((s) => s.settings.sharedScreen);
 
-  // First launch: no campaigns and wizard not finished/skipped.
-  // Runs after cloud hydrate (this tree only mounts once the gate is ready).
+  // First launch in preview: seed a live playable test encounter right away
+  // so the table opens ready to test without a setup wizard wall.
   useEffect(() => {
     if (campaignCount === 0 && !onboardingComplete) {
-      setWizardOpen(true);
-      setWizardForced(false);
+      seedDemoFightIfEmpty();
     }
   }, [campaignCount, onboardingComplete]);
 
@@ -919,6 +1065,20 @@ function TableApp() {
 
   const mode = deriveSessionMode(combatStarted, combatantCount, partyCount, hasEnemy);
 
+  // Session-mode emphasis: combat → bestiary; downtime → players.
+  const [prevModeState, setPrevModeState] = useState({ mode, partyCount });
+  if (prevModeState.mode !== mode || prevModeState.partyCount !== partyCount) {
+    setPrevModeState({ mode, partyCount });
+    if (mode === 'combat' || (mode === 'setup' && partyCount > 0)) {
+      if (section === 'players') setSection('bestiary');
+    } else if (mode === 'downtime') {
+      if (section === 'bestiary') setSection('players');
+    }
+    if (mode !== 'combat' && rosterExpanded) {
+      setRosterExpanded(false);
+    }
+  }
+
   useEffect(() => {
     document.documentElement.dataset.density = density;
     document.documentElement.dataset.theme = theme;
@@ -926,24 +1086,10 @@ function TableApp() {
     document.documentElement.dataset.session = mode;
   }, [density, theme, sharedScreen, mode]);
 
-  // Session-mode emphasis: combat → library creatures; downtime → players.
-  useEffect(() => {
-    if (mode === 'combat' || (mode === 'setup' && partyCount > 0)) {
-      setSection((s) => (s === 'players' ? 'library' : s));
-    } else if (mode === 'downtime') {
-      setSection((s) => (s === 'library' ? 'players' : s));
-    }
-  }, [mode, partyCount]);
-
-  useEffect(() => {
-    if (mode !== 'combat') setRosterExpanded(false);
-  }, [mode]);
-
   const openCreatureSearch = () => {
-    setSection('library');
-    setLibraryPane('creatures');
+    setSection('bestiary');
     setRosterExpanded(true);
-    // On a phone the roster is a separate pane, so bring it to the front.
+    setSidePanel({ leftCollapsed: false });
     setMobilePane('roster');
     window.setTimeout(() => {
       document.getElementById('bestiary-search')?.focus();
@@ -962,25 +1108,14 @@ function TableApp() {
   }, []);
 
   const [sidePanel, setSidePanel] = useSidePanelPrefs();
-  // Combat folds the roster by default; the DM can also fold it any time.
   const rosterCollapsed =
     (mode === 'combat' && !rosterExpanded) || sidePanel.leftCollapsed;
   const gridClass = sharedScreen
     ? 'grid min-h-0 flex-1 grid-cols-1'
     : rosterCollapsed
-      ? 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[3rem_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden'
-      : mode === 'combat'
-        ? 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[var(--left-w)_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden'
-        : 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(24rem,1fr)_minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[var(--left-w)_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden';
+      ? 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[4rem_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden'
+      : 'grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(24rem,1fr)_minmax(32rem,1fr)_minmax(36rem,1fr)] overflow-y-auto md:grid-cols-[calc(4rem+var(--left-w))_1fr_var(--right-w)] md:grid-rows-1 md:overflow-hidden';
 
-  /*
-   * On a phone the three columns used to stack into a ~1,400px scroll with the
-   * tracker 384px down the page — and in combat the roster rail is
-   * `hidden md:flex`, so it vanished entirely with no touch control anywhere to
-   * bring it back: a DM on a phone mid-fight could not add a monster or open a
-   * party sheet. Below `md` this shows one pane at a time with a fixed bottom
-   * bar, which is what "one hand free, mid-sentence" actually needs.
-   */
   const narrow = useMediaQuery(NARROW_QUERY);
   const mobile = narrow && !sharedScreen;
   const rightWidth = sidePanel.collapsed ? '2.75rem' : `${sidePanel.width}px`;
@@ -1000,11 +1135,9 @@ function TableApp() {
             <LeftColumn
               section={section}
               setSection={setSection}
-              libraryPane={libraryPane}
-              setLibraryPane={setLibraryPane}
-              mode={mode}
               collapsed={false}
               onStartWizard={openNewCampaignWizard}
+              isMobile
             />
           )}
           {mobilePane === 'combat' && (
@@ -1036,7 +1169,7 @@ function TableApp() {
   return (
     <div className="flex h-full flex-col">
       <StorageBanner />
-        <LocalOnlyBanner />
+      <LocalOnlyBanner />
       <CampaignStrip
         onNewCampaign={openNewCampaignWizard}
         onOpenPalette={() => setPaletteOpen(true)}
@@ -1050,9 +1183,6 @@ function TableApp() {
           <LeftColumn
             section={section}
             setSection={setSection}
-            libraryPane={libraryPane}
-            setLibraryPane={setLibraryPane}
-            mode={mode}
             collapsed={rosterCollapsed}
             onExpand={() => {
               setRosterExpanded(true);
@@ -1103,14 +1233,20 @@ function MobileTabBar({
   combatantCount: number;
   inCombat: boolean;
 }) {
-  const tabs: { id: MobilePane; label: string; badge?: string }[] = [
-    { id: 'roster', label: 'Roster' },
+  const tabs: {
+    id: MobilePane;
+    label: string;
+    icon: typeof FolderOpen;
+    badge?: string;
+  }[] = [
+    { id: 'roster', label: 'Roster', icon: FolderOpen },
     {
       id: 'combat',
       label: inCombat ? 'Combat' : 'Tracker',
+      icon: Swords,
       badge: combatantCount > 0 ? String(combatantCount) : undefined,
     },
-    { id: 'log', label: 'Log' },
+    { id: 'log', label: 'Tools', icon: Timer },
   ];
 
   return (
@@ -1118,26 +1254,30 @@ function MobileTabBar({
       className="tabbar-mobile grid shrink-0 grid-cols-3 border-t border-border bg-panel/95"
       aria-label="Main sections"
     >
-      {tabs.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          aria-current={pane === t.id ? 'page' : undefined}
-          className={`flex min-h-12 items-center justify-center gap-1.5 text-xs font-medium transition-colors ${
-            pane === t.id
-              ? 'border-t-2 border-accent text-accent'
-              : 'border-t-2 border-transparent text-muted'
-          }`}
-          onClick={() => onSelect(t.id)}
-        >
-          {t.label}
-          {t.badge && (
-            <span className="font-mono-stats tabular-nums opacity-70">
-              {t.badge}
-            </span>
-          )}
-        </button>
-      ))}
+      {tabs.map((t) => {
+        const Icon = t.icon;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            aria-current={pane === t.id ? 'page' : undefined}
+            className={`flex min-h-12 items-center justify-center gap-1.5 text-xs font-medium transition-colors ${
+              pane === t.id
+                ? 'border-t-2 border-accent text-accent'
+                : 'border-t-2 border-transparent text-muted'
+            }`}
+            onClick={() => onSelect(t.id)}
+          >
+            <Icon size={15} aria-hidden />
+            <span>{t.label}</span>
+            {t.badge && (
+              <span className="font-mono-stats tabular-nums opacity-75">
+                {t.badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </nav>
   );
 }

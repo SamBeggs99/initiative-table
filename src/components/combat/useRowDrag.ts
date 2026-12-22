@@ -72,7 +72,9 @@ export function useRowDrag(onMove: (from: number, to: number) => void) {
   const session = useRef<Session | null>(null);
   // Held in a ref so the pointer handlers never close over a stale store action.
   const onMoveRef = useRef(onMove);
-  onMoveRef.current = onMove;
+  useEffect(() => {
+    onMoveRef.current = onMove;
+  }, [onMove]);
 
   const release = useCallback(() => {
     const s = session.current;
@@ -119,24 +121,29 @@ export function useRowDrag(onMove: (from: number, to: number) => void) {
    * Keep scrolling while the pointer rests near an edge, so a twenty-row fight
    * can be reordered end to end without letting go.
    */
-  const autoScroll = useCallback(() => {
-    const s = session.current;
-    if (!s || !s.scroller) return;
-    const box = s.scroller.getBoundingClientRect();
-    const above = s.clientY - box.top;
-    const below = box.bottom - s.clientY;
-    let step = 0;
-    if (above < EDGE_SCROLL_ZONE) {
-      step = -Math.ceil(((EDGE_SCROLL_ZONE - above) / EDGE_SCROLL_ZONE) * EDGE_SCROLL_MAX);
-    } else if (below < EDGE_SCROLL_ZONE) {
-      step = Math.ceil(((EDGE_SCROLL_ZONE - below) / EDGE_SCROLL_ZONE) * EDGE_SCROLL_MAX);
+  const startAutoScroll = useCallback(() => {
+    const tick = () => {
+      const s = session.current;
+      if (!s || !s.scroller) return;
+      const box = s.scroller.getBoundingClientRect();
+      const above = s.clientY - box.top;
+      const below = box.bottom - s.clientY;
+      let step = 0;
+      if (above < EDGE_SCROLL_ZONE) {
+        step = -Math.ceil(((EDGE_SCROLL_ZONE - above) / EDGE_SCROLL_ZONE) * EDGE_SCROLL_MAX);
+      } else if (below < EDGE_SCROLL_ZONE) {
+        step = Math.ceil(((EDGE_SCROLL_ZONE - below) / EDGE_SCROLL_ZONE) * EDGE_SCROLL_MAX);
+      }
+      if (step !== 0) {
+        const before = s.scroller.scrollTop;
+        s.scroller.scrollTop += step;
+        if (s.scroller.scrollTop !== before) resolve();
+      }
+      s.frame = requestAnimationFrame(tick);
+    };
+    if (session.current) {
+      session.current.frame = requestAnimationFrame(tick);
     }
-    if (step !== 0) {
-      const before = s.scroller.scrollTop;
-      s.scroller.scrollTop += step;
-      if (s.scroller.scrollTop !== before) resolve();
-    }
-    s.frame = requestAnimationFrame(autoScroll);
   }, [resolve]);
 
   const begin = useCallback(
@@ -168,9 +175,9 @@ export function useRowDrag(onMove: (from: number, to: number) => void) {
         // Capture is a nicety; without it the window listeners below still work.
       }
       setDrag({ from: index, to: index, dy: 0, height: session.current.height });
-      session.current.frame = requestAnimationFrame(autoScroll);
+      startAutoScroll();
     },
-    [autoScroll],
+    [startAutoScroll],
   );
 
   const move = useCallback(

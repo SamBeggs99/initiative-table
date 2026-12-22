@@ -1,4 +1,14 @@
 import { useMemo, useState, type CSSProperties } from 'react';
+import {
+  ClipboardPaste,
+  FileJson,
+  Plus,
+  Search,
+  Swords,
+  Trash2,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { lazyRetry } from '../lib/lazy-retry';
 const CreatureEditor = lazyRetry(() =>
   import('./statblock/CreatureEditor').then((m) => ({
@@ -20,6 +30,7 @@ import { useStore } from '../store';
 import type { NpcRecord, StatBlock, System } from '../types';
 import { ConfirmDialog } from './ui/AskDialog';
 import { LazyOverlay } from './ui/LazyOverlay';
+import { autoAssignPortraitId } from '../lib/portrait-bank';
 import { PortraitField, PortraitThumb } from './ui/Portrait';
 import { NumberField } from './ui/NumberField';
 import { useDialog } from './ui/useDialog';
@@ -138,6 +149,13 @@ export function NpcQuickEditor({
           <PortraitField
             value={draft.portraitDataUrl}
             portraitId={draft.portraitId}
+            autoHint={{
+              name: draft.name,
+              role: draft.role,
+              type: draft.statBlock?.type,
+              tags: draft.tags,
+              kind: draft.statBlock ? 'monster' : 'npc',
+            }}
             onChange={(portraitId) => {
               setDraft((d) => ({
                 ...d,
@@ -490,54 +508,70 @@ export function NpcPanel() {
   if (!campaign) return null;
 
   return (
-    <div className="flex min-h-0 flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2.5">
       <div className="flex flex-wrap gap-1">
         <button
           type="button"
-          className="btn"
-          onClick={() => setCreateMode('paste')}
-        >
-          Paste
-        </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => setCreateMode('json')}
-        >
-          Import JSON
-        </button>
-        <button
-          type="button"
-          className="btn"
+          className="btn btn-sm btn-accent"
           onClick={() => setCreateMode('manual-character')}
         >
+          <UserPlus size={12} aria-hidden />
           Character
         </button>
         <button
           type="button"
-          className="btn"
+          className="btn btn-sm"
           onClick={() => setCreateMode('manual-statted')}
         >
-          Manual stats
+          <Plus size={12} aria-hidden />
+          Statted
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm btn-ghost"
+          onClick={() => setCreateMode('paste')}
+        >
+          <ClipboardPaste size={12} aria-hidden />
+          Paste
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm btn-ghost"
+          onClick={() => setCreateMode('json')}
+        >
+          <FileJson size={12} aria-hidden />
+          JSON
         </button>
       </div>
-      <p className="text-[11px] text-muted">
-        Clone from bestiary: select a creature → To NPC
-      </p>
 
-      <label className="block">
+      <label className="relative block">
         <span className="sr-only">Search NPCs</span>
+        <Search
+          size={13}
+          className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted"
+          aria-hidden
+        />
         <input
-          className="w-full rounded border border-border bg-panel-2 px-2 py-1.5 text-sm text-text"
-          placeholder="Search name, faction, location, tags, notes…"
+          className="field w-full pr-7 pl-8 text-xs"
+          placeholder="Search NPCs, factions, locations…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        {query && (
+          <button
+            type="button"
+            className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-0.5 text-muted hover:text-text"
+            aria-label="Clear search"
+            onClick={() => setQuery('')}
+          >
+            <X size={12} aria-hidden />
+          </button>
+        )}
       </label>
 
-      <ul className="max-h-48 min-h-0 space-y-0.5 overflow-auto text-sm">
+      <ul className="min-h-0 flex-1 space-y-0.5 overflow-auto text-sm">
         {results.length === 0 ? (
-          <li className="text-muted">
+          <li className="rounded border border-dashed border-border p-3 text-xs text-muted">
             {campaign.npcs.length === 0
               ? 'No NPCs yet — recurring allies, rivals, and named creatures live here.'
               : 'No matches.'}
@@ -548,7 +582,7 @@ export function NpcPanel() {
             return (
               <li key={npc.id}>
                 <div
-                  className="flex items-start gap-1 rounded px-1 py-1 hover:bg-panel-2"
+                  className="group flex items-center gap-1 rounded-md border border-transparent px-2 py-1.5 transition-colors hover:border-border hover:bg-panel-2"
                   style={
                     {
                       '--identity': hueHex(npcHueId(npc.id || npc.name)),
@@ -561,28 +595,37 @@ export function NpcPanel() {
                     onClick={() => setEditing({ npc })}
                   >
                     <div className="flex items-center gap-2">
-                      {npc.portraitId ||
-                      npc.portraitDataUrl ||
-                      npc.statBlock?.portraitId ||
-                      npc.statBlock?.portraitDataUrl ? (
-                        <PortraitThumb
-                          portraitId={npc.portraitId ?? npc.statBlock?.portraitId}
-                          src={npc.portraitDataUrl ?? npc.statBlock?.portraitDataUrl}
-                          alt=""
-                          size="xs"
-                        />
-                      ) : (
-                        <span className="identity-dot" aria-hidden />
-                      )}
-                      <span className="name-identity truncate font-medium">
+                      <PortraitThumb
+                        portraitId={
+                          npc.portraitId ??
+                          npc.statBlock?.portraitId ??
+                          (!(npc.portraitDataUrl || npc.statBlock?.portraitDataUrl)
+                            ? autoAssignPortraitId({
+                                name: npc.name,
+                                role: npc.role,
+                                type: npc.statBlock?.type,
+                                tags: npc.tags,
+                                kind: npc.statBlock ? 'monster' : 'npc',
+                              })
+                            : undefined)
+                        }
+                        src={npc.portraitDataUrl ?? npc.statBlock?.portraitDataUrl}
+                        alt=""
+                        size="xs"
+                      />
+                      <span className="name-identity truncate text-[13px] font-medium">
                         {npc.name}
                       </span>
-                      <span className="shrink-0 rounded bg-border/50 px-1 text-[10px] text-muted">
-                        {npc.kind === 'statted' ? 'stats' : 'char'}
-                      </span>
                     </div>
-                    <div className="truncate text-[11px] text-muted">
-                      {[npc.faction, npc.location, wound].filter(Boolean).join(' · ') ||
+                    <div className="truncate text-[10px] text-muted">
+                      {[
+                        npc.kind === 'statted' ? 'Statted' : npc.role,
+                        npc.faction,
+                        npc.location,
+                        wound,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') ||
                         (npc.persistentHp
                           ? `${npc.persistentHp.current}/${npc.persistentHp.max} HP`
                           : npc.tags.slice(0, 3).join(', '))}
@@ -591,18 +634,20 @@ export function NpcPanel() {
                   <button
                     type="button"
                     title="Add to combat"
-                    className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] text-accent"
+                    aria-label={`Add ${npc.name} to combat`}
+                    className="btn btn-sm btn-accent shrink-0"
                     onClick={() => addNpcToCombat(npc.id)}
                   >
-                    Combat
+                    <Swords size={11} aria-hidden />
                   </button>
                   <button
                     type="button"
-                    title="Delete"
-                    className="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-muted hover:text-damage"
+                    title="Delete NPC"
+                    aria-label={`Delete ${npc.name}`}
+                    className="btn btn-sm btn-ghost shrink-0 text-muted opacity-0 transition-opacity hover:text-damage group-hover:opacity-100 focus:opacity-100"
                     onClick={() => setPendingDeleteId(npc.id)}
                   >
-                    ×
+                    <Trash2 size={12} aria-hidden />
                   </button>
                 </div>
               </li>

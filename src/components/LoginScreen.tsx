@@ -172,34 +172,33 @@ export function LoginScreen() {
                 : 'Create account'}
           </button>
 
+          <button
+            type="button"
+            className="btn w-full"
+            onClick={continueOffline}
+          >
+            Continue without sign-in (local preview)
+          </button>
+
           {canWorkOffline && (
             <>
               <VineRule />
-              <div className="rounded border border-amber/50 bg-amber/10 px-3 py-2.5">
+              <div className="rounded border border-amber/45 bg-amber/10 px-3 py-2.5">
                 <p className="text-xs leading-relaxed text-text">
                   There {localCampaigns === 1 ? 'is' : 'are'}{' '}
                   <b>
                     {localCampaigns} campaign{localCampaigns === 1 ? '' : 's'}
                   </b>{' '}
-                  saved on this device. You can run tonight&apos;s session now
-                  and it will reach your account when the connection is back.
+                  saved on this device.
                 </p>
-                <button
-                  type="button"
-                  className="btn btn-accent mt-2.5 w-full"
-                  onClick={continueOffline}
-                >
-                  Work offline on this device
-                </button>
               </div>
             </>
           )}
 
           <VineRule />
           <p className="text-xs leading-relaxed text-muted">
-            Campaigns, party, homebrew, and portraits save to your account, so
-            signing in on any device loads them. SRD monster and spell catalogs
-            stay a per-device download — use Sync after you sign in.
+            Campaigns, party, homebrew, and portraits sync to your account when
+            signed in, or save locally in this browser when using local preview.
           </p>
         </form>
       </div>

@@ -2,6 +2,7 @@ import type { StatBlock } from '../types';
 import { notifyCloudDirty } from './cloud/dirty';
 import { bestiaryDb } from './bestiary/db';
 import { newHomebrewId, slugifyName } from './bestiary/ids';
+import { autoAssignPortraitId } from './portrait-bank';
 
 export { bestiaryDb } from './bestiary/db';
 export {
@@ -50,11 +51,21 @@ export async function saveHomebrewCreature(
   const now = Date.now();
   const { origin: _ignored, ...rest } = partial;
   void _ignored;
+  const portraitId =
+    partial.portraitId ||
+    (partial.portraitDataUrl
+      ? undefined
+      : autoAssignPortraitId({
+          name: partial.name,
+          type: partial.type,
+          kind: 'monster',
+        }));
   const record: StatBlock = {
     ...rest,
     id: partial.id ?? newHomebrewId(),
     origin: 'homebrew',
     slug: partial.slug || slugifyName(partial.name),
+    portraitId,
     createdAt: partial.createdAt ?? now,
     updatedAt: now,
   };

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { DAMAGE_TYPES, entryDamageParts } from '../../lib/damage-types';
 import {
   attackBonusFromDesc,
@@ -44,7 +44,7 @@ export function EntryListEditor({
   showLimitedUse,
 }: EntryListEditorProps) {
   const listRef = useRef<HTMLUListElement>(null);
-  const [focusNew, setFocusNew] = useState(false);
+  const focusNewRef = useRef(false);
 
   const addEntry = () => {
     const name =
@@ -53,20 +53,20 @@ export function EntryListEditor({
         : label.toLowerCase() === 'reactions'
           ? 'New reaction'
           : 'New entry';
+    focusNewRef.current = true;
     onChange([...entries, { name, desc: '' }]);
-    setFocusNew(true);
   };
 
   useEffect(() => {
-    if (!focusNew) return;
-    setFocusNew(false);
+    if (!focusNewRef.current) return;
+    focusNewRef.current = false;
     const input = listRef.current?.querySelector(
       'li:last-of-type input',
     ) as HTMLInputElement | null;
     input?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     input?.focus();
     input?.select();
-  }, [entries, focusNew]);
+  }, [entries]);
 
   const update = (index: number, patch: Partial<Entry>) => {
     onChange(entries.map((e, i) => (i === index ? { ...e, ...patch } : e)));

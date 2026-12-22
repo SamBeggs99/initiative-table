@@ -8,6 +8,7 @@ import {
 } from '../statblock-derived';
 import type { Combatant, HpRollMode, LimitedUse, StatBlock } from '../../types';
 import { createCombatant } from '../../types';
+import { autoAssignPortraitId } from '../portrait-bank';
 import { newId } from '../uuid';
 
 const SUFFIXES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -125,6 +126,13 @@ export function buildCombatantsFromStatBlock(
      */
     const embedded: StatBlock = structuredClone(block);
     embedded.portraitDataUrl = undefined;
+    if (!embedded.portraitId && !block.portraitDataUrl) {
+      embedded.portraitId = autoAssignPortraitId({
+        name: block.name,
+        type: block.type,
+        kind: 'monster',
+      });
+    }
 
     combatants.push(
       createCombatant({

@@ -1,13 +1,10 @@
 @import "tailwindcss";
 
 /*
- * Self-hosted, not Google Fonts. A render-blocking stylesheet from
- * fonts.googleapis.com meant two extra DNS lookups plus a round trip before
- * first paint, and made a cold load with no network impossible — which the
- * project's own "must be fully functional with no network connection" rule
- * does not allow. All three families ship as one variable woff2 per subset,
- * so the whole set is ~145 KB latin and the browser fetches latin-ext only if
- * a glyph needs it. Licences in FONT-NOTICE.txt.
+ * Self-hosted variable fonts (see FONT-NOTICE.txt):
+ *   Display: Fraunces
+ *   UI Sans: IBM Plex Sans
+ *   Stats Mono: JetBrains Mono
  */
 @font-face {
   font-family: 'IBM Plex Sans';
@@ -73,68 +70,67 @@
     U+A720-A7FF;
 }
 
-
+/*
+ * Alabaster & Bronze (Day theme) — crisp architectural light mode.
+ */
 @theme {
-  /* Warm paper surfaces — lightest to deepest */
-  --color-surface: #f7f3ea;
-  --color-panel: #fdfbf5;
-  --color-panel-2: #f0ead9;
-  --color-panel-3: #e5dcc6;
-  --color-border: #dcd2bd;
-  --color-border-strong: #c1b393;
-  --color-muted: #6c6352;
-  --color-text: #2b2620;
+  --color-surface: #f5f4f0;
+  --color-panel: #ffffff;
+  --color-panel-2: #efede7;
+  --color-panel-3: #e4e0d8;
+  --color-border: #dcd7cc;
+  --color-border-strong: #c2bab0;
+  --color-muted: #5c6370;
+  --color-text: #161920;
 
-  /* Earthy semantics — bronze structure, forest HP, clay damage, stone status */
-  --color-accent: #8a5a2b;
-  --color-accent-2: #a97c3c;
-  --color-damage: #a63d2a;
-  --color-heal: #2f7d4f;
-  --color-condition: #46708a;
-  /* Deepened from #a9761a, which read 3.83:1 on panel — under AA for
-     body-size text. Now 4.82:1 on panel, 4.51:1 on the surface wash. */
-  --color-amber: #946713;
+  /* Burnished bronze & clear semantic states */
+  --color-accent: #9b6c1e;
+  --color-accent-2: #b9852f;
+  --color-damage: #c63b3b;
+  --color-heal: #1e8253;
+  --color-condition: #2c6ca0;
+  --color-amber: #a86b10;
 
-  /* Botanical motif — decorative only, never a state cue */
-  --color-leaf: #4f7a45;
-  --color-leaf-deep: #35603a;
-  --color-stem: #8a6a3a;
-  --color-bloom: #b0687a;
-  --color-bloom-deep: #8f4b62;
+  /* Compatibility aliases mapped to bronze/slate palette */
+  --color-leaf: #1e8253;
+  --color-leaf-deep: #156640;
+  --color-stem: #9b6c1e;
+  --color-bloom: #c63b3b;
+  --color-bloom-deep: #9e2d2d;
 
   --font-mono-stats: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
   --font-sans-ui: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Fraunces", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-display: "Fraunces", Georgia, serif;
 }
 
 /*
- * Night theme — same botanical vocabulary, moonlit canopy. Tokens override the
- * day palette via data-theme so every utility and SVG tint follows along.
+ * Obsidian & Brass (Default Night theme) — deep dark slate obsidian surfaces
+ * paired with burnished warm gold/brass accents and crisp hairline structure.
  */
 html[data-theme='night'] {
   color-scheme: dark;
 
-  --color-surface: #121612;
-  --color-panel: #1a201a;
-  --color-panel-2: #222a22;
-  --color-panel-3: #2c352c;
-  --color-border: #3a463a;
-  --color-border-strong: #576657;
-  --color-muted: #9aa894;
-  --color-text: #e8e3d4;
+  --color-surface: #0d1015;
+  --color-panel: #141922;
+  --color-panel-2: #1b222e;
+  --color-panel-3: #242d3d;
+  --color-border: #252f40;
+  --color-border-strong: #394760;
+  --color-muted: #8f9bb0;
+  --color-text: #f0eee9;
 
-  --color-accent: #c4894a;
-  --color-accent-2: #d4a35c;
-  --color-damage: #e07060;
-  --color-heal: #5cb87a;
-  --color-condition: #6a9bb8;
-  --color-amber: #d4a84a;
+  --color-accent: #d4a453;
+  --color-accent-2: #e5bd73;
+  --color-damage: #e46363;
+  --color-heal: #38ba7e;
+  --color-condition: #5aa2dc;
+  --color-amber: #e6a339;
 
-  --color-leaf: #6b9a5c;
-  --color-leaf-deep: #4f7f48;
-  --color-stem: #a8885a;
-  --color-bloom: #d08095;
-  --color-bloom-deep: #b86880;
+  --color-leaf: #38ba7e;
+  --color-leaf-deep: #289362;
+  --color-stem: #d4a453;
+  --color-bloom: #e46363;
+  --color-bloom-deep: #c44a4a;
 }
 
 @layer base {
@@ -148,38 +144,168 @@ html[data-theme='night'] {
     color-scheme: light;
   }
 
-  /*
-   * Paper stock: pressed fibres and stray seed specks over the warm wash. The
-   * tile is fixed so the grain belongs to the page, not to any scrolling list.
-   */
   body {
     margin: 0;
     background-color: var(--color-surface);
     background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg stroke='%238a6a3a' stroke-width='.9' stroke-linecap='round' fill='none' opacity='.08'%3E%3Cpath d='M14 22 c6-3 12-3 18 0'/%3E%3Cpath d='M96 12 c7-2 13-1 18 3'/%3E%3Cpath d='M40 66 c5-4 11-4 16-1'/%3E%3Cpath d='M118 74 c6-3 12-2 17 2'/%3E%3Cpath d='M22 112 c6-3 12-3 18 1'/%3E%3Cpath d='M84 132 c7-3 13-2 18 2'/%3E%3Cpath d='M136 118 c5-3 10-3 15 0'/%3E%3Cpath d='M60 96 c5-3 10-3 15 0'/%3E%3C/g%3E%3Cg fill='%234f7a45' opacity='.07'%3E%3Cellipse cx='68' cy='30' rx='3.4' ry='1.6' transform='rotate(-24 68 30)'/%3E%3Cellipse cx='128' cy='46' rx='3' ry='1.4' transform='rotate(18 128 46)'/%3E%3Cellipse cx='30' cy='88' rx='3.2' ry='1.5' transform='rotate(-14 30 88)'/%3E%3Cellipse cx='104' cy='104' rx='3.4' ry='1.6' transform='rotate(28 104 104)'/%3E%3Cellipse cx='52' cy='142' rx='3' ry='1.4' transform='rotate(-20 52 142)'/%3E%3C/g%3E%3Cg fill='%23b0687a' opacity='.06'%3E%3Ccircle cx='150' cy='90' r='1.8'/%3E%3Ccircle cx='10' cy='52' r='1.6'/%3E%3Ccircle cx='78' cy='118' r='1.5'/%3E%3C/g%3E%3C/svg%3E"),
-      radial-gradient(1100px 620px at 12% -12%, rgba(138, 90, 43, 0.07), transparent 62%),
-      radial-gradient(900px 520px at 100% 0%, rgba(47, 125, 79, 0.06), transparent 58%);
-    background-repeat: repeat, no-repeat, no-repeat;
-    background-size: 160px 160px, auto, auto;
+      radial-gradient(920px 440px at 50% -10%, rgba(214, 162, 74, 0.16), transparent 65%),
+      linear-gradient(
+        180deg,
+        rgba(246, 243, 236, 0.48) 0%,
+        rgba(243, 239, 230, 0.62) 100%
+      ),
+      url('./assets/images/bg_alabaster_tabletop_1797965893798.jpg');
+    background-size: cover, cover, cover;
+    background-position: center top, center, center;
+    background-repeat: no-repeat;
     background-attachment: fixed;
     color: var(--color-text);
     font-family: var(--font-sans-ui);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition:
+      background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 180ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  /* Night swaps fibres for drifting pollen and a cool moon wash. */
   html[data-theme='night'] body {
     background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='%23d4a84a' opacity='.1'%3E%3Ccircle cx='24' cy='30' r='1.2'/%3E%3Ccircle cx='118' cy='18' r='1'/%3E%3Ccircle cx='66' cy='74' r='1.3'/%3E%3Ccircle cx='142' cy='96' r='1.1'/%3E%3Ccircle cx='34' cy='126' r='1.2'/%3E%3Ccircle cx='96' cy='142' r='1'/%3E%3C/g%3E%3Cg fill='%236b9a5c' opacity='.1'%3E%3Cellipse cx='84' cy='40' rx='3.4' ry='1.6' transform='rotate(-24 84 40)'/%3E%3Cellipse cx='20' cy='84' rx='3' ry='1.4' transform='rotate(16 20 84)'/%3E%3Cellipse cx='128' cy='60' rx='3.2' ry='1.5' transform='rotate(-12 128 60)'/%3E%3Cellipse cx='108' cy='112' rx='3.4' ry='1.6' transform='rotate(26 108 112)'/%3E%3Cellipse cx='54' cy='150' rx='3' ry='1.4' transform='rotate(-18 54 150)'/%3E%3C/g%3E%3Cg fill='%23d08095' opacity='.08'%3E%3Ccircle cx='150' cy='132' r='1.7'/%3E%3Ccircle cx='8' cy='58' r='1.5'/%3E%3C/g%3E%3C/svg%3E"),
-      radial-gradient(1000px 580px at 8% -18%, rgba(196, 137, 74, 0.12), transparent 58%),
-      radial-gradient(880px 520px at 100% 0%, rgba(74, 127, 72, 0.14), transparent 55%),
-      radial-gradient(700px 480px at 70% 110%, rgba(106, 155, 184, 0.07), transparent 50%);
-    background-repeat: repeat, no-repeat, no-repeat, no-repeat;
-    background-size: 160px 160px, auto, auto, auto;
+      radial-gradient(620px 380px at 20% 0%, rgba(235, 168, 68, 0.16), transparent 64%),
+      radial-gradient(620px 380px at 80% 0%, rgba(235, 168, 68, 0.16), transparent 64%),
+      linear-gradient(
+        180deg,
+        rgba(10, 13, 19, 0.54) 0%,
+        rgba(11, 14, 21, 0.66) 54%,
+        rgba(9, 11, 16, 0.82) 100%
+      ),
+      url('./assets/images/bg_obsidian_tabletop_1797965895440.jpg');
+    background-size: cover, cover, cover, cover;
+    background-position: center top, center top, center, center top;
+    letter-spacing: 0.005em;
+  }
+
+  #root {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Organic flickering tabletop candlelight pools (night) & warm sun drift (day) */
+  body::before,
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    will-change: opacity, transform;
+  }
+
+  body::before {
+    background:
+      radial-gradient(540px 400px at 14% 8%, rgba(242, 186, 88, 0.18), transparent 66%),
+      radial-gradient(500px 380px at 86% 12%, rgba(234, 174, 72, 0.15), transparent 64%);
+    animation: sun-drift-a 11s ease-in-out infinite;
+  }
+
+  body::after {
+    background:
+      radial-gradient(480px 340px at 50% 4%, rgba(226, 170, 74, 0.12), transparent 68%);
+    animation: sun-drift-b 15s ease-in-out infinite;
+  }
+
+  html[data-theme='night'] body::before {
+    background:
+      radial-gradient(520px 420px at 12% 10%, rgba(255, 166, 62, 0.24), rgba(235, 132, 38, 0.08) 42%, transparent 72%),
+      radial-gradient(480px 380px at 88% 12%, rgba(255, 176, 74, 0.22), rgba(228, 128, 36, 0.07) 42%, transparent 70%);
+    animation: candle-flicker-a 5.4s ease-in-out infinite;
+  }
+
+  html[data-theme='night'] body::after {
+    background:
+      radial-gradient(420px 320px at 18% 14%, rgba(255, 204, 112, 0.16), transparent 65%),
+      radial-gradient(420px 320px at 82% 16%, rgba(255, 198, 102, 0.15), transparent 65%),
+      radial-gradient(640px 340px at 50% 94%, rgba(212, 152, 64, 0.11), transparent 72%);
+    animation: candle-flicker-b 7.8s ease-in-out infinite;
+  }
+
+  @keyframes candle-flicker-a {
+    0%,
+    100% {
+      opacity: 0.78;
+      transform: scale(1) translate3d(0, 0, 0);
+    }
+    18% {
+      opacity: 0.98;
+      transform: scale(1.028) translate3d(4px, -2px, 0);
+    }
+    34% {
+      opacity: 0.68;
+      transform: scale(0.985) translate3d(-3px, 2px, 0);
+    }
+    52% {
+      opacity: 0.94;
+      transform: scale(1.02) translate3d(2px, -3px, 0);
+    }
+    71% {
+      opacity: 0.72;
+      transform: scale(0.99) translate3d(-2px, 1px, 0);
+    }
+    86% {
+      opacity: 1;
+      transform: scale(1.032) translate3d(3px, -1px, 0);
+    }
+  }
+
+  @keyframes candle-flicker-b {
+    0%,
+    100% {
+      opacity: 0.66;
+      transform: scale(1) translate3d(0, 0, 0);
+    }
+    24% {
+      opacity: 0.92;
+      transform: scale(1.025) translate3d(-4px, 2px, 0);
+    }
+    46% {
+      opacity: 0.58;
+      transform: scale(0.98) translate3d(3px, -2px, 0);
+    }
+    68% {
+      opacity: 0.96;
+      transform: scale(1.03) translate3d(-2px, -2px, 0);
+    }
+    85% {
+      opacity: 0.74;
+      transform: scale(0.995) translate3d(2px, 1px, 0);
+    }
+  }
+
+  @keyframes sun-drift-a {
+    0%,
+    100% {
+      opacity: 0.75;
+      transform: scale(1) translate3d(0, 0, 0);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.03) translate3d(6px, -3px, 0);
+    }
+  }
+
+  @keyframes sun-drift-b {
+    0%,
+    100% {
+      opacity: 0.65;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.95;
+      transform: scale(1.04);
+    }
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 26%, transparent);
   }
 
   *:focus-visible {
@@ -188,8 +314,8 @@ html[data-theme='night'] {
   }
 
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
   }
 
   ::-webkit-scrollbar-track {
@@ -197,10 +323,10 @@ html[data-theme='night'] {
   }
 
   ::-webkit-scrollbar-thumb {
-    background: var(--color-border);
+    background: color-mix(in srgb, var(--color-border-strong) 75%, transparent);
     border: 2px solid transparent;
     background-clip: padding-box;
-    border-radius: 8px;
+    border-radius: 999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
@@ -229,87 +355,461 @@ html[data-theme='night'] {
     gap: 0.375rem;
     border-radius: 0.5rem;
     border: 1px solid var(--color-border);
-    background: linear-gradient(180deg, var(--color-panel), var(--color-panel-2));
+    background: var(--color-panel-2);
     color: var(--color-text);
-    padding: 0.3rem 0.625rem;
+    padding: 0.375rem 0.75rem;
     font-size: 0.75rem;
-    line-height: 1.1rem;
+    line-height: 1.125rem;
     font-weight: 500;
     white-space: nowrap;
+    flex-shrink: 0;
     cursor: pointer;
-    box-shadow: 0 1px 1px rgba(43, 38, 32, 0.03);
     transition:
-      border-color 140ms ease,
-      background 140ms ease,
-      color 140ms ease,
-      transform 140ms ease,
-      box-shadow 140ms ease;
+      border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .btn:hover:not(:disabled) {
     border-color: var(--color-border-strong);
-    background: linear-gradient(180deg, var(--color-panel), var(--color-panel-3));
+    background: var(--color-panel-3);
   }
 
   .btn:active:not(:disabled) {
-    transform: translateY(1px);
-    box-shadow: none;
+    transform: translateY(0.5px);
   }
 
   .btn:disabled {
-    opacity: 0.4;
+    opacity: 0.38;
     cursor: not-allowed;
-    box-shadow: none;
   }
 
   .btn-sm {
-    padding: 0.2rem 0.45rem;
-    font-size: 0.6875rem;
-    border-radius: 0.4rem;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.72rem;
+    line-height: 1rem;
+    border-radius: 0.425rem;
   }
 
   .btn-primary {
-    border-color: color-mix(in srgb, var(--color-accent) 72%, var(--color-text));
+    border-color: color-mix(in srgb, var(--color-accent) 85%, #ffffff);
     background: linear-gradient(
       180deg,
-      color-mix(in srgb, var(--color-accent) 88%, #ffffff),
-      var(--color-accent)
+      var(--color-accent-2) 0%,
+      var(--color-accent) 100%
     );
-    color: #fff9f0;
-    box-shadow: 0 1px 2px rgba(43, 38, 32, 0.16);
+    color: #fffdf9;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+  }
+
+  html[data-theme='night'] .btn-primary {
+    border-color: color-mix(in srgb, var(--color-accent-2) 70%, transparent);
+    color: #111318;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      0 2px 10px -2px rgba(212, 164, 83, 0.38);
   }
 
   .btn-primary:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-text));
-    background: linear-gradient(
-      180deg,
-      var(--color-accent),
-      color-mix(in srgb, var(--color-accent) 82%, var(--color-text))
-    );
+    filter: brightness(1.06);
   }
 
-  /*
-   * The turn button: the one control pressed every few seconds of a fight, so
-   * it is the largest thing in the header and always the last thing in it.
-   */
+  /* Primary turn advancement button */
   .btn-turn {
-    min-width: 8.5rem;
+    min-width: 9rem;
     padding: 0.5rem 1rem;
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
     font-weight: 700;
+    letter-spacing: -0.01em;
   }
 
   .btn-turn-key {
     border-radius: 0.3rem;
-    border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
-    padding: 0 0.3rem;
-    font-family: inherit;
+    border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    padding: 0.05rem 0.32rem;
+    font-family: var(--font-mono-stats);
     font-size: 0.625rem;
     font-weight: 600;
-    opacity: 0.75;
+    opacity: 0.85;
   }
 
-  /* Side panel: a grip on its left edge, and a rail when folded away. */
+  .btn-accent {
+    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-panel-2));
+    color: var(--color-accent);
+  }
+
+  .btn-accent:hover:not(:disabled) {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-panel-2));
+    color: var(--color-accent-2);
+  }
+
+  .btn-danger {
+    border-color: color-mix(in srgb, var(--color-damage) 40%, var(--color-border));
+    background: color-mix(in srgb, var(--color-damage) 10%, var(--color-panel-2));
+    color: var(--color-damage);
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    border-color: var(--color-damage);
+    background: color-mix(in srgb, var(--color-damage) 18%, var(--color-panel-2));
+  }
+
+  .btn-heal {
+    border-color: color-mix(in srgb, var(--color-heal) 40%, var(--color-border));
+    background: color-mix(in srgb, var(--color-heal) 10%, var(--color-panel-2));
+    color: var(--color-heal);
+  }
+
+  .btn-heal:hover:not(:disabled) {
+    border-color: var(--color-heal);
+    background: color-mix(in srgb, var(--color-heal) 18%, var(--color-panel-2));
+  }
+
+  .btn-ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--color-muted);
+    box-shadow: none;
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    border-color: var(--color-border);
+    background: var(--color-panel-2);
+    color: var(--color-text);
+  }
+
+  .btn-text {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--color-muted);
+    padding-left: 0.35rem;
+    padding-right: 0.35rem;
+  }
+
+  .btn-text:hover:not(:disabled) {
+    background: transparent;
+    border-color: transparent;
+    color: var(--color-text);
+  }
+
+  .btn-on {
+    border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
+    background: color-mix(in srgb, var(--color-accent) 16%, var(--color-panel-2));
+    color: var(--color-accent-2);
+  }
+
+  html:not([data-theme='night']) .btn-on {
+    color: var(--color-accent);
+  }
+
+  /* ---------- Activity Icon Rail (Left Vertical Navigation Dock) ---------- */
+  .activity-rail {
+    position: relative;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    width: 4rem;
+    flex-shrink: 0;
+    padding: 0.5rem 0.375rem;
+    border-right: 1px solid color-mix(in srgb, var(--color-border) 85%, transparent);
+  }
+
+  .activity-rail::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--color-surface) 80%, transparent);
+    backdrop-filter: blur(16px) saturate(130%);
+    -webkit-backdrop-filter: blur(16px) saturate(130%);
+  }
+
+  .activity-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    width: 3.25rem;
+    height: 3.1rem;
+    border-radius: 0.6rem;
+    border: 1px solid transparent;
+    color: var(--color-muted);
+    cursor: pointer;
+    transition:
+      background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .activity-btn:hover {
+    background: var(--color-panel-2);
+    color: var(--color-text);
+  }
+
+  .activity-btn:active {
+    transform: scale(0.96);
+  }
+
+  .activity-btn[aria-selected='true'],
+  .activity-btn[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--color-accent) 13%, var(--color-panel));
+    border-color: color-mix(in srgb, var(--color-accent) 42%, var(--color-border));
+    color: var(--color-accent);
+    box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--color-accent) 28%, transparent);
+  }
+
+  .activity-btn-label {
+    font-size: 0.625rem;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .activity-btn[aria-selected='true'] .activity-btn-label,
+  .activity-btn[aria-pressed='true'] .activity-btn-label {
+    font-weight: 600;
+  }
+
+  .activity-badge {
+    position: absolute;
+    top: 0.2rem;
+    right: 0.2rem;
+    min-width: 1rem;
+    height: 1rem;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    background: var(--color-panel-3);
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+    font-family: var(--font-mono-stats);
+    font-size: 0.575rem;
+    font-weight: 600;
+    line-height: 0.9rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .activity-btn[aria-selected='true'] .activity-badge,
+  .activity-btn[aria-pressed='true'] .activity-badge {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: #fffdf9;
+  }
+
+  html[data-theme='night'] .activity-btn[aria-selected='true'] .activity-badge,
+  html[data-theme='night'] .activity-btn[aria-pressed='true'] .activity-badge {
+    color: #111318;
+  }
+
+  /* ---------- Fluid Compositor Motion ---------- */
+  .panel-enter {
+    animation: panel-enter 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes panel-enter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 6px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .mm-drawer-in {
+    animation: mm-drawer-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes mm-drawer-in {
+    from {
+      opacity: 0;
+      transform: translate3d(20px, 0, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .modal-backdrop-in {
+    animation: modal-backdrop-in 170ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes modal-backdrop-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .modal-panel-in {
+    animation: modal-panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes modal-panel-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 12px, 0) scale(0.975);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  .menu-pop-in {
+    animation: menu-pop-in 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform-origin: top right;
+  }
+
+  @keyframes menu-pop-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -6px, 0) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  /* ---------- Custom Checkbox ---------- */
+  .check-box {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 0.95rem;
+    height: 0.95rem;
+    flex-shrink: 0;
+    border-radius: 0.275rem;
+    border: 1.5px solid var(--color-border-strong);
+    background: var(--color-panel-2);
+    cursor: pointer;
+    position: relative;
+    transition:
+      background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 110ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .check-box:hover {
+    border-color: var(--color-accent);
+  }
+
+  .check-box:checked {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+  }
+
+  .check-box:checked::after {
+    content: '';
+    position: absolute;
+    left: 0.25rem;
+    top: 0.08rem;
+    width: 0.3rem;
+    height: 0.55rem;
+    border: solid #111318;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+
+  html:not([data-theme='night']) .check-box:checked::after {
+    border-color: #fffdf9;
+  }
+
+  /* ---------- Unified Inline HP Stepper ---------- */
+  .hp-stepper {
+    display: inline-flex;
+    align-items: center;
+    height: 1.85rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-panel-2);
+    overflow: hidden;
+    transition:
+      border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .hp-stepper:hover {
+    border-color: var(--color-border-strong);
+  }
+
+  .hp-stepper:focus-within {
+    border-color: var(--color-accent);
+    background: var(--color-panel);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 18%, transparent);
+  }
+
+  .hp-stepper-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.7rem;
+    height: 100%;
+    color: var(--color-muted);
+    cursor: pointer;
+    transition:
+      background-color 130ms ease,
+      color 130ms ease;
+  }
+
+  .hp-stepper-btn-dmg {
+    border-right: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
+  }
+
+  .hp-stepper-btn-dmg:hover:not(:disabled),
+  .hp-stepper-btn-dmg.is-armed {
+    background: color-mix(in srgb, var(--color-damage) 16%, transparent);
+    color: var(--color-damage);
+  }
+
+  .hp-stepper-btn-heal {
+    border-left: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
+  }
+
+  .hp-stepper-btn-heal:hover:not(:disabled),
+  .hp-stepper-btn-heal.is-armed {
+    background: color-mix(in srgb, var(--color-heal) 16%, transparent);
+    color: var(--color-heal);
+  }
+
+  .hp-stepper-input {
+    width: 3.5rem;
+    height: 100%;
+    border: none;
+    background: transparent;
+    color: var(--color-text);
+    text-align: center;
+    font-family: var(--font-mono-stats);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+  }
+
+  .hp-stepper-input::placeholder {
+    color: color-mix(in srgb, var(--color-muted) 75%, transparent);
+  }
+
+  /* ---------- Resize Handles & Collapsed Right Rail ---------- */
   .panel-resize-handle {
     position: absolute;
     top: 0;
@@ -320,7 +820,6 @@ html[data-theme='night'] {
     touch-action: none;
   }
 
-  /* The grip straddles the panel's inner edge: left for the log, right for the roster. */
   .panel-resize-handle-left {
     left: -3px;
   }
@@ -337,7 +836,7 @@ html[data-theme='night'] {
     left: 3px;
     width: 1px;
     background: transparent;
-    transition: background 120ms ease;
+    transition: background-color 140ms ease;
   }
 
   .panel-resize-handle:hover::after,
@@ -351,7 +850,6 @@ html[data-theme='night'] {
     outline: none;
   }
 
-  /* While dragging, the whole page shows the resize cursor and nothing selects. */
   .is-resizing-panel,
   .is-resizing-panel * {
     cursor: col-resize !important;
@@ -361,554 +859,581 @@ html[data-theme='night'] {
   .panel-rail-label {
     writing-mode: vertical-rl;
     font-size: 0.6875rem;
+    font-weight: 500;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--color-muted);
-    transition: color 120ms ease;
+    transition: color 140ms ease;
   }
 
   .panel-rail-label:hover {
-    color: var(--color-text);
-  }
-
-  .btn-accent {
-    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
     color: var(--color-accent);
-  }
-
-  .btn-accent:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    background: linear-gradient(
-      180deg,
-      var(--color-panel),
-      color-mix(in srgb, var(--color-accent) 12%, var(--color-panel-2))
-    );
-  }
-
-  .btn-danger {
-    border-color: color-mix(in srgb, var(--color-damage) 38%, var(--color-border));
-    color: var(--color-damage);
-  }
-
-  .btn-danger:hover:not(:disabled) {
-    border-color: var(--color-damage);
-    background: linear-gradient(
-      180deg,
-      var(--color-panel),
-      color-mix(in srgb, var(--color-damage) 12%, var(--color-panel-2))
-    );
-  }
-
-  .btn-heal {
-    border-color: color-mix(in srgb, var(--color-heal) 38%, var(--color-border));
-    color: var(--color-heal);
-  }
-
-  .btn-heal:hover:not(:disabled) {
-    border-color: var(--color-heal);
-    background: linear-gradient(
-      180deg,
-      var(--color-panel),
-      color-mix(in srgb, var(--color-heal) 12%, var(--color-panel-2))
-    );
-  }
-
-  .btn-ghost {
-    border-color: transparent;
-    background: none;
-    color: var(--color-muted);
-    box-shadow: none;
-  }
-
-  .btn-ghost:hover:not(:disabled) {
-    border-color: var(--color-border);
-    background: var(--color-panel-2);
-    color: var(--color-text);
-  }
-
-  .btn-text {
-    border-color: transparent;
-    background: none;
-    box-shadow: none;
-    color: var(--color-muted);
-    padding-left: 0.3rem;
-    padding-right: 0.3rem;
-  }
-
-  .btn-text:hover:not(:disabled) {
-    background: none;
-    border-color: transparent;
-    color: var(--color-text);
-  }
-
-  .btn-on {
-    border-color: color-mix(in srgb, var(--color-condition) 55%, var(--color-border));
-    background: linear-gradient(
-      180deg,
-      var(--color-panel),
-      color-mix(in srgb, var(--color-condition) 14%, var(--color-panel-2))
-    );
-    color: var(--color-condition);
   }
 
   /* ---------- Inputs ---------- */
   .field {
     border-radius: 0.5rem;
     border: 1px solid var(--color-border);
-    background: var(--color-panel);
+    background: var(--color-panel-2);
     color: var(--color-text);
-    padding: 0.35rem 0.55rem;
+    padding: 0.4rem 0.65rem;
     font-size: 0.8125rem;
     transition:
-      border-color 140ms ease,
-      box-shadow 140ms ease;
+      border-color 150ms ease,
+      background-color 150ms ease,
+      box-shadow 150ms ease;
   }
 
   .field::placeholder {
     color: var(--color-muted);
-    opacity: 1;
+    opacity: 0.8;
     text-shadow: none;
     -webkit-text-fill-color: var(--color-muted);
+  }
+
+  .field:hover:not(:disabled) {
+    border-color: var(--color-border-strong);
   }
 
   .field:focus {
     outline: none;
     border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent);
+    background: var(--color-panel);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent);
   }
 
-  /* ---------- Surfaces ---------- */
+  /* ---------- Architectural Surfaces ---------- */
   .card {
     border-radius: 0.625rem;
     border: 1px solid var(--color-border);
-    background: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--color-panel) 94%, #ffffff),
-      var(--color-panel) 42%,
-      color-mix(in srgb, var(--color-panel-2) 45%, var(--color-panel))
-    );
+    background: var(--color-panel);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  }
+
+  html[data-theme='night'] .card {
     box-shadow:
-      inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent),
-      0 1px 2px rgba(43, 38, 32, 0.05),
-      0 6px 16px -12px rgba(43, 38, 32, 0.4);
+      inset 0 1px 0 rgba(255, 255, 255, 0.03),
+      0 10px 28px -16px rgba(0, 0, 0, 0.72);
+  }
+
+  .card-hover {
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease;
   }
 
   .card-hover:hover {
     border-color: var(--color-border-strong);
-    background: linear-gradient(180deg, var(--color-panel), var(--color-panel-2));
+    background: var(--color-panel-2);
   }
 
-  /* ---------- Liquid glass surface (frosted, translucent panels) ---------- */
   .modal-glass {
     position: relative;
     isolation: isolate;
     overflow: hidden;
     border-radius: 0.875rem;
-    border: 1px solid color-mix(in srgb, #ffffff 30%, var(--color-border));
-    background: linear-gradient(
-      165deg,
-      color-mix(in srgb, var(--color-panel) 46%, transparent) 0%,
-      color-mix(in srgb, var(--color-panel-2) 58%, transparent) 100%
-    );
-    backdrop-filter: blur(24px) saturate(165%);
-    -webkit-backdrop-filter: blur(24px) saturate(165%);
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, #ffffff 50%, transparent),
-      inset 0 0 0 1px color-mix(in srgb, #ffffff 10%, transparent),
-      inset 0 -14px 26px -18px color-mix(in srgb, #ffffff 40%, transparent),
-      0 1px 2px rgba(43, 38, 32, 0.08),
-      0 28px 56px -24px rgba(43, 38, 32, 0.55);
-  }
-
-  .modal-glass::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: radial-gradient(
-      130% 80% at 8% -12%,
-      color-mix(in srgb, #ffffff 45%, transparent),
-      transparent 55%
-    );
-    mix-blend-mode: screen;
-    opacity: 0.65;
-  }
-
-  .modal-glass::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: linear-gradient(
-      115deg,
-      transparent 35%,
-      color-mix(in srgb, #ffffff 16%, transparent) 48%,
-      transparent 62%
-    );
-    opacity: 0.5;
-  }
-
-  :root[data-theme='night'] .modal-glass {
-    border-color: color-mix(in srgb, #ffffff 16%, var(--color-border));
-    background: linear-gradient(
-      165deg,
-      color-mix(in srgb, var(--color-panel) 52%, transparent) 0%,
-      color-mix(in srgb, var(--color-panel-2) 64%, transparent) 100%
-    );
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, #ffffff 12%, transparent),
-      inset 0 0 0 1px color-mix(in srgb, #ffffff 7%, transparent),
-      inset 0 -14px 26px -18px color-mix(in srgb, #ffffff 8%, transparent),
-      0 1px 2px rgba(0, 0, 0, 0.4),
-      0 32px 60px -26px rgba(0, 0, 0, 0.85);
-  }
-
-  :root[data-theme='night'] .modal-glass::before {
-    opacity: 0.28;
-  }
-
-  :root[data-theme='night'] .modal-glass::after {
-    opacity: 0.22;
+    border: 1px solid var(--color-border-strong);
+    background: color-mix(in srgb, var(--color-panel) 92%, transparent);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    box-shadow: 0 24px 56px -20px rgba(0, 0, 0, 0.5);
   }
 
   .rail {
     position: relative;
-    background:
-      linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--color-panel) 92%, var(--color-panel-2)),
-        var(--color-panel) 30%,
-        color-mix(in srgb, var(--color-panel-2) 55%, var(--color-panel))
-      );
   }
 
-  /*
-   * Faint pressed-leaf corner for a panel or section. Sits in the padding
-   * gutter at low opacity so headings and controls stay fully legible.
-   */
-  .panel-sprig {
-    position: relative;
-  }
-
-  .panel-sprig::before {
-    content: '';
-    position: absolute;
-    top: 2px;
-    right: 4px;
-    width: 62px;
-    height: 44px;
-    pointer-events: none;
-    opacity: 0.38;
-    background-repeat: no-repeat;
-    background-size: contain;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='62' height='44' viewBox='0 0 62 44'%3E%3Cpath d='M60 3 C46 6 36 14 30 25 C26 32 20 37 10 39' fill='none' stroke='%238a6a3a' stroke-width='1.2' stroke-linecap='round' opacity='.55'/%3E%3Cpath d='M44 9 C42 17 37 23 30 27' fill='none' stroke='%238a6a3a' stroke-width='.9' stroke-linecap='round' opacity='.42'/%3E%3Cg opacity='.5'%3E%3Cellipse cx='47' cy='9' rx='7' ry='3.2' fill='%234f7a45' transform='rotate(-34 47 9)'/%3E%3Cellipse cx='36' cy='19' rx='6.4' ry='3' fill='%2335603a' transform='rotate(24 36 19)'/%3E%3Cellipse cx='24' cy='30' rx='6' ry='2.8' fill='%234f7a45' transform='rotate(-16 24 30)'/%3E%3C/g%3E%3Cg opacity='.55'%3E%3Ccircle cx='57' cy='4' r='3.4' fill='%23b0687a'/%3E%3Ccircle cx='57' cy='4' r='1.3' fill='%23a9761a'/%3E%3Ccircle cx='13' cy='37' r='2.8' fill='%238f4b62'/%3E%3Ccircle cx='13' cy='37' r='1' fill='%23a9761a'/%3E%3C/g%3E%3C/svg%3E");
-  }
-
-  /*
-   * Undergrowth at the edges of the combat stage plus a soft clearing vignette,
-   * so rows read as a lit table rather than a slab of empty colour.
-   */
-  .stage-canopy {
-    position: relative;
-  }
-
-  .stage-canopy::before {
+  /* Frosted backdrop sits on ::before so .rail never traps dropdown menus or fixed modals */
+  .rail::before {
     content: '';
     position: absolute;
     inset: 0;
+    z-index: -1;
     pointer-events: none;
-    z-index: 0;
-    background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='300' viewBox='0 0 180 300'%3E%3Cg fill='none' stroke='%238a6a3a' stroke-width='2' stroke-linecap='round' opacity='.5'%3E%3Cpath d='M-6 4 C26 22 40 54 36 92 C33 126 44 156 70 176'/%3E%3Cpath d='M20 40 C42 44 58 60 64 82'/%3E%3Cpath d='M32 118 C54 124 70 140 76 162'/%3E%3C/g%3E%3Cg opacity='.42'%3E%3Cellipse cx='28' cy='38' rx='15' ry='7' fill='%234f7a45' transform='rotate(28 28 38)'/%3E%3Cellipse cx='46' cy='66' rx='13' ry='6' fill='%2335603a' transform='rotate(-14 46 66)'/%3E%3Cellipse cx='34' cy='114' rx='14' ry='6.5' fill='%234f7a45' transform='rotate(34 34 114)'/%3E%3Cellipse cx='58' cy='148' rx='13' ry='6' fill='%2335603a' transform='rotate(-10 58 148)'/%3E%3Cellipse cx='66' cy='178' rx='12' ry='5.5' fill='%234f7a45' transform='rotate(26 66 178)'/%3E%3C/g%3E%3Cg opacity='.5'%3E%3Ccircle cx='62' cy='84' r='6' fill='%23b0687a'/%3E%3Ccircle cx='62' cy='84' r='2.2' fill='%23a9761a'/%3E%3Ccircle cx='76' cy='164' r='5' fill='%238f4b62'/%3E%3Ccircle cx='76' cy='164' r='1.8' fill='%23a9761a'/%3E%3C/g%3E%3C/svg%3E"),
-      radial-gradient(
-        120% 78% at 50% 0%,
-        transparent 52%,
-        color-mix(in srgb, var(--color-panel-3) 40%, transparent) 100%
-      );
-    background-repeat: no-repeat, no-repeat;
-    background-position: left -34px top 72px, center;
-    background-size: 180px auto, cover;
+    background: color-mix(in srgb, var(--color-panel) 84%, transparent);
+    backdrop-filter: blur(14px) saturate(125%);
+    -webkit-backdrop-filter: blur(14px) saturate(125%);
   }
 
-  /*
-   * Forest floor along the stage's bottom edge. Masked to fade upward so a long
-   * initiative list that scrolls over it never has text sitting on foliage.
-   */
-  .stage-canopy::after {
+  /* Subtle forged-brass specular line under the top command bar */
+  header.rail::after {
     content: '';
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 84px;
-    pointer-events: none;
-    z-index: 0;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='96' viewBox='0 0 260 96'%3E%3Cg fill='none' stroke='%238a6a3a' stroke-width='1.6' stroke-linecap='round' opacity='.5'%3E%3Cpath d='M18 96 C16 74 24 58 40 48'/%3E%3Cpath d='M74 96 C74 76 66 62 52 54'/%3E%3Cpath d='M126 96 C128 70 140 56 158 50'/%3E%3Cpath d='M188 96 C186 72 176 60 162 54'/%3E%3Cpath d='M232 96 C234 76 244 64 258 58'/%3E%3C/g%3E%3Cg opacity='.42'%3E%3Cellipse cx='30' cy='58' rx='14' ry='6' fill='%234f7a45' transform='rotate(-32 30 58)'/%3E%3Cellipse cx='12' cy='72' rx='12' ry='5.5' fill='%2335603a' transform='rotate(24 12 72)'/%3E%3Cellipse cx='58' cy='62' rx='13' ry='6' fill='%2335603a' transform='rotate(36 58 62)'/%3E%3Cellipse cx='84' cy='74' rx='12' ry='5.5' fill='%234f7a45' transform='rotate(-24 84 74)'/%3E%3Cellipse cx='146' cy='58' rx='14' ry='6' fill='%234f7a45' transform='rotate(28 146 58)'/%3E%3Cellipse cx='170' cy='66' rx='12' ry='5.5' fill='%2335603a' transform='rotate(-30 170 66)'/%3E%3Cellipse cx='196' cy='74' rx='13' ry='6' fill='%234f7a45' transform='rotate(22 196 74)'/%3E%3Cellipse cx='240' cy='64' rx='13' ry='6' fill='%2335603a' transform='rotate(-26 240 64)'/%3E%3Cellipse cx='112' cy='84' rx='12' ry='5.5' fill='%2335603a' transform='rotate(18 112 84)'/%3E%3C/g%3E%3Cg opacity='.5'%3E%3Ccircle cx='44' cy='46' r='5' fill='%23b0687a'/%3E%3Ccircle cx='44' cy='46' r='1.8' fill='%23a9761a'/%3E%3Ccircle cx='160' cy='48' r='4.4' fill='%238f4b62'/%3E%3Ccircle cx='160' cy='48' r='1.6' fill='%23a9761a'/%3E%3Ccircle cx='258' cy='56' r='4' fill='%23b0687a'/%3E%3C/g%3E%3C/svg%3E");
-    background-repeat: repeat-x;
-    background-position: left bottom;
-    background-size: 260px 84px;
-    -webkit-mask-image: linear-gradient(to top, #000 0 42%, transparent 100%);
-    mask-image: linear-gradient(to top, #000 0 42%, transparent 100%);
-  }
-
-  .stage-canopy > * {
-    position: relative;
+    left: 12%;
+    right: 12%;
+    bottom: -1px;
     z-index: 1;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--color-accent) 48%, transparent) 50%,
+      transparent 100%
+    );
   }
 
-  /* Header menus (More) overflow onto the tape; they must stack above rows. */
-  .stage-canopy > .header-vine {
-    z-index: 20;
+  /* Frosted combat stage HUD bar — blur on ::before so the More menu floats above combat rows */
+  .combat-hud-bar {
+    position: relative;
   }
 
-  /*
-   * Unfurled parchment: the encounter stage reads as a sheet pulled open on the
-   * table — aged wash, long fibres, foxing blooms, shaded deckle edges. Every
-   * layer stays low-contrast so initiative numbers and HP still lead.
-   */
+  .combat-hud-bar::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--color-panel) 84%, transparent);
+    backdrop-filter: blur(12px) saturate(125%);
+    -webkit-backdrop-filter: blur(12px) saturate(125%);
+  }
+
+  /* Living tabletop canvas — shows the candlelit cartographer desk beneath frosted cards */
+  .stage-canopy,
   .stage-parchment {
-    background-color: color-mix(in srgb, var(--color-panel) 84%, var(--color-panel-2));
-    background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg stroke='%238a6a3a' stroke-width='.8' stroke-linecap='round' fill='none' opacity='.07'%3E%3Cpath d='M-10 34 C40 29 90 38 140 32 C182 27 212 34 250 30'/%3E%3Cpath d='M-10 78 C36 74 84 82 132 76 C176 71 210 78 250 74'/%3E%3Cpath d='M-10 128 C46 124 92 132 140 126 C184 121 216 128 250 124'/%3E%3Cpath d='M-10 176 C42 172 88 180 136 174 C180 169 214 176 250 172'/%3E%3Cpath d='M-10 220 C44 216 96 224 142 218 C188 213 216 220 250 216'/%3E%3C/g%3E%3Cg stroke='%238a6a3a' stroke-width='.6' stroke-linecap='round' fill='none' opacity='.05'%3E%3Cpath d='M22 40 C30 62 26 90 34 118'/%3E%3Cpath d='M186 60 C194 84 190 112 198 138'/%3E%3C/g%3E%3Cg fill='%238a6a3a' opacity='.05'%3E%3Ccircle cx='62' cy='58' r='1.3'/%3E%3Ccircle cx='158' cy='102' r='1.1'/%3E%3Ccircle cx='96' cy='198' r='1.2'/%3E%3Ccircle cx='214' cy='166' r='1'/%3E%3C/g%3E%3C/svg%3E"),
-      radial-gradient(
-        58% 38% at 16% 14%,
-        color-mix(in srgb, var(--color-stem) 13%, transparent),
-        transparent 72%
-      ),
-      radial-gradient(
-        48% 34% at 84% 26%,
-        color-mix(in srgb, var(--color-stem) 11%, transparent),
-        transparent 74%
-      ),
-      radial-gradient(
-        52% 40% at 34% 88%,
-        color-mix(in srgb, var(--color-amber) 10%, transparent),
-        transparent 72%
-      ),
-      linear-gradient(
-        90deg,
-        color-mix(in srgb, var(--color-panel-3) 90%, transparent),
-        transparent 8%,
-        transparent 92%,
-        color-mix(in srgb, var(--color-panel-3) 90%, transparent)
-      );
-    background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-    background-size: 240px 240px, auto, auto, auto, auto;
-    box-shadow: inset 0 0 48px -18px color-mix(in srgb, var(--color-stem) 58%, transparent);
-  }
-
-  /*
-   * The rolled ends of the scroll: a slim dowel at each end of the stage with
-   * the sheet's shadow falling away from it. Bands sit in the flow so nothing
-   * ever scrolls underneath them.
-   */
-  .parchment-roll {
     position: relative;
-    flex-shrink: 0;
-    height: 12px;
+    isolation: isolate;
+    overflow: hidden;
+    background-color: transparent;
+  }
+
+  /* Realistic multi-layered tabletop candlelight: steady ambient bounce + angled light spills + hot incandescent micro-flicker cores + bokeh embers */
+  .workspace-candlelight {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
     pointer-events: none;
+    overflow: hidden;
   }
 
-  .parchment-roll::before {
-    content: '';
+  .workspace-candle-ambient,
+  .workspace-candle-spill,
+  .workspace-candle-core,
+  .workspace-candle-hearth {
     position: absolute;
-    left: 0.75rem;
-    right: 0.75rem;
-    height: 6px;
-    border-radius: 999px;
-    background: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--color-stem) 76%, var(--color-text)),
-      color-mix(in srgb, var(--color-stem) 88%, #ffffff) 42%,
-      color-mix(in srgb, var(--color-stem) 66%, var(--color-text))
-    );
-    box-shadow: 0 1px 3px rgba(43, 38, 32, 0.32);
-  }
-
-  /* Sheet shadow curling away from the dowel. */
-  .parchment-roll::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    height: 6px;
-  }
-
-  .parchment-roll-top::before {
-    top: 0;
-  }
-
-  .parchment-roll-top::after {
-    bottom: 0;
-    background: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--color-stem) 30%, transparent),
-      transparent
-    );
-  }
-
-  .parchment-roll-bottom {
-    height: 14px;
-  }
-
-  .parchment-roll-bottom::before {
-    bottom: 0;
-  }
-
-  .parchment-roll-bottom::after {
-    top: 0;
-    background: linear-gradient(
-      0deg,
-      color-mix(in srgb, var(--color-stem) 32%, transparent),
-      transparent
-    );
-  }
-
-  /*
-   * Climbing-vine watermark along the outer rail edge. The narrow, masked
-   * gutter keeps leaves clear of labels and controls at compact widths.
-   */
-  .rail-vine::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 14px;
-    background-size: 18px auto;
     pointer-events: none;
-    opacity: 0.82;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='180' viewBox='0 0 26 180'%3E%3Cpath d='M13 0 C4 24 22 46 13 70 C4 94 22 116 13 140 C7 156 11 170 13 180' fill='none' stroke='%238a6a3a' stroke-width='1.5' stroke-linecap='round' opacity='.7'/%3E%3Cpath d='M13 18 C18 12 26 12 26 18 C22 24 15 23 13 18 Z' fill='%234f7a45' opacity='.65'/%3E%3Cpath d='M13 44 C8 38 0 38 0 44 C4 50 11 49 13 44 Z' fill='%2335603a' opacity='.6'/%3E%3Cpath d='M13 76 C18 70 26 70 26 76 C22 82 15 81 13 76 Z' fill='%234f7a45' opacity='.65'/%3E%3Cpath d='M13 104 C8 98 0 98 0 104 C4 110 11 109 13 104 Z' fill='%2335603a' opacity='.6'/%3E%3Cpath d='M13 134 C18 128 26 128 26 134 C22 140 15 139 13 134 Z' fill='%234f7a45' opacity='.65'/%3E%3Cpath d='M13 162 C8 156 0 156 0 162 C4 168 11 167 13 162 Z' fill='%2335603a' opacity='.6'/%3E%3Cpath d='M13 58 C19 56 22 52 21 48 C20.4 45 17 44.6 16 46.6 C15 48.6 16.6 50.4 18.6 50' fill='none' stroke='%238a6a3a' stroke-width='1' stroke-linecap='round' opacity='.6'/%3E%3Cpath d='M13 120 C7 118 4 114 5 110 C5.6 107 9 106.6 10 108.6 C11 110.6 9.4 112.4 7.4 112' fill='none' stroke='%238a6a3a' stroke-width='1' stroke-linecap='round' opacity='.6'/%3E%3Cg opacity='.72'%3E%3Ccircle cx='13' cy='32' r='3.4' fill='%23b0687a'/%3E%3Ccircle cx='13' cy='32' r='1.3' fill='%23a9761a'/%3E%3Ccircle cx='13' cy='90' r='3' fill='%238f4b62'/%3E%3Ccircle cx='13' cy='90' r='1.1' fill='%23a9761a'/%3E%3Ccircle cx='13' cy='150' r='3.2' fill='%23b0687a'/%3E%3Ccircle cx='13' cy='150' r='1.2' fill='%23a9761a'/%3E%3C/g%3E%3C/svg%3E");
-    background-repeat: repeat-y;
+    will-change: opacity, transform;
   }
 
-  .rail-vine-right::before {
-    right: 0;
-    -webkit-mask-image: linear-gradient(to left, #000 0 55%, transparent 100%);
-    mask-image: linear-gradient(to left, #000 0 55%, transparent 100%);
+  /* Steady warm ambient room wash so light never drops artificially to cold black */
+  .workspace-candle-ambient {
+    inset: 0;
+    background:
+      radial-gradient(ellipse 68% 58% at 0% 18%, rgba(226, 168, 66, 0.16), transparent 70%),
+      radial-gradient(ellipse 64% 56% at 100% 24%, rgba(220, 158, 58, 0.14), transparent 70%);
   }
 
-  .rail-vine-left::before {
-    left: 0;
-    transform: scaleX(-1);
-    -webkit-mask-image: linear-gradient(to right, #000 0 55%, transparent 100%);
-    mask-image: linear-gradient(to right, #000 0 55%, transparent 100%);
+  html[data-theme='night'] .workspace-candle-ambient {
+    background:
+      radial-gradient(ellipse 75% 65% at 0% 16%, rgba(212, 114, 24, 0.18), rgba(160, 62, 12, 0.06) 48%, transparent 74%),
+      radial-gradient(ellipse 72% 62% at 100% 22%, rgba(206, 108, 22, 0.16), rgba(154, 58, 12, 0.05) 48%, transparent 74%),
+      radial-gradient(ellipse 90% 38% at 50% 102%, rgba(196, 98, 20, 0.12), transparent 72%);
   }
 
-  /*
-   * Overgrown corner for an empty combat stage. It is removed as soon as rows
-   * exist, so initiative and HP never sit on top of decorative imagery.
-   */
-  .stage-bloom {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='230' height='190' viewBox='0 0 230 190'%3E%3Cg fill='none' stroke='%238a6a3a' stroke-linecap='round' opacity='.36'%3E%3Cpath d='M226 188 C202 158 196 116 208 80 C217 50 214 24 198 4' stroke-width='3.2'/%3E%3Cpath d='M212 126 C182 122 154 130 132 150' stroke-width='2.4'/%3E%3Cpath d='M207 64 C178 55 150 59 126 74' stroke-width='2.2'/%3E%3Cpath d='M208 96 C214 90 216 82 213 76 C210 71 204 72 203 77 C202 82 207 85 210 82' stroke-width='1.8'/%3E%3C/g%3E%3Cg opacity='.3'%3E%3Cellipse cx='188' cy='122' rx='16' ry='7.5' fill='%234f7a45' transform='rotate(-18 188 122)'/%3E%3Cellipse cx='162' cy='127' rx='15' ry='7' fill='%2335603a' transform='rotate(14 162 127)'/%3E%3Cellipse cx='140' cy='140' rx='13' ry='6.5' fill='%234f7a45' transform='rotate(-22 140 140)'/%3E%3Cellipse cx='184' cy='58' rx='16' ry='7.5' fill='%2335603a' transform='rotate(-14 184 58)'/%3E%3Cellipse cx='158' cy='61' rx='15' ry='7' fill='%234f7a45' transform='rotate(16 158 61)'/%3E%3Cellipse cx='136' cy='70' rx='13' ry='6.5' fill='%2335603a' transform='rotate(-18 136 70)'/%3E%3Cellipse cx='213' cy='158' rx='14' ry='6.5' fill='%234f7a45' transform='rotate(62 213 158)'/%3E%3Cellipse cx='206' cy='98' rx='14' ry='6.5' fill='%2335603a' transform='rotate(-68 206 98)'/%3E%3Cellipse cx='203' cy='32' rx='13' ry='6' fill='%234f7a45' transform='rotate(72 203 32)'/%3E%3C/g%3E%3Cg opacity='.34'%3E%3Ccircle cx='196' cy='4' r='13' fill='%23b0687a'/%3E%3Ccircle cx='196' cy='4' r='5' fill='%23a9761a'/%3E%3Ccircle cx='124' cy='76' r='11' fill='%238f4b62'/%3E%3Ccircle cx='124' cy='76' r='4' fill='%23a9761a'/%3E%3Ccircle cx='130' cy='152' r='12' fill='%23b0687a'/%3E%3Ccircle cx='130' cy='152' r='4.5' fill='%23a9761a'/%3E%3C/g%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 10px bottom 10px;
+  /* Directional soft light spills angled inward across the desk like side tapers */
+  .workspace-candle-spill {
+    border-radius: 50%;
+    filter: blur(42px);
   }
 
-  .vine-hair {
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in srgb, var(--color-stem) 45%, transparent)
+  .workspace-candle-spill-l {
+    top: -16%;
+    left: -18%;
+    width: 68%;
+    height: 76%;
+    transform-origin: 20% 24%;
+    background: radial-gradient(
+      ellipse 64% 52% at 32% 34%,
+      rgba(244, 194, 88, 0.24) 0%,
+      rgba(222, 152, 48, 0.11) 44%,
+      transparent 76%
     );
+    animation: candle-spill-sway-l 7.1s ease-in-out infinite;
   }
 
-  .vine-hair-left {
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in srgb, var(--color-stem) 45%, transparent)
+  .workspace-candle-spill-r {
+    top: -12%;
+    right: -18%;
+    width: 66%;
+    height: 74%;
+    transform-origin: 80% 26%;
+    background: radial-gradient(
+      ellipse 62% 50% at 68% 36%,
+      rgba(238, 186, 82, 0.22) 0%,
+      rgba(216, 146, 46, 0.1) 44%,
+      transparent 76%
     );
+    animation: candle-spill-sway-r 8.7s ease-in-out infinite;
   }
 
-  .vine-hair-right {
-    background: linear-gradient(
-      270deg,
-      transparent,
-      color-mix(in srgb, var(--color-stem) 45%, transparent)
+  html[data-theme='night'] .workspace-candle-spill-l {
+    background: radial-gradient(
+      ellipse 68% 54% at 28% 32%,
+      rgba(255, 188, 72, 0.34) 0%,
+      rgba(238, 126, 28, 0.2) 38%,
+      rgba(174, 66, 12, 0.08) 62%,
+      transparent 80%
     );
+    mix-blend-mode: screen;
   }
 
-  .ornament {
-    opacity: 0.85;
+  html[data-theme='night'] .workspace-candle-spill-r {
+    background: radial-gradient(
+      ellipse 66% 52% at 72% 34%,
+      rgba(255, 196, 84, 0.32) 0%,
+      rgba(230, 120, 26, 0.18) 40%,
+      rgba(168, 62, 12, 0.07) 64%,
+      transparent 80%
+    );
+    mix-blend-mode: screen;
   }
 
-  .ornament-soft {
-    opacity: 0.5;
+  /* Hot incandescent wax-flame cores with asymmetric real-flame micro-flicker */
+  .workspace-candle-core {
+    border-radius: 50%;
+    filter: blur(22px);
   }
 
-  .section-title {
-    font-size: 0.625rem;
-    font-weight: 700;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--color-muted);
+  .workspace-candle-core-l {
+    top: -6%;
+    left: -8%;
+    width: 34%;
+    height: 44%;
+    background: radial-gradient(
+      circle at 28% 34%,
+      rgba(255, 240, 196, 0.32) 0%,
+      rgba(246, 188, 74, 0.18) 38%,
+      transparent 72%
+    );
+    animation: candle-core-flicker-l 3.1s linear infinite;
   }
 
-  /* Leaf-and-stem bullet before a section title. */
+  .workspace-candle-core-r {
+    top: -2%;
+    right: -8%;
+    width: 32%;
+    height: 42%;
+    background: radial-gradient(
+      circle at 72% 36%,
+      rgba(255, 238, 190, 0.3) 0%,
+      rgba(242, 182, 70, 0.16) 40%,
+      transparent 72%
+    );
+    animation: candle-core-flicker-r 3.9s linear infinite;
+  }
+
+  html[data-theme='night'] .workspace-candle-core-l {
+    background: radial-gradient(
+      circle at 24% 34%,
+      rgba(255, 248, 214, 0.46) 0%,
+      rgba(255, 190, 68, 0.34) 28%,
+      rgba(236, 118, 24, 0.14) 56%,
+      transparent 78%
+    );
+    mix-blend-mode: screen;
+  }
+
+  html[data-theme='night'] .workspace-candle-core-r {
+    background: radial-gradient(
+      circle at 76% 36%,
+      rgba(255, 246, 208, 0.42) 0%,
+      rgba(255, 184, 64, 0.3) 30%,
+      rgba(230, 112, 22, 0.13) 56%,
+      transparent 78%
+    );
+    mix-blend-mode: screen;
+  }
+
+  /* Subtle warm hearth bounce along the bottom margin */
+  .workspace-candle-hearth {
+    bottom: -24%;
+    left: 12%;
+    width: 76%;
+    height: 46%;
+    border-radius: 50%;
+    filter: blur(36px);
+    background: radial-gradient(
+      ellipse at 50% 68%,
+      rgba(228, 166, 62, 0.18) 0%,
+      rgba(206, 134, 42, 0.06) 52%,
+      transparent 76%
+    );
+    animation: candle-hearth-breathe 5.3s ease-in-out infinite;
+  }
+
+  html[data-theme='night'] .workspace-candle-hearth {
+    background: radial-gradient(
+      ellipse at 50% 68%,
+      rgba(255, 166, 54, 0.26) 0%,
+      rgba(214, 102, 20, 0.12) 48%,
+      transparent 76%
+    );
+    mix-blend-mode: screen;
+  }
+
+  /* Depth-varied warm embers & soft out-of-focus bokeh motes drifting on convection currents */
+  .workspace-ember {
+    position: absolute;
+    bottom: -14px;
+    border-radius: 9999px;
+    opacity: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      circle,
+      rgba(224, 164, 54, 0.8) 0%,
+      rgba(202, 138, 38, 0.3) 56%,
+      transparent 78%
+    );
+    filter: blur(var(--ember-blur, 0px));
+    animation: workspace-ember-drift var(--ember-dur, 12s) ease-in-out
+      var(--ember-delay, 0s) infinite;
+    will-change: transform, opacity;
+  }
+
+  html[data-theme='night'] .workspace-ember {
+    background: radial-gradient(
+      circle,
+      rgba(255, 242, 192, 0.96) 0%,
+      rgba(255, 174, 54, 0.62) 48%,
+      transparent 78%
+    );
+    box-shadow: 0 0 10px 1.5px rgba(255, 164, 44, 0.45);
+  }
+
+  .workspace-ember-1 {
+    left: 11%;
+    width: 3px;
+    height: 3px;
+    --ember-dur: 10.7s;
+    --ember-delay: -2.1s;
+    --ember-sway: 16px;
+  }
+
+  .workspace-ember-2 {
+    left: 24%;
+    width: 6px;
+    height: 6px;
+    --ember-blur: 1.5px;
+    --ember-dur: 15.3s;
+    --ember-delay: -6.4s;
+    --ember-sway: -24px;
+  }
+
+  .workspace-ember-3 {
+    left: 41%;
+    width: 2.5px;
+    height: 2.5px;
+    --ember-dur: 12.1s;
+    --ember-delay: -9.2s;
+    --ember-sway: 18px;
+  }
+
+  .workspace-ember-4 {
+    left: 58%;
+    width: 5px;
+    height: 5px;
+    --ember-blur: 1.2px;
+    --ember-dur: 14.2s;
+    --ember-delay: -3.7s;
+    --ember-sway: -20px;
+  }
+
+  .workspace-ember-5 {
+    left: 73%;
+    width: 3px;
+    height: 3px;
+    --ember-dur: 11.4s;
+    --ember-delay: -7.9s;
+    --ember-sway: 22px;
+  }
+
+  .workspace-ember-6 {
+    left: 88%;
+    width: 7px;
+    height: 7px;
+    --ember-blur: 2px;
+    --ember-dur: 16.8s;
+    --ember-delay: -1.3s;
+    --ember-sway: -16px;
+  }
+
+  .workspace-ember-7 {
+    left: 18%;
+    width: 2px;
+    height: 2px;
+    --ember-dur: 9.6s;
+    --ember-delay: -5.1s;
+    --ember-sway: 14px;
+  }
+
+  .workspace-ember-8 {
+    left: 82%;
+    width: 2.5px;
+    height: 2.5px;
+    --ember-dur: 13.1s;
+    --ember-delay: -10.5s;
+    --ember-sway: -19px;
+  }
+
+  /* Slow directional candle draft sway (macro motion) */
+  @keyframes candle-spill-sway-l {
+    0%, 100% {
+      opacity: 0.78;
+      transform: translate3d(0, 0, 0) rotate(-6deg) scale(1);
+    }
+    23% {
+      opacity: 0.96;
+      transform: translate3d(14px, -6px, 0) rotate(-2deg) scale(1.05, 1.03);
+    }
+    47% {
+      opacity: 0.68;
+      transform: translate3d(-8px, 6px, 0) rotate(-9deg) scale(0.96, 0.98);
+    }
+    71% {
+      opacity: 1;
+      transform: translate3d(10px, -4px, 0) rotate(-4deg) scale(1.06, 1.02);
+    }
+    86% {
+      opacity: 0.74;
+      transform: translate3d(-4px, 4px, 0) rotate(-7deg) scale(0.98);
+    }
+  }
+
+  @keyframes candle-spill-sway-r {
+    0%, 100% {
+      opacity: 0.74;
+      transform: translate3d(0, 0, 0) rotate(6deg) scale(1);
+    }
+    28% {
+      opacity: 0.95;
+      transform: translate3d(-12px, -5px, 0) rotate(2deg) scale(1.05, 1.02);
+    }
+    54% {
+      opacity: 0.64;
+      transform: translate3d(8px, 7px, 0) rotate(9deg) scale(0.95, 0.98);
+    }
+    78% {
+      opacity: 0.98;
+      transform: translate3d(-14px, -3px, 0) rotate(3deg) scale(1.06, 1.04);
+    }
+  }
+
+  /* Realistic asymmetric candle-flame micro-flicker (irregular organic flame dips & flares) */
+  @keyframes candle-core-flicker-l {
+    0% { opacity: 0.84; transform: translate3d(0, 0, 0) scale(1); }
+    7% { opacity: 0.98; transform: translate3d(3px, -4px, 0) scale(1.05, 1.08); }
+    13% { opacity: 0.64; transform: translate3d(-2px, 2px, 0) scale(0.94, 0.92); }
+    19% { opacity: 0.92; transform: translate3d(2px, -2px, 0) scale(1.02, 1.04); }
+    31% { opacity: 0.86; transform: translate3d(0, -1px, 0) scale(1); }
+    39% { opacity: 0.56; transform: translate3d(-4px, 3px, 0) scale(0.91, 0.94); }
+    45% { opacity: 1; transform: translate3d(5px, -6px, 0) scale(1.08, 1.1); }
+    56% { opacity: 0.88; transform: translate3d(1px, -2px, 0) scale(1.02); }
+    68% { opacity: 0.72; transform: translate3d(-2px, 1px, 0) scale(0.96); }
+    74% { opacity: 0.96; transform: translate3d(4px, -4px, 0) scale(1.05, 1.07); }
+    83% { opacity: 0.68; transform: translate3d(-1px, 2px, 0) scale(0.95); }
+    92% { opacity: 0.94; transform: translate3d(2px, -3px, 0) scale(1.04); }
+    100% { opacity: 0.84; transform: translate3d(0, 0, 0) scale(1); }
+  }
+
+  @keyframes candle-core-flicker-r {
+    0% { opacity: 0.82; transform: translate3d(0, 0, 0) scale(1); }
+    11% { opacity: 0.6; transform: translate3d(3px, 2px, 0) scale(0.93, 0.92); }
+    18% { opacity: 0.98; transform: translate3d(-4px, -5px, 0) scale(1.06, 1.09); }
+    29% { opacity: 0.86; transform: translate3d(-1px, -1px, 0) scale(1.01); }
+    42% { opacity: 0.95; transform: translate3d(-3px, -4px, 0) scale(1.05); }
+    51% { opacity: 0.54; transform: translate3d(4px, 3px, 0) scale(0.9, 0.93); }
+    59% { opacity: 0.92; transform: translate3d(-2px, -2px, 0) scale(1.03); }
+    73% { opacity: 1; transform: translate3d(-5px, -6px, 0) scale(1.07, 1.1); }
+    82% { opacity: 0.76; transform: translate3d(1px, 1px, 0) scale(0.97); }
+    91% { opacity: 0.66; transform: translate3d(2px, 2px, 0) scale(0.94); }
+    100% { opacity: 0.82; transform: translate3d(0, 0, 0) scale(1); }
+  }
+
+  @keyframes candle-hearth-breathe {
+    0%, 100% {
+      opacity: 0.62;
+      transform: translate3d(0, 0, 0) scale(0.98);
+    }
+    28% {
+      opacity: 0.92;
+      transform: translate3d(6px, -6px, 0) scale(1.04);
+    }
+    57% {
+      opacity: 0.68;
+      transform: translate3d(-6px, -2px, 0) scale(0.99);
+    }
+    82% {
+      opacity: 0.98;
+      transform: translate3d(4px, -8px, 0) scale(1.05);
+    }
+  }
+
+  @keyframes workspace-ember-drift {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 0, 0) scale(0.5);
+    }
+    14% {
+      opacity: 0.78;
+      transform: translate3d(calc(var(--ember-sway, 14px) * 0.45), -14vh, 0) scale(1);
+    }
+    48% {
+      opacity: 0.62;
+      transform: translate3d(var(--ember-sway, 14px), -48vh, 0) scale(1.08);
+    }
+    84% {
+      opacity: 0.28;
+      transform: translate3d(calc(var(--ember-sway, 14px) * -0.35), -82vh, 0) scale(0.76);
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(0, -98vh, 0) scale(0.35);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .workspace-candle-spill,
+    .workspace-candle-core,
+    .workspace-candle-hearth {
+      animation: none !important;
+      opacity: 0.72;
+    }
+    .workspace-ember {
+      display: none !important;
+    }
+  }
+
+  .parchment-roll,
+  .rail-vine::before,
+  .header-vine::after,
+  .panel-sprig::before,
   .section-title-leaf::before {
-    content: '';
-    display: inline-block;
-    width: 0.85rem;
-    height: 0.5rem;
-    margin-right: 0.35rem;
-    vertical-align: -0.02rem;
-    background-color: var(--color-leaf);
-    opacity: 0.95;
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 8'%3E%3Cpath d='M0 3.3 H5.5 V4.7 H0 Z M5 4 C9 0 15 0 18 4 C15 8 9 8 5 4 Z' fill='%23000'/%3E%3C/svg%3E");
-    mask-repeat: no-repeat;
-    mask-size: contain;
-  }
-
-  /*
-   * Running vine along a panel's lower seam. Straddles the border so it reads
-   * as growth along the join; the 10px band stays inside the header's padding
-   * gutter, so it never crosses a control.
-   */
-  .header-vine {
-    position: relative;
-  }
-
-  .header-vine::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -5px;
-    height: 10px;
-    pointer-events: none;
-    opacity: 0.8;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='10' viewBox='0 0 160 10'%3E%3Cpath d='M0 5 C20 1 30 9 50 5 C70 1 80 9 100 5 C120 1 130 9 160 5' fill='none' stroke='%238a6a3a' stroke-width='1.2' stroke-linecap='round' opacity='.6'/%3E%3Cg fill='%234f7a45' opacity='.6'%3E%3Cpath d='M12 4 C15 0.6 21 0.6 23 4 C19 7.4 14 7 12 4 Z'/%3E%3Cpath d='M112 4 C115 0.6 121 0.6 123 4 C119 7.4 114 7 112 4 Z'/%3E%3C/g%3E%3Cg fill='%2335603a' opacity='.55'%3E%3Cpath d='M62 6 C65 9.4 71 9.4 73 6 C69 2.6 64 3 62 6 Z'/%3E%3C/g%3E%3Cg opacity='.7'%3E%3Ccircle cx='40' cy='5' r='2.4' fill='%23b0687a'/%3E%3Ccircle cx='40' cy='5' r='0.9' fill='%23a9761a'/%3E%3Ccircle cx='90' cy='5' r='2.1' fill='%238f4b62'/%3E%3Ccircle cx='140' cy='5' r='2.4' fill='%23b0687a'/%3E%3Ccircle cx='140' cy='5' r='0.9' fill='%23a9761a'/%3E%3C/g%3E%3C/svg%3E");
-    background-repeat: repeat-x;
-  }
-
-  /* Combat: ornament recedes so HP is the art. */
-  html[data-session='combat'] .rail-vine::before,
-  html[data-session='combat'] .header-vine::after,
-  html[data-session='combat'] .panel-sprig::before,
-  html[data-session='combat'] .parchment-roll,
-  html[data-session='combat'] .vine-rule {
     display: none;
   }
 
-  /* Table-facing view stays clean — ornament is prep-time delight only. */
-  :root[data-shared='true'] .ornament,
-  :root[data-shared='true'] .ornament-soft,
-  :root[data-shared='true'] .rail-vine::before,
-  :root[data-shared='true'] .header-vine::after,
-  :root[data-shared='true'] .panel-sprig::before,
-  :root[data-shared='true'] .stage-canopy::before,
-  :root[data-shared='true'] .stage-canopy::after,
-  :root[data-shared='true'] .vine-rule {
-    display: none;
-  }
-
-  :root[data-shared='true'] .stage-bloom {
+  .stage-bloom {
     background-image: none;
   }
 
-  :root[data-shared='true'] .parchment-roll {
+  .ornament {
+    opacity: 0.9;
+  }
+
+  .ornament-soft {
+    opacity: 0.6;
+  }
+
+  .section-title {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--color-muted);
+  }
+
+  /* Shared-screen clean rules */
+  :root[data-shared='true'] .ornament,
+  :root[data-shared='true'] .ornament-soft,
+  :root[data-shared='true'] .vine-rule {
     display: none;
   }
 
@@ -916,351 +1441,315 @@ html[data-theme='night'] {
     display: none !important;
   }
 
-  /* Night: tallow-lit vellum — deeper stock, warmer fibres, heavier edge burn. */
-  :root[data-theme='night'] .stage-parchment {
-    background-color: color-mix(in srgb, var(--color-panel) 88%, #000000);
-    background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg stroke='%23a8885a' stroke-width='.8' stroke-linecap='round' fill='none' opacity='.11'%3E%3Cpath d='M-10 34 C40 29 90 38 140 32 C182 27 212 34 250 30'/%3E%3Cpath d='M-10 78 C36 74 84 82 132 76 C176 71 210 78 250 74'/%3E%3Cpath d='M-10 128 C46 124 92 132 140 126 C184 121 216 128 250 124'/%3E%3Cpath d='M-10 176 C42 172 88 180 136 174 C180 169 214 176 250 172'/%3E%3Cpath d='M-10 220 C44 216 96 224 142 218 C188 213 216 220 250 216'/%3E%3C/g%3E%3Cg stroke='%23a8885a' stroke-width='.6' stroke-linecap='round' fill='none' opacity='.08'%3E%3Cpath d='M22 40 C30 62 26 90 34 118'/%3E%3Cpath d='M186 60 C194 84 190 112 198 138'/%3E%3C/g%3E%3Cg fill='%23a8885a' opacity='.09'%3E%3Ccircle cx='62' cy='58' r='1.3'/%3E%3Ccircle cx='158' cy='102' r='1.1'/%3E%3Ccircle cx='96' cy='198' r='1.2'/%3E%3Ccircle cx='214' cy='166' r='1'/%3E%3C/g%3E%3C/svg%3E"),
-      radial-gradient(
-        58% 38% at 16% 14%,
-        color-mix(in srgb, var(--color-stem) 16%, transparent),
-        transparent 72%
-      ),
-      radial-gradient(
-        48% 34% at 84% 26%,
-        color-mix(in srgb, var(--color-stem) 13%, transparent),
-        transparent 74%
-      ),
-      radial-gradient(
-        52% 40% at 34% 88%,
-        color-mix(in srgb, var(--color-amber) 12%, transparent),
-        transparent 72%
-      ),
-      linear-gradient(
-        90deg,
-        rgba(0, 0, 0, 0.34),
-        transparent 8%,
-        transparent 92%,
-        rgba(0, 0, 0, 0.34)
-      );
-    box-shadow: inset 0 0 56px -16px rgba(0, 0, 0, 0.7);
-  }
-
-  :root[data-theme='night'] .parchment-roll::before {
-    background: linear-gradient(
-      180deg,
-      color-mix(in srgb, #000000 42%, var(--color-stem)),
-      color-mix(in srgb, var(--color-stem) 62%, var(--color-panel)) 45%,
-      color-mix(in srgb, #000000 52%, var(--color-stem))
-    );
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
-  }
-
-  :root[data-theme='night'] .parchment-roll-top::after {
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0.32), transparent);
-  }
-
-  :root[data-theme='night'] .parchment-roll-bottom::after {
-    background: linear-gradient(0deg, rgba(0, 0, 0, 0.34), transparent);
-  }
-
-  /* Moonlit vine tiles — same geometry, lifted greens and dusk blooms. */
-  :root[data-theme='night'] .rail-vine::before {
-    opacity: 0.9;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='180' viewBox='0 0 26 180'%3E%3Cpath d='M13 0 C4 24 22 46 13 70 C4 94 22 116 13 140 C7 156 11 170 13 180' fill='none' stroke='%23a8885a' stroke-width='1.5' stroke-linecap='round' opacity='.75'/%3E%3Cpath d='M13 18 C18 12 26 12 26 18 C22 24 15 23 13 18 Z' fill='%236b9a5c' opacity='.7'/%3E%3Cpath d='M13 44 C8 38 0 38 0 44 C4 50 11 49 13 44 Z' fill='%234f7f48' opacity='.65'/%3E%3Cpath d='M13 76 C18 70 26 70 26 76 C22 82 15 81 13 76 Z' fill='%236b9a5c' opacity='.7'/%3E%3Cpath d='M13 104 C8 98 0 98 0 104 C4 110 11 109 13 104 Z' fill='%234f7f48' opacity='.65'/%3E%3Cpath d='M13 134 C18 128 26 128 26 134 C22 140 15 139 13 134 Z' fill='%236b9a5c' opacity='.7'/%3E%3Cpath d='M13 162 C8 156 0 156 0 162 C4 168 11 167 13 162 Z' fill='%234f7f48' opacity='.65'/%3E%3Cpath d='M13 58 C19 56 22 52 21 48 C20.4 45 17 44.6 16 46.6 C15 48.6 16.6 50.4 18.6 50' fill='none' stroke='%23a8885a' stroke-width='1' stroke-linecap='round' opacity='.65'/%3E%3Cpath d='M13 120 C7 118 4 114 5 110 C5.6 107 9 106.6 10 108.6 C11 110.6 9.4 112.4 7.4 112' fill='none' stroke='%23a8885a' stroke-width='1' stroke-linecap='round' opacity='.65'/%3E%3Cg opacity='.8'%3E%3Ccircle cx='13' cy='32' r='3.4' fill='%23d08095'/%3E%3Ccircle cx='13' cy='32' r='1.3' fill='%23d4a84a'/%3E%3Ccircle cx='13' cy='90' r='3' fill='%23b86880'/%3E%3Ccircle cx='13' cy='90' r='1.1' fill='%23d4a84a'/%3E%3Ccircle cx='13' cy='150' r='3.2' fill='%23d08095'/%3E%3Ccircle cx='13' cy='150' r='1.2' fill='%23d4a84a'/%3E%3C/g%3E%3C/svg%3E");
-  }
-
-  :root[data-theme='night'] .header-vine::after {
-    opacity: 0.85;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='10' viewBox='0 0 160 10'%3E%3Cpath d='M0 5 C20 1 30 9 50 5 C70 1 80 9 100 5 C120 1 130 9 160 5' fill='none' stroke='%23a8885a' stroke-width='1.2' stroke-linecap='round' opacity='.7'/%3E%3Cg fill='%236b9a5c' opacity='.7'%3E%3Cpath d='M12 4 C15 0.6 21 0.6 23 4 C19 7.4 14 7 12 4 Z'/%3E%3Cpath d='M112 4 C115 0.6 121 0.6 123 4 C119 7.4 114 7 112 4 Z'/%3E%3C/g%3E%3Cg fill='%234f7f48' opacity='.65'%3E%3Cpath d='M62 6 C65 9.4 71 9.4 73 6 C69 2.6 64 3 62 6 Z'/%3E%3C/g%3E%3Cg opacity='.8'%3E%3Ccircle cx='40' cy='5' r='2.4' fill='%23d08095'/%3E%3Ccircle cx='40' cy='5' r='0.9' fill='%23d4a84a'/%3E%3Ccircle cx='90' cy='5' r='2.1' fill='%23b86880'/%3E%3Ccircle cx='140' cy='5' r='2.4' fill='%23d08095'/%3E%3Ccircle cx='140' cy='5' r='0.9' fill='%23d4a84a'/%3E%3C/g%3E%3C/svg%3E");
-  }
-
-  :root[data-theme='night'] .stage-bloom {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='230' height='190' viewBox='0 0 230 190'%3E%3Cg fill='none' stroke='%23a8885a' stroke-linecap='round' opacity='.4'%3E%3Cpath d='M226 188 C202 158 196 116 208 80 C217 50 214 24 198 4' stroke-width='3.2'/%3E%3Cpath d='M212 126 C182 122 154 130 132 150' stroke-width='2.4'/%3E%3Cpath d='M207 64 C178 55 150 59 126 74' stroke-width='2.2'/%3E%3Cpath d='M208 96 C214 90 216 82 213 76 C210 71 204 72 203 77 C202 82 207 85 210 82' stroke-width='1.8'/%3E%3C/g%3E%3Cg opacity='.34'%3E%3Cellipse cx='188' cy='122' rx='16' ry='7.5' fill='%236b9a5c' transform='rotate(-18 188 122)'/%3E%3Cellipse cx='162' cy='127' rx='15' ry='7' fill='%234f7f48' transform='rotate(14 162 127)'/%3E%3Cellipse cx='140' cy='140' rx='13' ry='6.5' fill='%236b9a5c' transform='rotate(-22 140 140)'/%3E%3Cellipse cx='184' cy='58' rx='16' ry='7.5' fill='%234f7f48' transform='rotate(-14 184 58)'/%3E%3Cellipse cx='158' cy='61' rx='15' ry='7' fill='%236b9a5c' transform='rotate(16 158 61)'/%3E%3Cellipse cx='136' cy='70' rx='13' ry='6.5' fill='%234f7f48' transform='rotate(-18 136 70)'/%3E%3Cellipse cx='213' cy='158' rx='14' ry='6.5' fill='%236b9a5c' transform='rotate(62 213 158)'/%3E%3Cellipse cx='206' cy='98' rx='14' ry='6.5' fill='%234f7f48' transform='rotate(-68 206 98)'/%3E%3Cellipse cx='203' cy='32' rx='13' ry='6' fill='%236b9a5c' transform='rotate(72 203 32)'/%3E%3C/g%3E%3Cg opacity='.4'%3E%3Ccircle cx='196' cy='4' r='13' fill='%23d08095'/%3E%3Ccircle cx='196' cy='4' r='5' fill='%23d4a84a'/%3E%3Ccircle cx='124' cy='76' r='11' fill='%23b86880'/%3E%3Ccircle cx='124' cy='76' r='4' fill='%23d4a84a'/%3E%3Ccircle cx='130' cy='152' r='12' fill='%23d08095'/%3E%3Ccircle cx='130' cy='152' r='4.5' fill='%23d4a84a'/%3E%3C/g%3E%3C/svg%3E");
-  }
-
-  :root[data-theme='night'] .ornament {
-    opacity: 0.9;
-  }
-
-  :root[data-theme='night'] .ornament-soft {
-    opacity: 0.55;
-  }
-
-  :root[data-theme='night'] .panel-sprig::before {
-    opacity: 0.45;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='62' height='44' viewBox='0 0 62 44'%3E%3Cpath d='M60 3 C46 6 36 14 30 25 C26 32 20 37 10 39' fill='none' stroke='%23a8885a' stroke-width='1.2' stroke-linecap='round' opacity='.6'/%3E%3Cpath d='M44 9 C42 17 37 23 30 27' fill='none' stroke='%23a8885a' stroke-width='.9' stroke-linecap='round' opacity='.45'/%3E%3Cg opacity='.55'%3E%3Cellipse cx='47' cy='9' rx='7' ry='3.2' fill='%236b9a5c' transform='rotate(-34 47 9)'/%3E%3Cellipse cx='36' cy='19' rx='6.4' ry='3' fill='%234f7f48' transform='rotate(24 36 19)'/%3E%3Cellipse cx='24' cy='30' rx='6' ry='2.8' fill='%236b9a5c' transform='rotate(-16 24 30)'/%3E%3C/g%3E%3Cg opacity='.6'%3E%3Ccircle cx='57' cy='4' r='3.4' fill='%23d08095'/%3E%3Ccircle cx='57' cy='4' r='1.3' fill='%23d4a84a'/%3E%3Ccircle cx='13' cy='37' r='2.8' fill='%23b86880'/%3E%3Ccircle cx='13' cy='37' r='1' fill='%23d4a84a'/%3E%3C/g%3E%3C/svg%3E");
-  }
-
-  :root[data-theme='night'] .stage-canopy::before {
-    background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='300' viewBox='0 0 180 300'%3E%3Cg fill='none' stroke='%23a8885a' stroke-width='2' stroke-linecap='round' opacity='.55'%3E%3Cpath d='M-6 4 C26 22 40 54 36 92 C33 126 44 156 70 176'/%3E%3Cpath d='M20 40 C42 44 58 60 64 82'/%3E%3Cpath d='M32 118 C54 124 70 140 76 162'/%3E%3C/g%3E%3Cg opacity='.48'%3E%3Cellipse cx='28' cy='38' rx='15' ry='7' fill='%236b9a5c' transform='rotate(28 28 38)'/%3E%3Cellipse cx='46' cy='66' rx='13' ry='6' fill='%234f7f48' transform='rotate(-14 46 66)'/%3E%3Cellipse cx='34' cy='114' rx='14' ry='6.5' fill='%236b9a5c' transform='rotate(34 34 114)'/%3E%3Cellipse cx='58' cy='148' rx='13' ry='6' fill='%234f7f48' transform='rotate(-10 58 148)'/%3E%3Cellipse cx='66' cy='178' rx='12' ry='5.5' fill='%236b9a5c' transform='rotate(26 66 178)'/%3E%3C/g%3E%3Cg opacity='.55'%3E%3Ccircle cx='62' cy='84' r='6' fill='%23d08095'/%3E%3Ccircle cx='62' cy='84' r='2.2' fill='%23d4a84a'/%3E%3Ccircle cx='76' cy='164' r='5' fill='%23b86880'/%3E%3Ccircle cx='76' cy='164' r='1.8' fill='%23d4a84a'/%3E%3C/g%3E%3C/svg%3E"),
-      radial-gradient(
-        120% 78% at 50% 0%,
-        transparent 50%,
-        rgba(0, 0, 0, 0.3) 100%
-      );
-  }
-
-  :root[data-theme='night'] .stage-canopy::after {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='96' viewBox='0 0 260 96'%3E%3Cg fill='none' stroke='%23a8885a' stroke-width='1.6' stroke-linecap='round' opacity='.55'%3E%3Cpath d='M18 96 C16 74 24 58 40 48'/%3E%3Cpath d='M74 96 C74 76 66 62 52 54'/%3E%3Cpath d='M126 96 C128 70 140 56 158 50'/%3E%3Cpath d='M188 96 C186 72 176 60 162 54'/%3E%3Cpath d='M232 96 C234 76 244 64 258 58'/%3E%3C/g%3E%3Cg opacity='.48'%3E%3Cellipse cx='30' cy='58' rx='14' ry='6' fill='%236b9a5c' transform='rotate(-32 30 58)'/%3E%3Cellipse cx='12' cy='72' rx='12' ry='5.5' fill='%234f7f48' transform='rotate(24 12 72)'/%3E%3Cellipse cx='58' cy='62' rx='13' ry='6' fill='%234f7f48' transform='rotate(36 58 62)'/%3E%3Cellipse cx='84' cy='74' rx='12' ry='5.5' fill='%236b9a5c' transform='rotate(-24 84 74)'/%3E%3Cellipse cx='146' cy='58' rx='14' ry='6' fill='%236b9a5c' transform='rotate(28 146 58)'/%3E%3Cellipse cx='170' cy='66' rx='12' ry='5.5' fill='%234f7f48' transform='rotate(-30 170 66)'/%3E%3Cellipse cx='196' cy='74' rx='13' ry='6' fill='%236b9a5c' transform='rotate(22 196 74)'/%3E%3Cellipse cx='240' cy='64' rx='13' ry='6' fill='%234f7f48' transform='rotate(-26 240 64)'/%3E%3Cellipse cx='112' cy='84' rx='12' ry='5.5' fill='%234f7f48' transform='rotate(18 112 84)'/%3E%3C/g%3E%3Cg opacity='.55'%3E%3Ccircle cx='44' cy='46' r='5' fill='%23d08095'/%3E%3Ccircle cx='44' cy='46' r='1.8' fill='%23d4a84a'/%3E%3Ccircle cx='160' cy='48' r='4.4' fill='%23b86880'/%3E%3Ccircle cx='160' cy='48' r='1.6' fill='%23d4a84a'/%3E%3Ccircle cx='258' cy='56' r='4' fill='%23d08095'/%3E%3C/g%3E%3C/svg%3E");
-  }
-
-  :root[data-theme='night'] .card {
-    background: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--color-panel) 88%, #ffffff 6%),
-      var(--color-panel) 45%,
-      color-mix(in srgb, var(--color-panel-2) 55%, var(--color-panel))
-    );
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, #ffffff 8%, transparent),
-      0 1px 2px rgba(0, 0, 0, 0.3),
-      0 8px 20px -14px rgba(0, 0, 0, 0.8);
-  }
-
   /* ---------- Segmented control ---------- */
   .seg {
     display: grid;
-    gap: 0.25rem;
-    padding: 0.25rem;
-    border-radius: 0.625rem;
+    gap: 0.2rem;
+    padding: 0.2rem;
+    border-radius: 0.55rem;
     border: 1px solid var(--color-border);
-    background: var(--color-panel-2);
+    background: var(--color-surface);
   }
 
   .seg-item {
-    border-radius: 0.45rem;
+    border-radius: 0.4rem;
     border: 1px solid transparent;
-    padding: 0.35rem 0.4rem;
-    font-size: 0.6875rem;
-    font-weight: 600;
+    padding: 0.32rem 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 500;
     color: var(--color-muted);
+    white-space: nowrap;
     cursor: pointer;
     transition:
-      background 140ms ease,
+      background-color 140ms ease,
       color 140ms ease,
-      border-color 140ms ease,
-      box-shadow 140ms ease;
+      border-color 140ms ease;
   }
 
   .seg-item:hover {
     color: var(--color-text);
-    background: color-mix(in srgb, var(--color-panel) 70%, transparent);
   }
 
   .seg-item[aria-selected='true'] {
     color: var(--color-accent);
     border-color: var(--color-border);
-    background: var(--color-panel);
-    box-shadow: 0 1px 2px rgba(43, 38, 32, 0.07);
+    background: var(--color-panel-2);
+    font-weight: 600;
   }
 
-  /* ---------- Combat row ---------- */
+  /* ---------- Dynamic Combat List Row Scale (adapts to combatant count) ---------- */
+  .combat-list {
+    --row-gap: 0.45rem;
+    --row-pad-y: 0.65rem;
+    --row-pad-x: 0.85rem;
+    --row-portrait: 2.75rem;
+    --row-portrait-radius: 0.55rem;
+    --row-name-size: 0.95rem;
+    --row-rail-h: 1.85rem;
+    gap: var(--row-gap);
+  }
+
+  .combat-list[data-row-scale='hero'] {
+    --row-gap: 0.65rem;
+    --row-pad-y: 0.95rem;
+    --row-pad-x: 1rem;
+    --row-portrait: 3.75rem;
+    --row-portrait-radius: 0.65rem;
+    --row-name-size: 1.08rem;
+    --row-rail-h: 2.6rem;
+  }
+
+  .combat-list[data-row-scale='spacious'] {
+    --row-gap: 0.525rem;
+    --row-pad-y: 0.78rem;
+    --row-pad-x: 0.92rem;
+    --row-portrait: 3.2rem;
+    --row-portrait-radius: 0.6rem;
+    --row-name-size: 1.0rem;
+    --row-rail-h: 2.2rem;
+  }
+
+  .combat-list[data-row-scale='balanced'] {
+    --row-gap: 0.45rem;
+    --row-pad-y: 0.65rem;
+    --row-pad-x: 0.85rem;
+    --row-portrait: 2.75rem;
+    --row-portrait-radius: 0.55rem;
+    --row-name-size: 0.95rem;
+    --row-rail-h: 1.85rem;
+  }
+
+  .combat-list[data-row-scale='dense'] {
+    --row-gap: 0.32rem;
+    --row-pad-y: 0.48rem;
+    --row-pad-x: 0.75rem;
+    --row-portrait: 2.15rem;
+    --row-portrait-radius: 0.45rem;
+    --row-name-size: 0.9rem;
+    --row-rail-h: 1.35rem;
+  }
+
+  /* Compact density preference dials back spacing while keeping headshots legible */
+  :root[data-density='compact'] .combat-list[data-row-scale='hero'] {
+    --row-pad-y: 0.7rem;
+    --row-portrait: 3.1rem;
+  }
+
+  :root[data-density='compact'] .combat-list[data-row-scale='spacious'] {
+    --row-pad-y: 0.58rem;
+    --row-portrait: 2.65rem;
+  }
+
+  :root[data-density='compact'] .combat-list[data-row-scale='balanced'] {
+    --row-pad-y: 0.48rem;
+    --row-portrait: 2.35rem;
+  }
+
+  :root[data-density='compact'] .combat-list[data-row-scale='dense'] {
+    --row-pad-y: 0.36rem;
+    --row-portrait: 1.9rem;
+  }
+
+  /* ---------- Combat Row ---------- */
   .row-combat {
     position: relative;
     overflow: hidden;
+    padding: var(--row-pad-y, 0.65rem) var(--row-pad-x, 0.85rem);
+    border-radius: 0.65rem;
+    border: 1px solid color-mix(in srgb, var(--color-border) 78%, transparent);
+    background: color-mix(in srgb, var(--color-panel) 80%, transparent);
+    backdrop-filter: blur(10px) saturate(120%);
+    -webkit-backdrop-filter: blur(10px) saturate(120%);
+    box-shadow: 0 2px 10px -6px rgba(0, 0, 0, 0.28);
     transition:
-      background 150ms ease,
-      box-shadow 150ms ease;
+      padding 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  /* Separator tapers at both ends so the list reads as a woven page, not a grid. */
-  .row-combat::after {
-    content: '';
-    position: absolute;
-    left: 0.75rem;
-    right: 0.75rem;
-    bottom: 0;
-    height: 1px;
-    pointer-events: none;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in srgb, var(--color-border) 85%, transparent) 12%,
-      color-mix(in srgb, var(--color-border) 85%, transparent) 88%,
-      transparent
-    );
+  .row-role-rail {
+    height: var(--row-rail-h, 1.85rem);
+    transition: height 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .row-portrait-btn {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    width: var(--row-portrait, 2.75rem);
+    height: var(--row-portrait, 2.75rem);
+    border-radius: var(--row-portrait-radius, 0.55rem);
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--color-border-strong) 85%, transparent);
+    background: var(--color-panel-2);
+    box-shadow: 0 3px 10px -5px rgba(0, 0, 0, 0.55);
+    cursor: pointer;
+    transition:
+      width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms ease,
+      box-shadow 200ms ease,
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .row-portrait-btn:hover {
+    border-color: color-mix(in srgb, var(--color-accent) 75%, var(--color-border));
+    box-shadow:
+      0 6px 16px -6px rgba(0, 0, 0, 0.65),
+      0 0 0 1px color-mix(in srgb, var(--color-accent) 28%, transparent);
+    transform: scale(1.045);
+  }
+
+  .row-portrait-active {
+    border-color: color-mix(in srgb, var(--color-accent) 85%, transparent);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--color-accent) 35%, transparent),
+      0 6px 16px -6px color-mix(in srgb, var(--color-accent) 42%, transparent);
+  }
+
+  .row-portrait-img {
+    width: 100% !important;
+    height: 100% !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    object-fit: cover;
+  }
+
+  .combat-list .row-name {
+    font-size: var(--row-name-size, 0.95rem);
+    line-height: 1.25;
+    transition: font-size 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .row-name-btn:hover .row-name {
+    color: var(--color-accent-2);
+  }
+
+  html:not([data-theme='night']) .row-name-btn:hover .row-name {
+    color: var(--color-accent);
+  }
+
+  .combat-list[data-row-scale='dense'] .row-subtitle {
+    display: none;
+  }
+
+  .combat-list[data-row-scale='hero'] .hp-track {
+    height: 0.625rem;
+  }
+
+  .combat-list[data-row-scale='spacious'] .hp-track {
+    height: 0.56rem;
   }
 
   .row-combat:hover {
-    background: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--color-leaf) 7%, transparent),
-      color-mix(in srgb, var(--color-panel) 78%, transparent) 26%
-    );
+    background: color-mix(in srgb, var(--color-panel) 92%, transparent);
+    border-color: var(--color-border-strong);
+    box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.42);
   }
 
-  /*
-   * Active turn. Previously a 10% wash and a 4px rail, which is not enough to
-   * find in a dim room at a glance — twenty rows all shouted equally. Now the
-   * row lifts off the page: a wider rail, a deeper wash, a real shadow, and a
-   * hairline ring so the edge is legible against any neighbour state.
-   */
+  /* Active turn: warm burnished brass rim glow & elevated presence */
   .row-active,
   .row-active:hover {
     background:
       linear-gradient(
-        90deg,
-        color-mix(in srgb, var(--color-accent) 20%, transparent),
-        color-mix(in srgb, var(--color-accent) 5%, transparent) 45%,
-        transparent 72%
-      ),
-      var(--color-panel);
+        105deg,
+        color-mix(in srgb, var(--color-accent) 16%, color-mix(in srgb, var(--color-panel) 92%, transparent)) 0%,
+        color-mix(in srgb, var(--color-accent) 6%, color-mix(in srgb, var(--color-panel) 90%, transparent)) 45%,
+        color-mix(in srgb, var(--color-panel) 90%, transparent) 100%
+      );
+    border-color: color-mix(in srgb, var(--color-accent) 70%, var(--color-border));
     box-shadow:
-      inset 6px 0 0 0 var(--color-accent),
-      inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 30%, transparent),
-      0 2px 10px -2px color-mix(in srgb, var(--color-accent) 30%, transparent),
-      0 1px 3px rgba(43, 38, 32, 0.1);
+      0 10px 28px -12px color-mix(in srgb, var(--color-accent) 44%, transparent),
+      0 2px 12px -4px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 color-mix(in srgb, var(--color-accent-2) 28%, transparent);
     z-index: 2;
   }
 
-  /* Checked for bulk HP / AoE — distinct from whose turn it is. */
   .row-selected:not(.row-active) {
-    background: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--color-damage) 11%, transparent),
-      transparent 42%
-    );
+    background: color-mix(in srgb, var(--color-damage) 12%, color-mix(in srgb, var(--color-panel) 88%, transparent));
+    border-color: color-mix(in srgb, var(--color-damage) 48%, var(--color-border));
   }
 
   .row-selected.row-active {
+    border-color: color-mix(in srgb, var(--color-damage) 58%, var(--color-accent));
     box-shadow:
-      inset 4px 0 0 0 var(--color-accent),
-      inset 0 0 0 1px color-mix(in srgb, var(--color-damage) 45%, transparent),
-      0 1px 3px rgba(43, 38, 32, 0.08);
+      0 10px 28px -12px color-mix(in srgb, var(--color-accent) 40%, transparent);
   }
 
-  /* Keyboard focus (j/k) — not the same as a checked target. */
   .row-focused:not(.row-active):not(.row-selected) {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 50%, transparent);
+    border-color: color-mix(in srgb, var(--color-accent) 48%, var(--color-border));
   }
 
-  /*
-   * A dead creature's stats fade, but not the row: opacity on the row would
-   * fade the Revive button with it, and that is the one control a dead row
-   * still has to offer.
-   */
-  .row-dead :is(.init-pill, .row-name, .vital-pair, .row-dim, .row-grip, input[type='checkbox']) {
-    opacity: 0.55;
-    filter: grayscale(0.85);
+  /* Round medallion in combat HUD */
+  .round-crest {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    min-width: 2.75rem;
+    padding: 0.3rem 0.55rem;
+    border-radius: 0.55rem;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 38%, var(--color-border));
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-accent) 14%, var(--color-panel-2)) 0%,
+      color-mix(in srgb, var(--color-panel) 90%, transparent) 100%
+    );
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-accent-2) 20%, transparent);
   }
 
-  /*
-   * Revive: a little ghostly holy light. A pale-gold halo breathes around the
-   * button and a wisp of light drifts up through it, like a spirit waiting to
-   * be called back. Slow on purpose: it is an invitation, not an alarm.
-   */
+  .row-dead :is(.init-pill, .row-name, .row-subtitle, .row-portrait-btn, .vital-pair, .row-dim, .row-grip, input[type='checkbox']) {
+    opacity: 0.45;
+    filter: grayscale(0.8);
+  }
+
+  /* Revive button */
   .btn-revive {
-    --holy: #ffe9a8;
+    --holy: #f2cf7e;
     position: relative;
     overflow: hidden;
     isolation: isolate;
-    font-weight: 700;
+    font-weight: 600;
     border-color: color-mix(in srgb, var(--holy) 55%, var(--color-heal));
-    background:
-      radial-gradient(
-        120% 140% at 50% 120%,
-        color-mix(in srgb, var(--holy) 22%, transparent),
-        transparent 70%
-      ),
-      color-mix(in srgb, var(--color-heal) 12%, transparent);
-    color: color-mix(in srgb, var(--holy) 55%, var(--color-heal));
+    background: color-mix(in srgb, var(--color-heal) 14%, var(--color-panel-2));
+    color: var(--color-heal);
     animation: revive-halo 3200ms ease-in-out infinite;
   }
 
   .btn-revive:hover:not(:disabled) {
-    color: var(--holy);
     border-color: var(--holy);
-  }
-
-  /* The rising wisp: a soft vertical band of light that floats up and fades. */
-  .btn-revive::before {
-    content: '';
-    position: absolute;
-    inset: -40% 15%;
-    z-index: -1;
-    pointer-events: none;
-    background: radial-gradient(
-      closest-side,
-      color-mix(in srgb, var(--holy) 55%, transparent),
-      transparent
-    );
-    filter: blur(3px);
-    opacity: 0;
-    animation: revive-wisp 3200ms ease-in-out infinite;
+    color: var(--color-text);
   }
 
   .btn-revive-glyph {
     display: inline-block;
-    animation: revive-turn 3200ms ease-in-out infinite;
   }
 
   @keyframes revive-halo {
     0%,
     100% {
-      box-shadow: 0 0 4px 0 color-mix(in srgb, var(--holy) 25%, transparent);
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--holy) 20%, transparent);
     }
     50% {
-      box-shadow:
-        0 0 10px 2px color-mix(in srgb, var(--holy) 45%, transparent),
-        0 0 18px 4px color-mix(in srgb, var(--color-heal) 20%, transparent);
-    }
-  }
-
-  @keyframes revive-wisp {
-    0% {
-      transform: translateY(70%) scaleX(0.7);
-      opacity: 0;
-    }
-    35% {
-      opacity: 0.9;
-    }
-    100% {
-      transform: translateY(-70%) scaleX(1.1);
-      opacity: 0;
-    }
-  }
-
-  @keyframes revive-turn {
-    0%,
-    70% {
-      transform: rotate(0deg);
-    }
-    100% {
-      transform: rotate(-360deg);
+      box-shadow: 0 0 10px 1px color-mix(in srgb, var(--holy) 40%, transparent);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    /* Keep the holy light, lose the movement. */
-    .btn-revive,
-    .btn-revive::before,
-    .btn-revive-glyph {
-      animation: none !important;
-    }
-
     .btn-revive {
-      box-shadow: 0 0 8px 1px color-mix(in srgb, var(--holy) 40%, transparent) !important;
+      animation: none !important;
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--holy) 45%, transparent) !important;
     }
   }
 
-  /* ---------- Hand-sorting the turn order ---------- */
-
-  /*
-   * The grip is the only part of a row that starts a drag. Everything else in
-   * the row is a field or a button, and making the whole row draggable would
-   * cost you text selection in the HP input for a gesture you rarely want.
-   */
+  /* ---------- Drag Reorder ---------- */
   .row-grip {
     cursor: grab;
     user-select: none;
     line-height: 1;
-    font-size: 0.85rem;
-    letter-spacing: -0.05em;
-    color: color-mix(in srgb, var(--color-muted) 75%, transparent);
+    color: color-mix(in srgb, var(--color-muted) 65%, transparent);
     transition: color 120ms ease;
-    /* Let a finger drag the row instead of scrolling the list under it. */
     touch-action: none;
   }
 
@@ -1273,106 +1762,54 @@ html[data-theme='night'] {
     cursor: grabbing;
   }
 
-  /*
-   * Every row is its own transformable slot. The rows between the carried one
-   * and its target slide by exactly one row height to open the gap, and that
-   * moving gap *is* the drop indicator — no separate line to keep in sync with
-   * where the row will actually land.
-   */
   .row-slot {
     position: relative;
-    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  /*
-   * The carried row tracks the pointer with no easing at all. Any transition
-   * here reads as lag between the cursor and the row, which is exactly the
-   * stiffness this replaced.
-   */
   .row-slot-carried {
     transition: none;
     z-index: 20;
   }
 
-  /* Picked up off the page: lifted, opaque, and clearly the thing in hand. */
   .row-dragging {
     cursor: grabbing;
-    border-radius: 4px;
+    border-radius: 0.55rem;
     background: var(--color-panel);
     box-shadow:
-      0 10px 24px -6px rgba(0, 0, 0, 0.45),
-      0 0 0 1px color-mix(in srgb, var(--color-accent) 45%, transparent);
+      0 14px 32px -8px rgba(0, 0, 0, 0.55),
+      0 0 0 1px color-mix(in srgb, var(--color-accent) 55%, transparent);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    /* The gap still opens; it just arrives rather than slides. */
     .row-slot {
       transition: none;
     }
   }
 
-  /*
-   * Progressive disclosure: state is always visible, affordances appear on the
-   * active row, on hover, or when anything inside the row has focus.
-   * `visibility` (not just opacity) keeps hidden controls out of the tab order
-   * and un-clickable.
-   */
+  /* ---------- Progressive Disclosure (zero layout-shift) ---------- */
   .row-affordance {
-    visibility: hidden;
-    opacity: 0;
-    transition:
-      opacity 130ms ease,
-      visibility 130ms ease;
+    opacity: 0.42;
+    transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .row-combat:hover .row-affordance,
   .row-combat:focus-within .row-affordance,
   .row-reveal .row-affordance {
-    visibility: visible;
     opacity: 1;
   }
 
-  /*
-   * Quieter than an affordance: invisible at rest but still focusable, so the
-   * keyboard can land in a field the mouse has not revealed. Holding a value
-   * keeps it up, so a half-typed number never vanishes.
-   */
-  /*
-   * Hover-only tools that take no room at rest, so a narrow centre column does
-   * not wrap every row to make space for controls nobody can see.
-   */
-  .row-tools {
-    display: none;
-  }
-
-  .row-combat:hover .row-tools,
-  .row-combat:focus-within .row-tools,
-  .row-reveal .row-tools {
-    display: flex;
-  }
-
-  /*
-   * Phones have no hover, so hidden-until-hover controls would only reserve
-   * empty lines. Below md they take no room at all until the row is tapped
-   * (focused), selected, active, or holding a half-typed value.
-   */
   @media (max-width: 767.98px) {
     .row-combat:not(:hover):not(:focus-within):not(.row-reveal):not(.row-focused)
-      .row-affordance,
-    .row-combat:not(:hover):not(:focus-within):not(.row-reveal):not(.row-focused)
-      .row-quiet:not(.row-quiet-held) {
-      display: none;
-    }
-
-    .row-focused .row-affordance {
-      visibility: visible;
-      opacity: 1;
+      .row-affordance {
+      opacity: 0.72;
     }
   }
 
+  /* Always subtly legible so HP inputs are never hidden mystery fields */
   .row-quiet {
-    opacity: 0;
-    transition: opacity 130ms ease;
+    opacity: 0.85;
+    transition: opacity 140ms ease;
   }
 
   .row-combat:hover .row-quiet,
@@ -1383,24 +1820,26 @@ html[data-theme='night'] {
     opacity: 1;
   }
 
+  /* ---------- Initiative Badge ---------- */
   .init-pill {
     display: inline-flex;
-    min-width: 2.25rem;
+    min-width: 2.35rem;
+    height: 2rem;
     align-items: center;
     justify-content: center;
     border-radius: 0.5rem;
     border: 1px solid var(--color-border);
-    background: var(--color-panel);
-    padding: 0.1rem 0.4rem;
+    background: var(--color-panel-2);
+    padding: 0 0.45rem;
     font-family: var(--font-mono-stats);
-    font-size: 1rem;
+    font-size: 0.9375rem;
     font-variant-numeric: tabular-nums;
-    font-weight: 600;
+    font-weight: 700;
     color: var(--color-text);
     transition:
       border-color 140ms ease,
       color 140ms ease,
-      background 140ms ease;
+      background-color 140ms ease;
   }
 
   .init-pill:hover {
@@ -1409,31 +1848,30 @@ html[data-theme='night'] {
   }
 
   .init-pill-active {
-    border-color: color-mix(in srgb, var(--color-accent) 80%, var(--color-text));
-    background: var(--color-accent);
-    color: #fff9f0;
+    border-color: var(--color-accent);
+    background: linear-gradient(180deg, var(--color-accent-2), var(--color-accent));
+    color: #fffdf9;
+    box-shadow: 0 2px 10px -2px color-mix(in srgb, var(--color-accent) 45%, transparent);
   }
 
-  /*
-   * Identity colour: --identity is set per row from the character's class or
-   * the enemy group. It tints who someone *is*; health and allegiance are read
-   * from the HP bar and the role rail, never from this.
-   */
+  html[data-theme='night'] .init-pill-active {
+    color: #111318;
+  }
+
   .init-pill-identity {
-    border-color: color-mix(in srgb, var(--identity) 55%, var(--color-border));
-    background: color-mix(in srgb, var(--identity) 8%, var(--color-panel));
+    border-color: color-mix(in srgb, var(--identity) 50%, var(--color-border));
+    background: color-mix(in srgb, var(--identity) 12%, var(--color-panel-2));
   }
 
-  /* The active turn still wins the pill — current turn outranks identity. */
   .init-pill-identity.init-pill-active {
-    border-color: color-mix(in srgb, var(--color-accent) 80%, var(--color-text));
-    background: var(--color-accent);
+    border-color: var(--color-accent);
+    background: linear-gradient(180deg, var(--color-accent-2), var(--color-accent));
   }
 
   .row-name {
     font-family: var(--font-display);
     font-weight: 600;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.012em;
     color: var(--color-text);
   }
 
@@ -1443,47 +1881,151 @@ html[data-theme='night'] {
 
   .identity-swatch {
     display: inline-block;
-    height: 0.375rem;
-    width: 0.375rem;
+    height: 0.425rem;
+    width: 0.425rem;
     flex-shrink: 0;
     border-radius: 999px;
     background: var(--identity, var(--color-border-strong));
   }
 
   .vital-pair {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
     font-family: var(--font-mono-stats);
-    font-size: 0.6875rem;
+    font-size: 0.72rem;
     font-variant-numeric: tabular-nums;
     color: var(--color-muted);
     white-space: nowrap;
   }
 
   .vital-pair b {
-    font-weight: 600;
+    font-weight: 700;
     color: var(--color-text);
   }
 
+  /* Inline combat HP input box — clear bordered control, never invisible */
   .field-tape {
-    border: none;
-    border-bottom: 1px solid var(--color-border-strong);
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    padding-left: 0.2rem;
-    padding-right: 0.2rem;
+    border-radius: 0.45rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-panel-2);
+    color: var(--color-text);
+    padding: 0.22rem 0.45rem;
+    transition:
+      border-color 140ms ease,
+      background-color 140ms ease,
+      box-shadow 140ms ease;
+  }
+
+  .field-tape:hover:not(:disabled) {
+    border-color: var(--color-border-strong);
   }
 
   .field-tape:focus {
-    border-color: transparent;
-    border-bottom-color: var(--color-accent);
-    box-shadow: none;
+    outline: none;
+    border-color: var(--color-accent);
+    background: var(--color-panel);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 22%, transparent);
   }
 
   .sheet-title {
     font-family: var(--font-display);
     font-weight: 650;
     letter-spacing: -0.02em;
-    color: var(--color-accent);
+    color: var(--color-text);
+  }
+
+  /* ---------- Monster Manual Side Stat Card ---------- */
+  .mm-drawer {
+    position: relative;
+    background: #f8f1df;
+    box-shadow: -12px 0 36px -14px rgba(0, 0, 0, 0.32);
+  }
+
+  html[data-theme='night'] .mm-drawer {
+    background: linear-gradient(180deg, #1f1a15 0%, #191511 55%, #16120f 100%);
+    box-shadow:
+      -14px 0 42px -14px rgba(0, 0, 0, 0.72),
+      inset 1px 0 0 rgba(212, 164, 83, 0.14);
+  }
+
+  .mm-cap {
+    height: 6px;
+    flex-shrink: 0;
+    background: linear-gradient(
+      90deg,
+      #8b261d 0%,
+      #c68f36 28%,
+      #e5bd73 50%,
+      #c68f36 72%,
+      #8b261d 100%
+    );
+    border-bottom: 1px solid rgba(114, 30, 22, 0.65);
+  }
+
+  .mm-cap-bottom {
+    border-bottom: none;
+    border-top: 1px solid rgba(114, 30, 22, 0.65);
+  }
+
+  .mm-chrome {
+    border-bottom: 1px solid color-mix(in srgb, var(--color-accent) 32%, var(--color-border));
+    background: rgba(155, 108, 30, 0.08);
+  }
+
+  html[data-theme='night'] .mm-chrome {
+    background: rgba(212, 164, 83, 0.06);
+  }
+
+  .mm-page {
+    background-image: radial-gradient(
+      420px 260px at 50% 0%,
+      rgba(212, 164, 83, 0.09),
+      transparent 72%
+    );
+  }
+
+  .mm-page .stat-sheet {
+    background: transparent;
+    padding: 0;
+  }
+
+  .mm-page .sheet-title {
+    color: #7c1f17;
+  }
+
+  html[data-theme='night'] .mm-page .sheet-title {
+    color: #e8c37c;
+  }
+
+  .mm-page .mm-label {
+    color: #7c1f17;
+  }
+
+  html[data-theme='night'] .mm-page .mm-label {
+    color: #d4a453;
+  }
+
+  .mm-page .mm-section-head {
+    color: #7c1f17;
+    border-color: rgba(124, 31, 23, 0.42);
+  }
+
+  html[data-theme='night'] .mm-page .mm-section-head {
+    color: #e5bd73;
+    border-color: rgba(212, 164, 83, 0.38);
+  }
+
+  /* Classic tapered Monster Manual horizontal divider */
+  .mm-rule {
+    height: 3px;
+    width: 100%;
+    background: linear-gradient(90deg, #92261b 0%, #b83a2b 62%, transparent 100%);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+
+  html[data-theme='night'] .mm-rule {
+    background: linear-gradient(90deg, #c95241 0%, #d4a453 56%, transparent 100%);
   }
 
   .stat-sheet {
@@ -1493,33 +2035,27 @@ html[data-theme='night'] {
   }
 
   .stat-sheet > header {
-    padding-bottom: 0.7rem;
-    margin-bottom: 0.7rem;
-    border-bottom: 1px solid var(--color-border);
+    padding-bottom: 0.55rem;
+    margin-bottom: 0.35rem;
   }
 
   .stat-sheet h4 {
-    font-family: var(--font-sans-ui);
-    letter-spacing: 0.08em;
+    font-family: var(--font-display);
+    letter-spacing: 0.02em;
   }
 
   .portrait-thumb {
     flex-shrink: 0;
-    border-radius: 0.35rem;
+    border-radius: 0.45rem;
     object-fit: cover;
-    border: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
+    border: 1px solid var(--color-border);
     background: var(--color-panel-2);
   }
 
   .portrait-frame {
-    border-radius: 0.4rem;
-    border: 1px dashed color-mix(in srgb, var(--color-border) 90%, transparent);
-    background:
-      linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--color-panel-2) 88%, var(--color-border)) 0%,
-        var(--color-panel) 100%
-      );
+    border-radius: 0.5rem;
+    border: 1px dashed var(--color-border-strong);
+    background: var(--color-panel-2);
   }
 
   .identity-dot {
@@ -1528,36 +2064,22 @@ html[data-theme='night'] {
     width: 0.5rem;
     flex-shrink: 0;
     border-radius: 999px;
-    background: var(--identity, var(--color-border));
+    background: var(--identity, var(--color-border-strong));
   }
 
   .name-identity {
     font-family: var(--font-display);
     font-weight: 600;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.012em;
     color: var(--color-text);
-  }
-
-  /*
-   * Day hues are tuned for parchment. Night lifts the identity dot toward
-   * moonlit parchment so class/enemy identity still reads on the dark canopy.
-   */
-
-  :root[data-theme='night'] .init-pill-identity {
-    border-color: color-mix(in srgb, var(--identity) 50%, var(--color-border));
-    background: color-mix(in srgb, var(--identity) 22%, var(--color-panel));
   }
 
   :root[data-theme='night'] .identity-dot,
   :root[data-theme='night'] .identity-swatch {
-    background: color-mix(in srgb, var(--identity) 65%, #f3eee2);
+    background: color-mix(in srgb, var(--identity) 78%, #ffffff);
   }
 
-  :root[data-theme='night'] .btn {
-    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
-  }
-
-  /* ---------- HP bar ---------- */
+  /* ---------- HP Bar ---------- */
   .hp-track {
     position: relative;
     display: flex;
@@ -1565,131 +2087,92 @@ html[data-theme='night'] {
     width: 100%;
     overflow: hidden;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--color-surface) 82%, var(--color-panel-3));
-    box-shadow:
-      inset 0 1px 2px rgba(43, 38, 32, 0.16),
-      inset 0 0 0 1px color-mix(in srgb, var(--color-border) 70%, transparent);
+    background: var(--color-panel-3);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
   }
 
-  /* Glass highlight over the fill — pure sheen, carries no meaning. */
-  .hp-track::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    border-radius: inherit;
-    background: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.34),
-      rgba(255, 255, 255, 0.06) 48%,
-      rgba(43, 38, 32, 0.12)
-    );
-  }
-
-  /* ---------- Death save pips ---------- */
-  .death-pips {
-    display: inline-flex;
-    gap: 0.2rem;
-  }
-
-  .death-pip {
-    width: 0.6rem;
-    height: 0.6rem;
-    border-radius: 999px;
-    border: 1.5px solid color-mix(in srgb, var(--color-border-strong) 80%, transparent);
-    background: transparent;
-    transition:
-      background 180ms ease,
-      border-color 180ms ease,
-      box-shadow 180ms ease;
-  }
-
-  .death-pip-save.is-on {
-    background: var(--color-heal);
-    border-color: var(--color-heal);
-    box-shadow: 0 0 5px -1px color-mix(in srgb, var(--color-heal) 70%, transparent);
-  }
-
-  .death-pip-fail.is-on {
-    background: var(--color-damage);
-    border-color: var(--color-damage);
-    box-shadow: 0 0 5px -1px color-mix(in srgb, var(--color-damage) 70%, transparent);
-  }
-
-  /* The third failure ends the character, so it is drawn heavier than the others. */
-  .death-pip-final {
-    width: 0.72rem;
-    height: 0.72rem;
-    border-width: 2px;
-  }
-
-  .death-pip-final.is-on {
-    box-shadow: 0 0 8px -1px color-mix(in srgb, var(--color-damage) 85%, transparent);
-  }
-
-  .death-pips-divider {
-    width: 1px;
-    height: 0.7rem;
-    background: color-mix(in srgb, var(--color-border-strong) 70%, transparent);
-  }
-
-  /* ---------- HP bloodied threshold ---------- */
-  /*
-   * A tick at the halfway mark, so "one more hit and they are bloodied" is
-   * something you see rather than something you work out. Sits above the fill
-   * and below the glass sheen.
-   */
+  /* Subtle bloodied midpoint marker */
   .hp-track::before {
     content: '';
     position: absolute;
-    top: -1px;
-    bottom: -1px;
+    top: 0;
+    bottom: 0;
     left: 50%;
     width: 1px;
-    z-index: 1;
+    z-index: 2;
     pointer-events: none;
-    background: color-mix(in srgb, var(--color-text) 34%, transparent);
+    background: color-mix(in srgb, var(--color-surface) 70%, transparent);
   }
 
-  :root[data-theme='night'] .hp-track::before {
-    background: color-mix(in srgb, #000000 55%, transparent);
-  }
-
-  /* Meaningless at a glance in shared-screen mode, where HP is banded anyway. */
   :root[data-shared='true'] .hp-track::before {
     display: none;
   }
 
   .hp-fill {
     height: 100%;
-    transition: width 300ms ease-out;
+    transition: width 340ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  :root[data-theme='night'] .hp-track {
-    background: color-mix(in srgb, #000000 34%, var(--color-panel-2));
-    box-shadow:
-      inset 0 1px 2px rgba(0, 0, 0, 0.55),
-      inset 0 0 0 1px color-mix(in srgb, var(--color-border) 80%, transparent);
+  /* ---------- Death Save Pips ---------- */
+  .death-pips {
+    display: inline-flex;
+    gap: 0.25rem;
   }
 
-  :root[data-theme='night'] .hp-track::after {
-    background: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.16),
-      rgba(255, 255, 255, 0.02) 46%,
-      rgba(0, 0, 0, 0.3)
-    );
+  .death-pip {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 999px;
+    border: 1.5px solid var(--color-border-strong);
+    background: transparent;
+    transition:
+      background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* ---------- Small state markers ---------- */
+  .death-pip-save.is-on {
+    background: var(--color-heal);
+    border-color: var(--color-heal);
+    box-shadow: 0 0 8px -1px color-mix(in srgb, var(--color-heal) 75%, transparent);
+    animation: pip-pop 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .death-pip-fail.is-on {
+    background: var(--color-damage);
+    border-color: var(--color-damage);
+    box-shadow: 0 0 8px -1px color-mix(in srgb, var(--color-damage) 75%, transparent);
+    animation: pip-pop 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes pip-pop {
+    0% { transform: scale(0.6); }
+    60% { transform: scale(1.22); }
+    100% { transform: scale(1); }
+  }
+
+  .death-pip-final {
+    width: 0.72rem;
+    height: 0.72rem;
+    border-width: 2px;
+  }
+
+  .death-pips-divider {
+    width: 1px;
+    height: 0.75rem;
+    background: var(--color-border-strong);
+  }
+
+  /* ---------- Keycaps & Interactive Chips ---------- */
   .chip {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    border-radius: 999px;
+    border-radius: 0.375rem;
     border: 1px solid var(--color-border);
-    background: var(--color-panel);
-    padding: 0.1rem 0.5rem;
+    background: var(--color-panel-2);
+    padding: 0.1rem 0.4rem;
     font-size: 0.6875rem;
     color: var(--color-muted);
   }
@@ -1699,13 +2182,13 @@ html[data-theme='night'] {
     align-items: center;
     justify-content: center;
     min-width: 1.35rem;
-    height: 1.15rem;
-    padding: 0 0.28rem;
-    border-radius: 999px;
+    height: 1.2rem;
+    padding: 0 0.3rem;
+    border-radius: 0.375rem;
     border: 1px solid var(--color-border);
-    background: var(--color-panel);
+    background: var(--color-panel-2);
     font-family: var(--font-mono-stats);
-    font-size: 0.625rem;
+    font-size: 0.65rem;
     line-height: 1;
     color: var(--color-muted);
   }
@@ -1717,55 +2200,53 @@ html[data-theme='night'] {
 
   .stat-nudge-on {
     border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
-    background: color-mix(in srgb, var(--color-accent) 14%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-accent) 16%, var(--color-panel-2));
     color: var(--color-accent);
     font-weight: 600;
   }
 
-  /* Damage / condition traits on a stat block entry. --defense is the type tint. */
   .defense-chip {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
     max-width: 100%;
-    border-radius: 999px;
-    border: 1px solid color-mix(in srgb, var(--defense, var(--color-muted)) 46%, var(--color-border));
+    border-radius: 0.4rem;
+    border: 1px solid color-mix(in srgb, var(--defense, var(--color-muted)) 42%, var(--color-border));
     background: color-mix(
       in srgb,
-      var(--defense, var(--color-muted)) 16%,
-      var(--color-panel)
+      var(--defense, var(--color-muted)) 14%,
+      var(--color-panel-2)
     );
-    padding: 0.12rem 0.5rem;
+    padding: 0.14rem 0.48rem;
     font-size: 0.6875rem;
     line-height: 1.2;
     color: var(--color-text);
   }
 
   .defense-chip-dot {
-    width: 0.4rem;
-    height: 0.4rem;
+    width: 0.38rem;
+    height: 0.38rem;
     flex-shrink: 0;
     border-radius: 999px;
     background: var(--defense, var(--color-muted));
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--defense, var(--color-muted)) 35%, transparent);
   }
 
   .defense-chip-immune {
     background: color-mix(
       in srgb,
-      var(--defense, var(--color-damage)) 24%,
-      var(--color-panel)
+      var(--defense, var(--color-damage)) 22%,
+      var(--color-panel-2)
     );
     font-weight: 600;
   }
 
   .defense-chip-vulnerable {
     border-style: dashed;
-    background: color-mix(in srgb, var(--color-amber) 14%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-amber) 14%, var(--color-panel-2));
   }
 
   .defense-chip-condition {
-    background: color-mix(in srgb, var(--color-condition) 16%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-condition) 16%, var(--color-panel-2));
   }
 
   .defense-chip-note {
@@ -1774,21 +2255,21 @@ html[data-theme='night'] {
     color: var(--color-muted);
   }
 
-  /* Resource pips: reaction, concentration, legendary, limited uses. */
+  /* Resource pips */
   .pip {
     display: inline-flex;
     align-items: center;
-    gap: 0.2rem;
-    border-radius: 0.375rem;
+    gap: 0.25rem;
+    border-radius: 0.4rem;
     border: 1px solid var(--color-border);
-    background: var(--color-panel);
-    padding: 0.05rem 0.35rem;
-    font-size: 0.625rem;
+    background: var(--color-panel-2);
+    padding: 0.12rem 0.42rem;
+    font-size: 0.675rem;
     color: var(--color-muted);
     transition:
-      border-color 130ms ease,
-      color 130ms ease,
-      background 130ms ease;
+      border-color 140ms ease,
+      color 140ms ease,
+      background-color 140ms ease;
   }
 
   .pip:hover {
@@ -1798,48 +2279,30 @@ html[data-theme='night'] {
 
   .pip-on {
     border-color: color-mix(in srgb, var(--color-condition) 55%, var(--color-border));
-    background: color-mix(in srgb, var(--color-condition) 12%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-condition) 15%, var(--color-panel-2));
     color: var(--color-condition);
   }
 
   .pip-spent {
-    background: var(--color-panel-2);
-    color: color-mix(in srgb, var(--color-muted) 75%, transparent);
+    background: var(--color-surface);
+    color: color-mix(in srgb, var(--color-muted) 65%, transparent);
     text-decoration: line-through;
   }
 
-  /*
-   * Legendary resources, lit so they are not forgotten. Both are things a DM
-   * owns and routinely never spends, for the same reason: neither happens on
-   * the creature's own turn, which is the only moment its row has the DM's
-   * attention. Gold, because it is the one colour left on a combat row that is
-   * not already saying damage, healing, a condition or a dying PC.
-   */
   .pip-legendary {
-    border-color: color-mix(in srgb, var(--color-amber) 60%, var(--color-border));
-    background: color-mix(in srgb, var(--color-amber) 14%, var(--color-panel));
-    color: color-mix(in srgb, var(--color-amber) 80%, var(--color-text));
+    border-color: color-mix(in srgb, var(--color-accent) 60%, var(--color-border));
+    background: color-mix(in srgb, var(--color-accent) 14%, var(--color-panel-2));
+    color: var(--color-accent);
   }
 
   .pip-legendary:hover {
-    border-color: var(--color-amber);
-    color: color-mix(in srgb, var(--color-amber) 95%, var(--color-text));
+    border-color: var(--color-accent);
+    color: var(--color-accent-2);
   }
 
-  /*
-   * The loud form: a slow breath, and a shimmer that crosses the pip and then
-   * waits. Earned only by a resource that is spendable this instant and has
-   * not been spent — a glow that is always on is wallpaper inside a round, and
-   * the eye stops reporting it.
-   */
-  /*
-   * The theme's amber is a muted, readable gold for text; the live pip wants
-   * actual shine. These two are fixed in both themes, with dark ink on top so
-   * the count stays legible on the bright fill.
-   */
   .pip-legendary-live {
-    --legendary-gold: #f2b01e;
-    --legendary-yellow: #ffe680;
+    --legendary-gold: #e6b347;
+    --legendary-yellow: #ffe294;
     position: relative;
     overflow: hidden;
     border-color: var(--legendary-gold);
@@ -1848,25 +2311,25 @@ html[data-theme='night'] {
       var(--legendary-yellow) 0%,
       var(--legendary-gold) 100%
     );
-    color: #3d2a00;
-    font-weight: 600;
+    color: #1a1405;
+    font-weight: 700;
     animation: pip-legendary-breath 2400ms ease-in-out infinite;
   }
 
   .pip-legendary-live:hover {
     border-color: var(--legendary-yellow);
-    color: #2a1d00;
+    color: #0e0b02;
   }
 
   @keyframes pip-legendary-breath {
     0%,
     100% {
-      box-shadow: 0 0 3px 0 color-mix(in srgb, var(--legendary-gold) 55%, transparent);
+      box-shadow: 0 0 3px 0 color-mix(in srgb, var(--legendary-gold) 50%, transparent);
     }
     50% {
       box-shadow:
-        0 0 10px 2px color-mix(in srgb, var(--legendary-gold) 80%, transparent),
-        0 0 18px 4px color-mix(in srgb, var(--legendary-yellow) 45%, transparent);
+        0 0 10px 2px color-mix(in srgb, var(--legendary-gold) 75%, transparent),
+        0 0 18px 4px color-mix(in srgb, var(--legendary-yellow) 35%, transparent);
     }
   }
 
@@ -1888,8 +2351,6 @@ html[data-theme='night'] {
     0% {
       transform: translateX(-130%);
     }
-    /* Crosses in the first half, then holds offscreen, so it reads as a
-       glint rather than a barber's pole. */
     55%,
     100% {
       transform: translateX(130%);
@@ -1897,18 +2358,11 @@ html[data-theme='night'] {
   }
 
   @media (prefers-reduced-motion: reduce) {
-    /*
-     * Substitute, do not remove. A DM who has asked for less motion forgets
-     * their legendary actions exactly as often as anyone else, so the cue
-     * stays and only the movement goes: a steady gold ring, no breath, no
-     * glint. Without this the blanket rule in the base layer would fire the
-     * sweep once at 0.01ms and leave the pip looking like every other.
-     */
     .pip-legendary-live {
       animation: none !important;
       box-shadow:
         0 0 0 1px var(--legendary-gold),
-        0 0 8px 2px color-mix(in srgb, var(--legendary-gold) 60%, transparent) !important;
+        0 0 8px 1px color-mix(in srgb, var(--legendary-gold) 55%, transparent) !important;
     }
 
     .pip-legendary-live::after {
@@ -1917,9 +2371,9 @@ html[data-theme='night'] {
   }
 
   .badge-soft {
-    border-radius: 999px;
-    padding: 0.05rem 0.45rem;
-    font-size: 0.625rem;
+    border-radius: 0.375rem;
+    padding: 0.08rem 0.42rem;
+    font-size: 0.65rem;
     font-weight: 600;
     background: color-mix(in srgb, var(--color-muted) 14%, transparent);
     color: var(--color-muted);
@@ -1931,42 +2385,121 @@ html[data-theme='night'] {
   }
 
   .badge-condition {
-    background: color-mix(in srgb, var(--color-condition) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-condition) 35%, transparent);
+    background: color-mix(in srgb, var(--color-condition) 14%, transparent);
     color: var(--color-condition);
   }
 
   .toast-in {
-    animation: toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: toast-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   @keyframes toast-in {
     from {
       opacity: 0;
-      transform: translateY(8px) scale(0.98);
+      transform: translate3d(0, 12px, 0) scale(0.96);
     }
     to {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      transform: translate3d(0, 0, 0) scale(1);
     }
   }
 
   /* ==========================================================================
-   * Hit effects — the light-and-motion layer on a combat row.
-   *
-   * Colour says which damage type; motion says what happened. Every rule here
-   * animates transform/opacity only, so an AoE landing on twenty selected rows
-   * stays on the compositor instead of thrashing layout. Nothing sets
-   * will-change: eighty short-lived hints cost more than they save.
-   *
-   * Reduced motion does not remove these — it substitutes a static tint, so a
-   * DM who cannot take animation still gets the damage-type read. See the
-   * override at the end of this block.
+   * Hit effects — vivid compositor-only light, motion, row recoil & floating numbers.
    * ========================================================================== */
+  .row-hit-jolt-a {
+    animation: row-hit-jolt-a 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .row-hit-jolt-b {
+    animation: row-hit-jolt-b 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes row-hit-jolt-a {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    16% { transform: translate3d(-6px, 0, 0) scale(0.992); }
+    38% { transform: translate3d(5px, 0, 0) scale(1.006); }
+    62% { transform: translate3d(-3px, 0, 0) scale(0.998); }
+    82% { transform: translate3d(1.5px, 0, 0); }
+    100% { transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes row-hit-jolt-b {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    16% { transform: translate3d(-6px, 0, 0) scale(0.992); }
+    38% { transform: translate3d(5px, 0, 0) scale(1.006); }
+    62% { transform: translate3d(-3px, 0, 0) scale(0.998); }
+    82% { transform: translate3d(1.5px, 0, 0); }
+    100% { transform: translate3d(0, 0, 0) scale(1); }
+  }
+
+  .row-hit-heavy-a {
+    animation: row-hit-heavy-a 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .row-hit-heavy-b {
+    animation: row-hit-heavy-b 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes row-hit-heavy-a {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    14% { transform: translate3d(-9px, -1px, 0) scale(0.988); }
+    30% { transform: translate3d(8px, 1px, 0) scale(1.012); }
+    48% { transform: translate3d(-5px, 0, 0) scale(0.996); }
+    68% { transform: translate3d(4px, 0, 0) scale(1.004); }
+    84% { transform: translate3d(-2px, 0, 0); }
+    100% { transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes row-hit-heavy-b {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    14% { transform: translate3d(-9px, -1px, 0) scale(0.988); }
+    30% { transform: translate3d(8px, 1px, 0) scale(1.012); }
+    48% { transform: translate3d(-5px, 0, 0) scale(0.996); }
+    68% { transform: translate3d(4px, 0, 0) scale(1.004); }
+    84% { transform: translate3d(-2px, 0, 0); }
+    100% { transform: translate3d(0, 0, 0) scale(1); }
+  }
+
+  .row-hit-heal-a {
+    animation: row-hit-heal-a 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .row-hit-heal-b {
+    animation: row-hit-heal-b 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes row-hit-heal-a {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    35% { transform: translate3d(0, -2.5px, 0) scale(1.008); }
+    100% { transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes row-hit-heal-b {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    35% { transform: translate3d(0, -2.5px, 0) scale(1.008); }
+    100% { transform: translate3d(0, 0, 0) scale(1); }
+  }
+
+  .row-hit-ward-a {
+    animation: row-hit-ward-a 440ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .row-hit-ward-b {
+    animation: row-hit-ward-b 440ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes row-hit-ward-a {
+    0% { transform: scale(1); }
+    30% { transform: scale(1.009); }
+    100% { transform: scale(1); }
+  }
+  @keyframes row-hit-ward-b {
+    0% { transform: scale(1); }
+    30% { transform: scale(1.009); }
+    100% { transform: scale(1); }
+  }
+
   .hit-fx {
     position: absolute;
     inset: 0;
-    z-index: 1;
+    z-index: 4;
     overflow: hidden;
+    border-radius: inherit;
     pointer-events: none;
   }
 
@@ -1976,141 +2509,220 @@ html[data-theme='night'] {
     opacity: 0;
     background:
       radial-gradient(
-        ellipse 55% 130% at 88% 50%,
-        color-mix(in srgb, var(--fx) 52%, transparent),
-        transparent 64%
+        ellipse 72% 160% at 78% 50%,
+        color-mix(in srgb, var(--fx) 62%, transparent),
+        color-mix(in srgb, var(--fx) 22%, transparent) 52%,
+        transparent 76%
       ),
       linear-gradient(
         90deg,
-        color-mix(in srgb, var(--fx) 13%, transparent),
-        transparent 54%
+        color-mix(in srgb, var(--fx) 32%, transparent) 0%,
+        color-mix(in srgb, var(--fx) 14%, transparent) 45%,
+        transparent 88%
       );
-    animation: fx-wash var(--fx-ms) ease-out forwards;
+    animation: fx-wash var(--fx-ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .hit-fx-rim {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    opacity: 0;
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--fx) 92%, white 18%),
+      inset 0 0 22px -4px color-mix(in srgb, var(--fx) 75%, transparent);
+    animation: fx-rim var(--fx-ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
   .hit-fx-emphatic .hit-fx-wash {
     background:
       radial-gradient(
-        ellipse 80% 150% at 50% 50%,
-        color-mix(in srgb, var(--fx) 72%, transparent),
-        transparent 68%
+        ellipse 92% 180% at 50% 50%,
+        color-mix(in srgb, var(--fx) 82%, white 12%),
+        color-mix(in srgb, var(--fx) 30%, transparent) 58%,
+        transparent 78%
       ),
       linear-gradient(
         90deg,
-        color-mix(in srgb, var(--fx) 26%, transparent),
-        color-mix(in srgb, var(--fx) 8%, transparent) 60%,
+        color-mix(in srgb, var(--fx) 38%, transparent),
+        color-mix(in srgb, var(--fx) 16%, transparent) 60%,
         transparent
       );
   }
 
+  .hit-fx-emphatic .hit-fx-rim {
+    box-shadow:
+      inset 0 0 0 2.5px color-mix(in srgb, var(--fx) 96%, white 35%),
+      inset 0 0 32px -2px color-mix(in srgb, var(--fx) 88%, transparent);
+  }
+
   @keyframes fx-wash {
-    0% { opacity: 1; }
+    0% { opacity: 0.98; }
+    16% { opacity: 0.92; }
     100% { opacity: 0; }
+  }
+
+  @keyframes fx-rim {
+    0% { opacity: 1; }
+    24% { opacity: 0.88; }
+    100% { opacity: 0; }
+  }
+
+  /* Floating combat delta callout (e.g. "−14 fire", "+10", "+8 TMP", "SLAIN") */
+  .hit-fx-callout {
+    position: absolute;
+    right: clamp(0.75rem, 18%, 9.5rem);
+    top: 50%;
+    z-index: 5;
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
+    font-size: 0.85rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    line-height: 1.1;
+    white-space: nowrap;
+    color: #fffdf8;
+    background: color-mix(in srgb, var(--fx) 88%, #0b0e14 22%);
+    border: 1.5px solid color-mix(in srgb, var(--fx) 72%, white 48%);
+    box-shadow:
+      0 6px 18px -4px rgba(0, 0, 0, 0.72),
+      0 0 18px -2px color-mix(in srgb, var(--fx) 82%, transparent);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    animation: fx-callout var(--fx-ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+  }
+
+  .hit-fx-emphatic .hit-fx-callout {
+    font-size: 0.96rem;
+    padding: 0.25rem 0.72rem;
+  }
+
+  @keyframes fx-callout {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 14%, 0) scale(0.55);
+    }
+    14% {
+      opacity: 1;
+      transform: translate3d(0, -54%, 0) scale(1.16);
+    }
+    26% {
+      opacity: 1;
+      transform: translate3d(0, -52%, 0) scale(1);
+    }
+    70% {
+      opacity: 1;
+      transform: translate3d(0, -68%, 0) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(0, -108%, 0) scale(0.92);
+    }
   }
 
   .hit-fx-bit {
     position: absolute;
     pointer-events: none;
-    /* Each particle is offset along the row and delayed by its index. */
     --x: calc((var(--i) + 0.5) / var(--n) * 100%);
-    --delay: calc(var(--i) * 42ms);
+    --delay: calc(var(--i) * 44ms);
   }
 
-  /* ---------- rise · fire, acid, poison, spirit ---------- */
+  /* rise · fire, acid, poison, spirit */
   .hit-fx-rise .hit-fx-bit {
     left: var(--x);
-    bottom: -0.35rem;
-    width: 0.5rem;
-    height: 0.5rem;
-    margin-left: -0.25rem;
+    bottom: -0.45rem;
+    width: 0.95rem;
+    height: 1.1rem;
+    margin-left: -0.475rem;
     border-radius: 50% 50% 45% 45%;
     background: radial-gradient(
-      circle at 50% 70%,
-      color-mix(in srgb, var(--fx) 92%, white 18%),
-      color-mix(in srgb, var(--fx) 70%, transparent) 62%,
-      transparent 74%
+      circle at 50% 62%,
+      #ffffff 0%,
+      color-mix(in srgb, var(--fx) 96%, white 32%) 32%,
+      color-mix(in srgb, var(--fx) 82%, transparent) 64%,
+      transparent 82%
     );
-    animation: fx-rise var(--fx-ms) cubic-bezier(0.3, 0.7, 0.4, 1) var(--delay) forwards;
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--fx) 90%, transparent));
+    animation: fx-rise var(--fx-ms) cubic-bezier(0.22, 0.85, 0.36, 1) var(--delay) forwards;
   }
 
   @keyframes fx-rise {
-    0% { opacity: 0; transform: translateY(0) scale(0.5); }
-    22% { opacity: 0.95; }
-    /* The lateral wobble is what makes it read as a flame lick, not a bubble. */
-    55% { transform: translateY(-1.1rem) scale(1.15) translateX(0.14rem); }
-    100% { opacity: 0; transform: translateY(-2.3rem) scale(0.35) translateX(-0.1rem); }
+    0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.5); }
+    18% { opacity: 1; }
+    56% { transform: translate3d(0.24rem, -2rem, 0) scale(1.32); }
+    100% { opacity: 0; transform: translate3d(-0.18rem, -4rem, 0) scale(0.32); }
   }
 
-  /* ---------- mend · healing ---------- */
+  /* mend · healing */
   .hit-fx-mend .hit-fx-bit {
     left: var(--x);
-    bottom: -0.3rem;
-    width: 0.5rem;
-    height: 0.34rem;
-    margin-left: -0.25rem;
-    /* A leaf, not a spark: the botanical motif carried into the effect layer. */
-    border-radius: 100% 0 100% 0;
+    bottom: -0.35rem;
+    width: 0.72rem;
+    height: 0.72rem;
+    margin-left: -0.36rem;
+    border-radius: 2px;
     background: linear-gradient(
       135deg,
-      color-mix(in srgb, var(--fx) 95%, white 22%),
-      color-mix(in srgb, var(--fx) 62%, transparent)
+      #ffffff 0%,
+      color-mix(in srgb, var(--fx) 96%, white 42%) 42%,
+      color-mix(in srgb, var(--fx) 76%, transparent) 100%
     );
-    animation: fx-mend var(--fx-ms) cubic-bezier(0.25, 0.6, 0.3, 1)
-      calc(var(--i) * 88ms) forwards;
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--fx) 88%, transparent));
+    animation: fx-mend var(--fx-ms) cubic-bezier(0.22, 0.8, 0.32, 1)
+      calc(var(--i) * 76ms) forwards;
   }
 
   @keyframes fx-mend {
-    0% { opacity: 0; transform: translateY(0.2rem) rotate(-20deg) scale(0.4); }
-    25% { opacity: 0.9; }
-    /* Drifts rather than shoots — healing is a relief, not an impact. */
-    60% { transform: translateY(-1.2rem) rotate(28deg) scale(1) translateX(0.2rem); }
+    0% { opacity: 0; transform: translate3d(0, 0.25rem, 0) rotate(45deg) scale(0.35); }
+    22% { opacity: 1; }
+    62% { transform: translate3d(0.22rem, -2.1rem, 0) rotate(135deg) scale(1.18); }
     100% {
       opacity: 0;
-      transform: translateY(-2.4rem) rotate(64deg) scale(0.8) translateX(-0.15rem);
+      transform: translate3d(-0.16rem, -3.8rem, 0) rotate(225deg) scale(0.52);
     }
   }
 
   .hit-fx-mend .hit-fx-wash {
     background: radial-gradient(
-      ellipse 70% 160% at 50% 100%,
-      color-mix(in srgb, var(--fx) 38%, transparent),
-      transparent 70%
+      ellipse 82% 175% at 50% 100%,
+      color-mix(in srgb, var(--fx) 56%, transparent),
+      color-mix(in srgb, var(--fx) 22%, transparent) 48%,
+      transparent 76%
     );
     animation: fx-mend-wash var(--fx-ms) ease-in-out forwards;
   }
 
-  /* Swells in and eases out, instead of the hit-flash instant-on. */
   @keyframes fx-mend-wash {
     0% { opacity: 0; }
-    35% { opacity: 1; }
+    26% { opacity: 1; }
     100% { opacity: 0; }
   }
 
-  /* ---------- ward · temporary hit points ---------- */
+  /* ward · temp HP */
   .hit-fx-ward .hit-fx-wash {
     background:
-      linear-gradient(90deg, color-mix(in srgb, var(--fx) 30%, transparent), transparent 22%),
-      linear-gradient(270deg, color-mix(in srgb, var(--fx) 30%, transparent), transparent 22%);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fx) 55%, transparent);
+      linear-gradient(90deg, color-mix(in srgb, var(--fx) 48%, transparent), transparent 28%),
+      linear-gradient(270deg, color-mix(in srgb, var(--fx) 48%, transparent), transparent 28%);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--fx) 80%, white 20%);
     animation: fx-ward var(--fx-ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
-  /* Gathers at the edges and holds a beat before releasing — a shell, not a hit. */
   @keyframes fx-ward {
     0% { opacity: 0; transform: scaleX(1.06); }
-    30% { opacity: 1; transform: scaleX(1); }
-    70% { opacity: 0.9; }
+    24% { opacity: 1; transform: scaleX(1); }
+    72% { opacity: 0.9; }
     100% { opacity: 0; }
   }
 
-  /* ---------- frost · cold ---------- */
+  /* frost · cold */
   .hit-fx-frost .hit-fx-bit {
     top: 50%;
     left: var(--x);
-    width: 0.42rem;
-    height: 0.42rem;
-    margin: -0.21rem 0 0 -0.21rem;
-    background: color-mix(in srgb, var(--fx) 85%, white 24%);
+    width: 0.82rem;
+    height: 0.82rem;
+    margin: -0.41rem 0 0 -0.41rem;
+    background: color-mix(in srgb, var(--fx) 88%, white 48%);
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--fx) 92%, white 20%));
     clip-path: polygon(
       50% 0,
       61% 39%,
@@ -2125,72 +2737,71 @@ html[data-theme='night'] {
   }
 
   @keyframes fx-frost {
-    /* Arrives from off-row and locks into place, then fades. */
-    0% { opacity: 0; transform: translateY(0.9rem) scale(0.2) rotate(-40deg); }
-    45% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
-    72% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
-    100% { opacity: 0; transform: translateY(-0.2rem) scale(0.9) rotate(10deg); }
+    0% { opacity: 0; transform: translateY(1.1rem) scale(0.2) rotate(-45deg); }
+    36% { opacity: 1; transform: translateY(0) scale(1.15) rotate(0deg); }
+    72% { opacity: 1; transform: translateY(0) scale(1) rotate(8deg); }
+    100% { opacity: 0; transform: translateY(-0.3rem) scale(0.85) rotate(18deg); }
   }
 
   .hit-fx-frost .hit-fx-wash {
     background:
-      linear-gradient(90deg, color-mix(in srgb, var(--fx) 34%, transparent), transparent 30%),
-      linear-gradient(270deg, color-mix(in srgb, var(--fx) 34%, transparent), transparent 30%);
+      linear-gradient(90deg, color-mix(in srgb, var(--fx) 52%, transparent), transparent 36%),
+      linear-gradient(270deg, color-mix(in srgb, var(--fx) 52%, transparent), transparent 36%);
   }
 
-  /* ---------- crackle · lightning ---------- */
+  /* crackle · lightning */
   .hit-fx-crackle .hit-fx-bit {
     top: 0;
     bottom: 0;
     left: var(--x);
-    width: 2px;
-    margin-left: -1px;
+    width: 5px;
+    margin-left: -2.5px;
     background: linear-gradient(
       180deg,
       transparent,
-      color-mix(in srgb, var(--fx) 95%, white 30%) 30%,
-      color-mix(in srgb, var(--fx) 95%, white 30%) 70%,
+      #ffffff 24%,
+      color-mix(in srgb, var(--fx) 96%, white 40%) 50%,
+      #ffffff 76%,
       transparent
     );
-    /* Kinked, so it reads as a bolt rather than a tally mark. */
-    clip-path: polygon(0 0, 100% 0, 20% 45%, 100% 55%, 0 100%);
-    animation: fx-crackle var(--fx-ms) steps(1, end) calc(var(--i) * 70ms) forwards;
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--fx) 95%, white 30%));
+    clip-path: polygon(35% 0, 100% 0, 28% 45%, 100% 55%, 15% 100%, 0 100%, 58% 58%, 0 46%);
+    animation: fx-crackle var(--fx-ms) steps(1, end) calc(var(--i) * 65ms) forwards;
   }
 
-  /* Staccato on/off — lightning does not fade, it stops. */
   @keyframes fx-crackle {
     0%, 24% { opacity: 1; transform: scaleY(1); }
-    25%, 49% { opacity: 0; }
-    50%, 74% { opacity: 1; transform: scaleY(0.92); }
-    75%, 100% { opacity: 0; }
+    25%, 44% { opacity: 0; }
+    45%, 72% { opacity: 1; transform: scaleY(0.95) scaleX(1.15); }
+    73%, 100% { opacity: 0; }
   }
 
   .hit-fx-crackle .hit-fx-wash {
-    animation-duration: 240ms;
+    animation-duration: 340ms;
   }
 
-  /* ---------- shock · thunder, force, crits ---------- */
+  /* shock · thunder, force, crits */
   .hit-fx-shock .hit-fx-bit {
     top: 50%;
     left: 50%;
-    width: 2.2rem;
-    height: 2.2rem;
-    margin: -1.1rem 0 0 -1.1rem;
+    width: 3rem;
+    height: 3rem;
+    margin: -1.5rem 0 0 -1.5rem;
     border-radius: 50%;
-    border: 2px solid color-mix(in srgb, var(--fx) 70%, transparent);
+    border: 3px solid color-mix(in srgb, var(--fx) 92%, white 35%);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--fx) 85%, transparent);
     animation: fx-shock var(--fx-ms) cubic-bezier(0.16, 1, 0.3, 1)
-      calc(var(--i) * 90ms) forwards;
+      calc(var(--i) * 85ms) forwards;
   }
 
   @keyframes fx-shock {
-    0% { opacity: 0.9; transform: scale(0.25); }
-    100% { opacity: 0; transform: scale(3.4); }
+    0% { opacity: 1; transform: scale(0.2); }
+    100% { opacity: 0; transform: scale(4.8); }
   }
 
-  /* Crits push the rings wider and brighter. */
   .hit-fx-emphatic .hit-fx-bit {
-    border-width: 3px;
-    border-color: color-mix(in srgb, var(--fx) 90%, white 20%);
+    border-width: 3.5px;
+    border-color: color-mix(in srgb, var(--fx) 95%, white 40%);
     animation-timing-function: cubic-bezier(0.12, 1, 0.2, 1);
   }
 
@@ -2199,48 +2810,45 @@ html[data-theme='night'] {
   }
 
   @keyframes fx-shock-crit {
-    0% { opacity: 1; transform: scale(0.2); }
-    100% { opacity: 0; transform: scale(5); }
+    0% { opacity: 1; transform: scale(0.18); }
+    100% { opacity: 0; transform: scale(6.4); }
   }
 
-  /* ---------- bloom · radiant, vitality ---------- */
+  /* bloom · radiant, vitality */
   .hit-fx-bloom .hit-fx-wash {
-    /* Held well below full strength: radiant is the brightest colour on the
-       tape and at full alpha it washed the HP numbers out. */
     background: radial-gradient(
       circle at 50% 50%,
-      color-mix(in srgb, var(--fx) 46%, transparent),
-      color-mix(in srgb, var(--fx) 20%, transparent) 45%,
-      transparent 70%
+      color-mix(in srgb, var(--fx) 78%, white 28%),
+      color-mix(in srgb, var(--fx) 36%, transparent) 46%,
+      transparent 74%
     );
     animation: fx-bloom var(--fx-ms) cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
   }
 
   @keyframes fx-bloom {
-    0% { opacity: 0; transform: scale(0.35); }
-    30% { opacity: 1; }
-    100% { opacity: 0; transform: scale(1.5); }
+    0% { opacity: 0; transform: scale(0.32); }
+    24% { opacity: 1; }
+    100% { opacity: 0; transform: scale(1.6); }
   }
 
-  /* ---------- wither · necrotic, void ---------- */
+  /* wither · necrotic, void */
   .hit-fx-wither .hit-fx-wash {
-    /* Inverted: dark closes in from the frame rather than light landing on it. */
     background: radial-gradient(
       ellipse 120% 180% at 50% 50%,
-      transparent 26%,
-      color-mix(in srgb, var(--fx) 38%, transparent) 72%,
-      color-mix(in srgb, var(--fx) 60%, black 25%)
+      transparent 20%,
+      color-mix(in srgb, var(--fx) 56%, transparent) 66%,
+      color-mix(in srgb, var(--fx) 82%, black 20%)
     );
     animation: fx-wither var(--fx-ms) ease-in-out forwards;
   }
 
   @keyframes fx-wither {
-    0% { opacity: 0; transform: scale(1.35); }
-    45% { opacity: 1; transform: scale(1); }
-    100% { opacity: 0; transform: scale(0.9); }
+    0% { opacity: 0; transform: scale(1.38); }
+    38% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(0.92); }
   }
 
-  /* ---------- ripple · psychic, mental ---------- */
+  /* ripple · psychic, mental */
   .hit-fx-ripple .hit-fx-bit {
     top: -20%;
     bottom: -20%;
@@ -2249,109 +2857,110 @@ html[data-theme='night'] {
     background: linear-gradient(
       90deg,
       transparent,
-      color-mix(in srgb, var(--fx) 30%, transparent) 45%,
-      color-mix(in srgb, var(--fx) 46%, transparent) 50%,
-      color-mix(in srgb, var(--fx) 30%, transparent) 55%,
+      color-mix(in srgb, var(--fx) 48%, transparent) 44%,
+      color-mix(in srgb, var(--fx) 80%, white 25%) 50%,
+      color-mix(in srgb, var(--fx) 48%, transparent) 56%,
       transparent
     );
-    animation: fx-ripple var(--fx-ms) ease-in-out calc(var(--i) * 130ms) forwards;
+    animation: fx-ripple var(--fx-ms) ease-in-out calc(var(--i) * 120ms) forwards;
   }
 
   @keyframes fx-ripple {
-    0% { opacity: 0; transform: translateX(-100%) skewX(-8deg); }
-    30% { opacity: 0.85; }
-    100% { opacity: 0; transform: translateX(100%) skewX(8deg); }
+    0% { opacity: 0; transform: translateX(-100%) skewX(-10deg); }
+    28% { opacity: 0.95; }
+    100% { opacity: 0; transform: translateX(100%) skewX(10deg); }
   }
 
-  /* ---------- slash · slashing, and the quiet miss ---------- */
+  /* slash · slashing */
   .hit-fx-slash .hit-fx-bit {
-    top: -40%;
-    bottom: -40%;
+    top: -55%;
+    bottom: -55%;
     left: 50%;
-    width: 0.7rem;
-    margin-left: -0.35rem;
+    width: 1.45rem;
+    margin-left: -0.725rem;
     background: linear-gradient(
       180deg,
       transparent,
-      color-mix(in srgb, var(--fx) 85%, white 20%) 25%,
-      color-mix(in srgb, var(--fx) 85%, white 20%) 75%,
+      color-mix(in srgb, var(--fx) 92%, white 35%) 20%,
+      #ffffff 50%,
+      color-mix(in srgb, var(--fx) 92%, white 35%) 80%,
       transparent
     );
-    animation: fx-slash var(--fx-ms) cubic-bezier(0.2, 0.9, 0.2, 1) forwards;
+    filter: drop-shadow(0 0 12px color-mix(in srgb, var(--fx) 95%, white 20%));
+    animation: fx-slash var(--fx-ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
   @keyframes fx-slash {
-    0% { opacity: 0; transform: translateX(-6rem) rotate(18deg) scaleY(0.7); }
-    30% { opacity: 1; }
-    100% { opacity: 0; transform: translateX(6rem) rotate(18deg) scaleY(1); }
+    0% { opacity: 0; transform: translate3d(-11rem, 0, 0) rotate(24deg) scaleY(0.7); }
+    20% { opacity: 1; }
+    65% { opacity: 0.85; }
+    100% { opacity: 0; transform: translate3d(11rem, 0, 0) rotate(24deg) scaleY(1.15); }
   }
 
-  /* ---------- impact · piercing, bludgeoning, untyped ---------- */
+  /* impact · piercing, bludgeoning, untyped */
   .hit-fx-impact .hit-fx-bit {
     top: 50%;
     right: 0;
-    height: 0.2rem;
-    width: 60%;
-    margin-top: -0.1rem;
+    height: 0.45rem;
+    width: 82%;
+    margin-top: -0.225rem;
     transform-origin: right center;
     background: linear-gradient(
       270deg,
-      color-mix(in srgb, var(--fx) 90%, white 15%),
+      #ffffff 0%,
+      color-mix(in srgb, var(--fx) 96%, white 32%) 18%,
+      color-mix(in srgb, var(--fx) 64%, transparent) 58%,
       transparent
     );
-    animation: fx-impact var(--fx-ms) cubic-bezier(0.1, 0.9, 0.2, 1) forwards;
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--fx) 95%, transparent));
+    animation: fx-impact var(--fx-ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
   @keyframes fx-impact {
-    0% { opacity: 0; transform: scaleX(0.1); }
-    35% { opacity: 1; transform: scaleX(1); }
+    0% { opacity: 0; transform: scaleX(0.08); }
+    22% { opacity: 1; transform: scaleX(1); }
+    55% { opacity: 0.8; transform: scaleX(1); }
     100% { opacity: 0; transform: scaleX(1); }
   }
 
-  /* ---------- drip · bleed ---------- */
+  /* drip · bleed */
   .hit-fx-drip .hit-fx-bit {
-    top: -0.4rem;
+    top: -0.45rem;
     left: var(--x);
-    width: 0.32rem;
-    height: 0.42rem;
-    margin-left: -0.16rem;
+    width: 0.52rem;
+    height: 0.68rem;
+    margin-left: -0.26rem;
     border-radius: 45% 45% 50% 50%;
     background: linear-gradient(
       180deg,
-      color-mix(in srgb, var(--fx) 65%, transparent),
-      color-mix(in srgb, var(--fx) 95%, black 10%)
+      color-mix(in srgb, var(--fx) 82%, transparent),
+      color-mix(in srgb, var(--fx) 98%, black 10%)
     );
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--fx) 75%, transparent));
     animation: fx-drip var(--fx-ms) cubic-bezier(0.45, 0, 0.7, 1)
-      calc(var(--i) * 110ms) forwards;
+      calc(var(--i) * 100ms) forwards;
   }
 
   @keyframes fx-drip {
-    /* Accelerates downward — gravity, not a fade. */
     0% { opacity: 0; transform: translateY(0) scaleY(0.6); }
-    20% { opacity: 1; transform: translateY(0.4rem) scaleY(1); }
-    100% { opacity: 0; transform: translateY(2.6rem) scaleY(1.5); }
+    20% { opacity: 1; transform: translateY(0.5rem) scaleY(1.05); }
+    100% { opacity: 0; transform: translateY(3.4rem) scaleY(1.65); }
   }
 
   .hit-fx-drip .hit-fx-wash {
     background: linear-gradient(
       180deg,
-      color-mix(in srgb, var(--fx) 26%, transparent),
-      transparent 60%
+      color-mix(in srgb, var(--fx) 42%, transparent),
+      transparent 65%
     );
   }
 
-  /* ---------- expire · an enemy dropping ---------- */
-  /*
-   * Not a hit: no strike, no particles. The colour drains left-to-right and the
-   * row settles, as the one-shot transition into the persistent .row-dead state
-   * that follows it. Grey rather than red, because red would read as one more
-   * point of damage rather than the end of the fight for this creature.
-   */
+  /* expire · enemy dropping */
   .hit-fx-expire .hit-fx-wash {
     background: linear-gradient(
       90deg,
-      color-mix(in srgb, var(--fx) 42%, transparent),
-      color-mix(in srgb, var(--fx) 22%, transparent) 55%,
+      color-mix(in srgb, var(--fx) 52%, transparent),
+      color-mix(in srgb, var(--fx) 28%, transparent) 55%,
       transparent
     );
     animation: fx-expire var(--fx-ms) cubic-bezier(0.3, 0, 0.5, 1) forwards;
@@ -2359,123 +2968,120 @@ html[data-theme='night'] {
 
   @keyframes fx-expire {
     0% { opacity: 0; transform: translateX(-8%); }
-    30% { opacity: 1; transform: translateX(0); }
+    28% { opacity: 1; transform: translateX(0); }
     100% { opacity: 0; transform: translateX(4%); }
   }
 
-  /* A hairline that sweeps across and out, like a line being drawn through. */
   .hit-fx-expire::after {
     content: '';
     position: absolute;
     top: 50%;
     left: 0;
     right: 0;
-    height: 1px;
+    height: 2px;
     transform-origin: left center;
-    background: color-mix(in srgb, var(--fx) 70%, transparent);
+    background: color-mix(in srgb, var(--fx) 82%, white 18%);
     animation: fx-expire-rule var(--fx-ms) cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
   }
 
   @keyframes fx-expire-rule {
     0% { opacity: 0; transform: scaleX(0); }
-    45% { opacity: 0.9; transform: scaleX(1); }
+    42% { opacity: 0.95; transform: scaleX(1); }
     100% { opacity: 0; transform: scaleX(1); }
   }
 
-  /* ---------- collapse · a PC going down ---------- */
-  /*
-   * An alarm, not a fade. Two amber pulses from the row's own edges, so a
-   * downed hero reads as a problem to solve this round rather than something
-   * that is over.
-   */
+  /* collapse · PC going down */
   .hit-fx-collapse .hit-fx-wash {
     background:
-      linear-gradient(90deg, color-mix(in srgb, var(--fx) 48%, transparent), transparent 34%),
-      linear-gradient(270deg, color-mix(in srgb, var(--fx) 48%, transparent), transparent 34%);
-    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--fx) 62%, transparent);
+      linear-gradient(90deg, color-mix(in srgb, var(--fx) 62%, transparent), transparent 38%),
+      linear-gradient(270deg, color-mix(in srgb, var(--fx) 62%, transparent), transparent 38%);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--fx) 85%, white 15%);
     animation: fx-collapse var(--fx-ms) ease-in-out forwards;
   }
 
   @keyframes fx-collapse {
     0% { opacity: 0; }
     14% { opacity: 1; }
-    36% { opacity: 0.15; }
+    36% { opacity: 0.2; }
     58% { opacity: 1; }
     100% { opacity: 0; }
   }
 
-  /*
-   * Persistent state, not the one-shot: a downed PC keeps a slow amber breath
-   * on the left rail for as long as they are down, because the DM needs to be
-   * reminded every round, not once.
-   */
+  /* Persistent downed PC pulse — clean all-around amber border glow */
   .row-downed {
+    border-radius: 0.5rem;
     animation: row-downed-breath 2600ms ease-in-out infinite;
   }
 
   @keyframes row-downed-breath {
     0%, 100% {
-      box-shadow: inset 4px 0 0 0 color-mix(in srgb, var(--color-amber) 55%, transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 45%, transparent);
     }
     50% {
-      box-shadow: inset 4px 0 0 0 var(--color-amber);
+      box-shadow:
+        inset 0 0 0 1.5px var(--color-amber),
+        0 0 16px -6px color-mix(in srgb, var(--color-amber) 40%, transparent);
     }
   }
 
-  /* The active row's own emphasis outranks the breath. */
   .row-active.row-downed {
     animation: none;
   }
 
-  /*
-   * Out cold is not death and must not read as it: no grey-out, no
-   * strike-through, and a steady amber rail rather than the dying breath.
-   * Knocked out is a situation to resolve after the fight, so the row stays
-   * legible — the DM still needs their AC and HP to wake or finish them.
-   */
   .row-out-cold {
-    box-shadow: inset 4px 0 0 0 color-mix(in srgb, var(--color-amber) 70%, transparent);
-    opacity: 0.85;
+    border-radius: 0.5rem;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 50%, transparent);
+    opacity: 0.88;
   }
 
   .row-active.row-out-cold {
-    box-shadow: none;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 55%, transparent);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    /* Substitute a steady rail for the breath — the cue stays, the pulse goes. */
+    .row-hit-jolt-a,
+    .row-hit-jolt-b,
+    .row-hit-heavy-a,
+    .row-hit-heavy-b,
+    .row-hit-heal-a,
+    .row-hit-heal-b,
+    .row-hit-ward-a,
+    .row-hit-ward-b {
+      animation: none !important;
+    }
+
     .row-downed {
       animation: none !important;
-      box-shadow: inset 4px 0 0 0 var(--color-amber) !important;
+      box-shadow: inset 0 0 0 1.5px var(--color-amber) !important;
     }
 
     .hit-fx-expire::after {
       display: none !important;
     }
-  }
 
-  /*
-   * Reduced motion: substitute, do not remove. The blanket rule in the base
-   * layer collapses every duration to 0.01ms, which would delete the
-   * damage-type read entirely — so these get a static tinted hold instead,
-   * long enough to notice, with no travel at all.
-   */
-  @media (prefers-reduced-motion: reduce) {
     .hit-fx-bit {
       display: none !important;
+    }
+
+    .hit-fx-callout {
+      animation: fx-static-hold var(--fx-ms) steps(1, end) forwards !important;
+      transform: translate3d(0, -50%, 0) !important;
+    }
+
+    .hit-fx-rim {
+      animation: fx-static-hold var(--fx-ms) steps(1, end) forwards !important;
     }
 
     .hit-fx-wash {
       opacity: 1;
       background: linear-gradient(
         90deg,
-        color-mix(in srgb, var(--fx) 30%, transparent),
-        color-mix(in srgb, var(--fx) 10%, transparent) 55%,
+        color-mix(in srgb, var(--fx) 28%, transparent),
+        color-mix(in srgb, var(--fx) 8%, transparent) 55%,
         transparent
       ) !important;
-      box-shadow: inset 3px 0 0 0 color-mix(in srgb, var(--fx) 80%, transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fx) 65%, transparent);
       transform: none !important;
-      /* Matches the motion it stands in for, so the read lasts just as long. */
       animation: fx-static-hold var(--fx-ms) steps(1, end) forwards !important;
     }
 
@@ -2486,28 +3092,69 @@ html[data-theme='night'] {
   }
 
   .row-turn-pulse {
-    animation: row-turn-pulse 480ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: row-turn-pulse 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .row-turn-pulse::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background: linear-gradient(
+      105deg,
+      transparent 18%,
+      color-mix(in srgb, var(--color-accent-2) 26%, transparent) 48%,
+      transparent 78%
+    );
+    animation: turn-sheen 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @keyframes turn-sheen {
+    from {
+      opacity: 0.9;
+      transform: translate3d(-100%, 0, 0);
+    }
+    to {
+      opacity: 0;
+      transform: translate3d(100%, 0, 0);
+    }
   }
 
   @keyframes row-turn-pulse {
     0% {
+      transform: scale(0.992);
       box-shadow:
-        inset 4px 0 0 0 var(--color-accent),
-        0 0 0 0 color-mix(in srgb, var(--color-accent) 35%, transparent);
+        inset 0 0 0 1px var(--color-accent),
+        0 0 0 0 color-mix(in srgb, var(--color-accent) 48%, transparent);
     }
-    40% {
+    38% {
+      transform: scale(1.006);
       box-shadow:
-        inset 4px 0 0 0 var(--color-accent),
-        0 0 0 4px color-mix(in srgb, var(--color-accent) 18%, transparent);
+        inset 0 0 0 1.5px var(--color-accent-2),
+        0 0 0 5px color-mix(in srgb, var(--color-accent) 20%, transparent),
+        0 12px 30px -10px color-mix(in srgb, var(--color-accent) 50%, transparent);
     }
     100% {
+      transform: scale(1);
       box-shadow:
-        inset 4px 0 0 0 var(--color-accent),
-        0 1px 3px rgba(43, 38, 32, 0.08);
+        0 10px 28px -12px color-mix(in srgb, var(--color-accent) 44%, transparent),
+        0 2px 12px -4px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 color-mix(in srgb, var(--color-accent-2) 28%, transparent);
     }
   }
 
-  /* ---------- Physical d20 (tumble, land, glow) ---------- */
+  .row-turn-pulse .init-pill-active {
+    animation: init-pop 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes init-pop {
+    0% { transform: scale(0.86); }
+    50% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+  }
+
+  /* ---------- Physical d20 (Obsidian & Brass finish) ---------- */
   .die-roll-slot {
     position: relative;
     min-width: 3.35rem;
@@ -2531,9 +3178,9 @@ html[data-theme='night'] {
     width: 1.55rem;
     height: 0.35rem;
     border-radius: 50%;
-    background: rgba(20, 16, 12, 0.35);
+    background: rgba(0, 0, 0, 0.42);
     transform: translateX(-50%);
-    filter: blur(1px);
+    filter: blur(1.5px);
   }
 
   .die-body {
@@ -2546,39 +3193,39 @@ html[data-theme='night'] {
   .die-svg {
     display: block;
     overflow: visible;
-    filter: drop-shadow(0 2px 2px rgba(20, 16, 12, 0.35));
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
   }
 
   .die-stone {
-    fill: color-mix(in srgb, var(--color-panel-2) 55%, #4a4034);
-    stroke: color-mix(in srgb, var(--color-border-strong) 70%, #c4a574);
+    fill: #242d3d;
+    stroke: var(--color-accent);
     stroke-width: 1.4;
     stroke-linejoin: round;
   }
 
   .die-facet-l {
-    fill: color-mix(in srgb, #6a5c48 70%, var(--color-panel));
+    fill: #2d384c;
   }
 
   .die-facet-r {
-    fill: color-mix(in srgb, #3e362c 75%, var(--color-panel-2));
+    fill: #1b222e;
   }
 
   .die-facet-bl,
   .die-facet-br,
   .die-facet-b {
-    fill: color-mix(in srgb, #2c261f 80%, var(--color-panel-2));
+    fill: #121720;
   }
 
   .die-face {
-    fill: color-mix(in srgb, var(--color-panel) 35%, #d7c7a8);
-    stroke: color-mix(in srgb, var(--color-border-strong) 50%, #e8d7b0);
-    stroke-width: 0.7;
+    fill: #1f2736;
+    stroke: var(--color-accent-2);
+    stroke-width: 0.75;
     stroke-linejoin: round;
   }
 
   .die-num {
-    fill: var(--color-text);
+    fill: #f0eee9;
     font-family: var(--font-mono-stats);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
@@ -2653,35 +3300,23 @@ html[data-theme='night'] {
   }
 
   .die-stage.is-glowing .die-face {
-    fill: color-mix(in srgb, var(--color-accent) 38%, #f3e6c8);
-    stroke: var(--color-accent);
+    fill: color-mix(in srgb, var(--color-accent) 28%, #1f2736);
+    stroke: var(--color-accent-2);
   }
 
   .die-stage.is-glowing .die-num {
-    fill: var(--color-accent);
-  }
-
-  .die-stage.is-glowing .die-stone {
-    stroke: color-mix(in srgb, var(--color-accent) 55%, var(--color-border-strong));
+    fill: var(--color-accent-2);
   }
 
   @keyframes die-glow {
     0% {
       transform: scale(0.96);
-      filter:
-        drop-shadow(0 0 2px color-mix(in srgb, var(--color-accent) 40%, transparent));
     }
     40% {
       transform: scale(1.08);
-      filter:
-        drop-shadow(0 0 10px color-mix(in srgb, var(--color-accent) 90%, transparent))
-        drop-shadow(0 0 22px color-mix(in srgb, var(--color-accent) 70%, transparent));
     }
     100% {
       transform: scale(1);
-      filter:
-        drop-shadow(0 0 6px color-mix(in srgb, var(--color-accent) 70%, transparent))
-        drop-shadow(0 0 14px color-mix(in srgb, var(--color-accent) 40%, transparent));
     }
   }
 
@@ -2691,47 +3326,36 @@ html[data-theme='night'] {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
   }
 
-  :root[data-theme='night'] .die-face {
-    fill: color-mix(in srgb, var(--color-panel) 40%, #8a7a62);
-  }
-
-  :root[data-theme='night'] .die-num {
-    fill: var(--color-text);
-  }
-
-
-  /*
-   * Bottom tab bar (below md). Sits above the iOS home indicator; the page
-   * declares viewport-fit=cover so the inset is non-zero on notched devices.
-   */
+  /* ---------- Mobile Tab Bar ---------- */
   .tabbar-mobile {
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    backdrop-filter: blur(6px);
+    backdrop-filter: blur(10px);
   }
 
-  /* Density presets (set on <html data-density>). */
+  /* ---------- Density Presets ---------- */
   :root[data-density='compact'] .row-combat {
-    padding-top: 0.35rem;
-    padding-bottom: 0.35rem;
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
   }
 
   :root[data-density='compact'] .init-pill {
-    min-width: 1.85rem;
-    font-size: 0.875rem;
+    min-width: 1.9rem;
+    height: 1.65rem;
+    font-size: 0.85rem;
   }
 
   :root[data-density='compact'] .btn {
-    padding: 0.2rem 0.5rem;
+    padding: 0.25rem 0.55rem;
   }
 
-  /* Shared-screen / player TV: strip DM chrome, enlarge the fight. */
+  /* ---------- Shared Screen / Player Display ---------- */
   :root[data-shared='true'] .row-combat {
     padding-top: 1rem;
     padding-bottom: 1rem;
   }
 
   :root[data-shared='true'] .row-name {
-    font-size: 1.85rem;
+    font-size: 1.75rem;
     width: auto;
     flex: 1;
   }
@@ -2750,6 +3374,7 @@ html[data-theme='night'] {
 
   :root[data-shared='true'] .init-pill {
     min-width: 2.75rem;
+    height: 2.5rem;
     font-size: 1.25rem;
     padding: 0.2rem 0.5rem;
   }
@@ -2760,7 +3385,7 @@ html[data-theme='night'] {
   }
 
   :root[data-shared='true'] main {
-    max-width: 56rem;
+    max-width: 58rem;
     margin-inline: auto;
     width: 100%;
   }

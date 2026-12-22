@@ -23,4 +23,14 @@ describe('importDdbJson wrappers', () => {
       expect(result.unreadFields).not.toContain('name');
     }
   });
+
+  it('ignores prototype-polluting keys in pasted character JSON', () => {
+    const raw = JSON.stringify({ ...character }).replace(
+      '{',
+      '{"__proto__":{"polluted":true},',
+    );
+    const result = importDdbJson(raw, 'camp');
+    expect(result.ok).toBe(true);
+    expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+  });
 });

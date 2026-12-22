@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { actionCostGlyph } from '../../lib/pf2e-actions';
 import { spellLevelLabel } from '../../lib/spells';
 import { formatModifier } from '../../lib/statblock-derived';
@@ -17,12 +17,12 @@ const ORDINALS = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9
  * confidently wrong number on a spell sheet is worse than no number at all.
  */
 function UpcastPicker({ spell }: { spell: Spell }) {
-  const [level, setLevel] = useState(Math.max(1, spell.level));
-
-  // A different spell in the same modal starts at its own level again.
-  useEffect(() => {
-    setLevel(Math.max(1, spell.level));
-  }, [spell.id, spell.level]);
+  const baseLevel = Math.max(1, spell.level);
+  const [picked, setPicked] = useState<{ spellId: string; level: number }>({
+    spellId: spell.id,
+    level: baseLevel,
+  });
+  const level = picked.spellId === spell.id ? picked.level : baseLevel;
 
   const at = upcastAt(spell, level);
   if (!at) return null;
@@ -62,7 +62,7 @@ function UpcastPicker({ spell }: { spell: Spell }) {
             className={`pip font-mono-stats tabular-nums ${
               l === level ? 'pip-on' : ''
             }`}
-            onClick={() => setLevel(l)}
+            onClick={() => setPicked({ spellId: spell.id, level: l })}
           >
             {l}
           </button>

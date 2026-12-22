@@ -6,6 +6,15 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from 'react';
+import {
+  ChevronDown,
+  Moon,
+  Sun,
+  Swords,
+  Upload,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { parseDamageField, applyTempHp } from '../lib/combat';
 import { hueHex, pcHueId } from '../lib/identity';
 import { importDdbJson } from '../lib/import/ddb';
@@ -34,6 +43,7 @@ import { emptySpellSlots } from '../types';
 import { Sprig } from './ornament/Botanical';
 import { ConfirmDialog } from './ui/AskDialog';
 import { HeroPointPips } from './combat/HeroPointPips';
+import { autoAssignPortraitId } from '../lib/portrait-bank';
 import { PortraitField, PortraitThumb } from './ui/Portrait';
 import { NumberField } from './ui/NumberField';
 import { useDialog } from './ui/useDialog';
@@ -375,8 +385,12 @@ function SheetForm({
           <PortraitField
             value={draft.portraitDataUrl}
             portraitId={draft.portraitId}
-            onChange={(portraitId) => setSheet({ portraitId })
-            }
+            autoHint={{
+              name: draft.name,
+              charClass: draft.class,
+              kind: 'pc',
+            }}
+            onChange={(portraitId) => setSheet({ portraitId })}
           />
 
         <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
@@ -781,8 +795,13 @@ function MemberDetail({
             </div>
           </div>
         </div>
-        <button type="button" className="text-muted hover:text-text" onClick={onClose}>
-          ×
+        <button
+          type="button"
+          className="rounded p-0.5 text-muted hover:bg-panel-2 hover:text-text"
+          aria-label="Close character details"
+          onClick={onClose}
+        >
+          <X size={14} aria-hidden />
         </button>
       </div>
 
@@ -923,86 +942,87 @@ export function PartyPanel() {
       <div className="flex flex-wrap gap-1">
         <button
           type="button"
-          className="btn"
+          className="btn btn-sm"
           onClick={() => {
             setSheetEdit(
               blankPartyMember(campaign.id, { system: campaign.system }),
             );
           }}
         >
-          Add player character
+          <UserPlus size={12} aria-hidden />
+          Add PC
         </button>
         {campaign.system === 'dnd5e' ? (
           <button
             type="button"
-            className="btn"
+            className="btn btn-sm"
             onClick={() => setImportKind('ddb')}
           >
-            DDB paste
+            <Upload size={12} aria-hidden />
+            DDB
           </button>
         ) : (
           <button
             type="button"
-            className="btn"
+            className="btn btn-sm"
             onClick={() => setImportKind('pathbuilder')}
           >
+            <Upload size={12} aria-hidden />
             Pathbuilder
           </button>
         )}
         <button
           type="button"
           disabled={activeParty(campaign.party).length === 0}
-          className="btn btn-accent"
+          className="btn btn-sm btn-accent"
           title={
             campaign.party.length > 0 && activeParty(campaign.party).length === 0
               ? 'Everyone is benched'
-              : undefined
+              : 'Seat all active party members on the combat tracker'
           }
           onClick={addWholePartyToCombat}
         >
-          All to combat
+          <Swords size={12} aria-hidden />
+          To combat
         </button>
-        {/*
-          Rests are a between-fights action, and five buttons wrapped to two
-          rows in a 14rem rail every time the roster was open. The three a DM
-          reaches for mid-session stay on the line; these go one click away,
-          the same bargain the tracker's own More menu makes.
-        */}
         <div ref={restRef} className="relative">
           <button
             type="button"
-            className="btn btn-ghost"
+            className="btn btn-sm btn-ghost"
             aria-expanded={restOpen}
             aria-haspopup="menu"
             onClick={() => setRestOpen((v) => !v)}
           >
-            More ▾
+            <span>Rest</span>
+            <ChevronDown size={12} aria-hidden />
           </button>
           {restOpen && (
             <div
               role="menu"
-              className="card absolute right-0 z-40 mt-1 min-w-[9rem] p-1 shadow-2xl"
+              className="card absolute right-0 z-40 mt-1 min-w-[9.5rem] py-1 shadow-2xl"
             >
               <button
                 type="button"
                 role="menuitem"
-                className="btn btn-ghost w-full justify-start"
+                className="btn btn-ghost w-full justify-start rounded-none px-3 py-1.5 text-xs"
                 onClick={() => {
                   setRestOpen(false);
                   shortRest();
                 }}
               >
+                <Sun size={12} className="text-amber" aria-hidden />
                 Short rest
               </button>
               <button
                 type="button"
                 role="menuitem"
-                className="btn btn-ghost w-full justify-start"
+                className="btn btn-ghost w-full justify-start rounded-none px-3 py-1.5 text-xs"
                 onClick={() => {
                   setRestOpen(false);
                   longRest();
                 }}
               >
+                <Moon size={12} className="text-condition" aria-hidden />
                 Long rest
               </button>
             </div>
@@ -1075,20 +1095,21 @@ export function PartyPanel() {
                       className="flex min-w-[11rem] flex-1 items-center gap-2 text-left"
                       onClick={() => setSelectedId(p.id)}
                     >
-                      {p.portraitId || p.portraitDataUrl ? (
-                        <PortraitThumb
-                          portraitId={p.portraitId}
-                          src={p.portraitDataUrl}
-                          alt=""
-                          size="xs"
-                        />
-                      ) : (
-                        <span
-                          className="identity-dot"
-                          aria-hidden
-                          title={p.class || undefined}
-                        />
-                      )}
+                      <PortraitThumb
+                        portraitId={
+                          p.portraitId ??
+                          (!p.portraitDataUrl
+                            ? autoAssignPortraitId({
+                                name: p.name,
+                                charClass: p.class,
+                                kind: 'pc',
+                              })
+                            : undefined)
+                        }
+                        src={p.portraitDataUrl}
+                        alt=""
+                        size="xs"
+                      />
                       <span className="min-w-0 flex-1">
                         {/* A very long name still clips in a narrow rail;
                             the tooltip is what makes that recoverable. */}

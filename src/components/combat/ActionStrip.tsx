@@ -37,7 +37,7 @@ export function ActionStrip({
 
   return (
     <div
-      className="mt-1 flex flex-wrap gap-1"
+      className="flex flex-wrap items-center gap-1.5"
       onClick={(e) => e.stopPropagation()}
       role="group"
       aria-label="Activities"
@@ -60,58 +60,60 @@ export function ActionStrip({
           <button
             key={a.name}
             type="button"
-            className={`pip max-w-[16rem] truncate font-mono-stats ${
-              tooExpensive ? 'pip-spent opacity-60' : ''
+            className={`inline-flex max-w-[18rem] items-center gap-1.5 truncate rounded-md border px-2 py-1 font-mono-stats text-[11px] transition-colors ${
+              tooExpensive
+                ? 'border-border/60 bg-surface text-muted line-through opacity-55'
+                : 'border-border bg-panel-2/90 text-text hover:border-accent/55 hover:bg-accent/10'
             }`}
             disabled={disabled || tooExpensive}
             title={`${a.name}${offense ? ` — ${offense}` : ''}${dmg ? ` — ${dmg}` : ''}${
               time ? `\nTime: ${time}` : ''
             }${req ? `\nRequirements: ${req}` : ''} — ${
-              showCosts ? actionCostLabel(cost) : 'Use'
+              showCosts ? actionCostLabel(cost) : 'Roll'
             }\n${
-              // Says what a click now does, since an attack bonus means the
-              // click resolves the attack rather than just dealing damage.
               a.attackBonus != null
-                ? `Click: roll ${offense} against each target's AC, then damage the hits`
+                ? `Click: roll ${offense}${dmg ? ` & ${dmg}` : ''} (with crit detection & quick apply)`
                 : routine
-                  ? `Click: write out ${formatRoutine(routine)}`
+                  ? `Click: roll ${formatRoutine(routine)} routine`
                   : dmg
-                    ? 'Click: roll damage on every selected target'
+                    ? `Click: roll ${dmg} damage`
                     : 'Click: log the action'
             }${a.desc ? `\n\n${a.desc}` : ''}`}
             onClick={() => onUse(a, cost)}
           >
             {showCosts && (
-              <>
-                <span className="text-accent" aria-hidden>
-                  {actionCostGlyph(cost)}
-                </span>{' '}
-              </>
+              <span className="text-accent" aria-hidden>
+                {actionCostGlyph(cost)}
+              </span>
             )}
-            <span className="font-sans text-[10px] font-semibold">{a.name}</span>
+            <span className="font-sans text-[11px] font-semibold text-text">
+              {a.name}
+            </span>
             {routine && (
               <span
-                className="ml-1 text-[9px] tabular-nums text-accent"
+                className="text-[10px] font-semibold tabular-nums text-accent"
                 aria-label={`Runs ${formatRoutine(routine)}`}
               >
                 ×{routineTotal(routine)}
               </span>
             )}
             {offense && (
-              <span className="ml-1 text-[9px] tabular-nums text-text">{offense}</span>
+              <span className="text-[10px] tabular-nums text-accent">
+                {offense}
+              </span>
             )}
             {time && (
-              <span className="ml-1 text-[9px] text-amber" aria-label={`Time: ${time}`}>
+              <span className="text-[10px] text-amber" aria-label={`Time: ${time}`}>
                 {time}
               </span>
             )}
             {req && (
-              <span className="ml-1 text-[9px] text-amber" aria-label="Has requirements">
+              <span className="text-[10px] text-amber" aria-label="Has requirements">
                 req
               </span>
             )}
             {dmg && (
-              <span className="ml-1 text-[9px] text-damage">{dmg}</span>
+              <span className="text-[10px] font-medium text-damage">{dmg}</span>
             )}
           </button>
         );

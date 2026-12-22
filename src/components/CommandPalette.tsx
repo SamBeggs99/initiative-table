@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Search, X } from 'lucide-react';
 import { getCreatureById, searchCreatures } from '../lib/bestiary';
 import { getSpellById, searchSpells } from '../lib/spells';
 import {
@@ -24,18 +25,60 @@ export function CommandPalette({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const dialog = useDialog({ onClose, active: open, initialFocusRef: inputRef });
+  const [prevOpen, setPrevOpen] = useState(open);
   const [text, setText] = useState('');
-  const [creatures, setCreatures] = useState<{ id: string; name: string }[]>([]);
-  const [spells, setSpells] = useState<{ id: string; name: string }[]>([]);
+  const [creaturesResult, setCreaturesResult] = useState<{
+    key: string;
+    items: { id: string; name: string }[];
+  }>({ key: '', items: [] });
+  const [spellsResult, setSpellsResult] = useState<{
+    key: string;
+    items: { id: string; name: string }[];
+  }>({ key: '', items: [] });
   const [status, setStatus] = useState<string | null>(null);
   const [previewBlock, setPreviewBlock] = useState<StatBlock | null>(null);
   const [previewSpell, setPreviewSpell] = useState<Spell | null>(null);
+
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setText('');
+      setStatus(null);
+      setPreviewBlock(null);
+      setPreviewSpell(null);
+    }
+  }
 
   const campaign = useStore(selectActiveCampaign);
   const combat = useStore(selectActiveCombat);
   const system = campaign?.system ?? 'dnd5e';
   const campaignId = campaign?.id;
   const form = getSystemAdapter(system).statBlockForm;
+
+  const baseCreatureQuery =
+    text.trim().match(/^\d+\s+(.+)$/)?.[1] ??
+    (text.trim().includes(' ') ? '' : text.trim());
+  const baseSpellQuery = /^spell(?:s)?\s+/i.test(text)
+    ? text.trim().replace(/^spell(?:s)?\s+/i, '').trim()
+    : '';
+
+  const creatureKey =
+    open && campaignId && baseCreatureQuery
+      ? `${campaignId}:${system}:${baseCreatureQuery}`
+      : '';
+  const spellKey =
+    open && campaignId && baseSpellQuery
+      ? `${campaignId}:${system}:${baseSpellQuery}`
+      : '';
+
+  const creatures = useMemo(
+    () => (creatureKey && creaturesResult.key === creatureKey ? creaturesResult.items : []),
+    [creatureKey, creaturesResult],
+  );
+  const spells = useMemo(
+    () => (spellKey && spellsResult.key === spellKey ? spellsResult.items : []),
+    [spellKey, spellsResult],
+  );
 
   const ctx: PaletteContext = useMemo(
     () => ({
@@ -56,36 +99,26 @@ export function CommandPalette({
 
   useEffect(() => {
     if (!open) return;
-    setText('');
-    setStatus(null);
-    setPreviewBlock(null);
-    setPreviewSpell(null);
     const t = window.setTimeout(() => inputRef.current?.focus(), 0);
     return () => window.clearTimeout(t);
   }, [open]);
 
   const creatureQuery =
-    intent.type === 'add-creatures'
-      ? intent.query
-      : (text.trim().match(/^\d+\s+(.+)$/)?.[1] ??
-        (text.trim().includes(' ') ? '' : text.trim()));
+    intent.type === 'add-creatures' ? intent.query : baseCreatureQuery;
   const spellQuery =
-    intent.type === 'open-spell'
-      ? intent.query
-      : /^spell(?:s)?\s+/i.test(text)
-        ? text.trim().replace(/^spell(?:s)?\s+/i, '').trim()
-        : '';
+    intent.type === 'open-spell' ? intent.query : baseSpellQuery;
+  const activeCreatureKey =
+    open && campaignId && creatureQuery
+      ? `${campaignId}:${system}:${creatureQuery}`
+      : '';
+  const activeSpellKey =
+    open && campaignId && spellQuery
+      ? `${campaignId}:${system}:${spellQuery}`
+      : '';
 
   // Async creature fuzzy for add / bare-name intents
   useEffect(() => {
-    if (!open || !campaignId) {
-      setCreatures((prev) => (prev.length === 0 ? prev : []));
-      return;
-    }
-    if (!creatureQuery) {
-      setCreatures((prev) => (prev.length === 0 ? prev : []));
-      return;
-    }
+    if (!open || !campaignId || !creatureQuery) return;
     let cancelled = false;
     const handle = window.setTimeout(async () => {
       const hits = await searchCreatures({
@@ -99,10 +132,12 @@ export function CommandPalette({
         id: h.creature.id,
         name: h.creature.name,
       }));
-      setCreatures((prev) =>
-        prev.length === next.length && prev.every((c, i) => c.id === next[i]?.id)
+      setCreaturesResult((prev) =>
+        prev.key === activeCreatureKey &&
+        prev.items.length === next.length &&
+        prev.items.every((c, i) => c.id === next[i]?.id)
           ? prev
-          : next,
+          : { key: activeCreatureKey, items: next },
       );
     }, 80);
 
@@ -110,13 +145,10 @@ export function CommandPalette({
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [open, campaignId, system, creatureQuery]);
+  }, [open, campaignId, system, creatureQuery, activeCreatureKey]);
 
   useEffect(() => {
-    if (!open || !campaignId || !spellQuery) {
-      setSpells((prev) => (prev.length === 0 ? prev : []));
-      return;
-    }
+    if (!open || !campaignId || !spellQuery) return;
     let cancelled = false;
     const handle = window.setTimeout(async () => {
       const hits = await searchSpells({
@@ -126,17 +158,19 @@ export function CommandPalette({
       });
       if (cancelled) return;
       const next = hits.slice(0, 8).map((h) => ({ id: h.spell.id, name: h.spell.name }));
-      setSpells((prev) =>
-        prev.length === next.length && prev.every((s, i) => s.id === next[i]?.id)
+      setSpellsResult((prev) =>
+        prev.key === activeSpellKey &&
+        prev.items.length === next.length &&
+        prev.items.every((s, i) => s.id === next[i]?.id)
           ? prev
-          : next,
+          : { key: activeSpellKey, items: next },
       );
     }, 80);
     return () => {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [open, campaignId, system, spellQuery]);
+  }, [open, campaignId, system, spellQuery, activeSpellKey]);
 
   const run = async () => {
     const store = useStore.getState();
@@ -180,7 +214,7 @@ export function CommandPalette({
 
   return (
     <div {...dialog}
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-black/70 backdrop-blur-sm p-4 pt-[12vh]"
+      className="modal-backdrop-in fixed inset-0 z-[60] flex items-start justify-center bg-black/70 backdrop-blur-sm p-4 pt-[12vh]"
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
@@ -188,8 +222,9 @@ export function CommandPalette({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="card w-full max-w-xl overflow-hidden shadow-2xl">
-        <div className="border-b border-border px-3 py-2.5">
+      <div className="card modal-panel-in w-full max-w-xl overflow-hidden shadow-2xl">
+        <div className="flex items-center gap-2.5 border-b border-border px-3.5 py-2.5">
+          <Search size={16} className="shrink-0 text-accent" aria-hidden />
           <input
             ref={inputRef}
             className="w-full bg-transparent text-base text-text outline-none placeholder:text-muted"
@@ -208,6 +243,19 @@ export function CommandPalette({
               }
             }}
           />
+          {text && (
+            <button
+              type="button"
+              className="shrink-0 rounded p-1 text-muted hover:bg-panel-2 hover:text-text"
+              aria-label="Clear command"
+              onClick={() => {
+                setText('');
+                inputRef.current?.focus();
+              }}
+            >
+              <X size={14} aria-hidden />
+            </button>
+          )}
         </div>
 
         <div className="border-b border-border bg-surface/50 px-3 py-2 text-sm">

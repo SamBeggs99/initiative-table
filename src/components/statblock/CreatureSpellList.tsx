@@ -13,43 +13,51 @@ import { formatModifier } from '../../lib/statblock-derived';
 import type { Spell, StatBlock } from '../../types';
 import { SpellPreview } from '../spells/SpellPreview';
 
+const EMPTY_SPELL_MAP = new Map<string, Spell>();
+
 export function CreatureSpellList({ block }: { block: StatBlock }) {
   const groups = groupSpellRefs(block.spellRefs, block.system);
   const casting = resolveSpellcasting(block);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [openSpell, setOpenSpell] = useState<Spell | null>(null);
-  const [catalog, setCatalog] = useState<Map<string, Spell>>(new Map());
-  const [catalogReady, setCatalogReady] = useState(false);
+  const [openSpellState, setOpenSpellState] = useState<{
+    id: string;
+    spell: Spell | null;
+  } | null>(null);
+  const [catalogState, setCatalogState] = useState<{
+    key: string;
+    map: Map<string, Spell>;
+  } | null>(null);
+
+  const refsKey = (block.spellRefs ?? []).map((r) => r.id).join(',');
+  const catalogReady = refsKey === '' || catalogState?.key === refsKey;
+  const catalog =
+    refsKey && catalogState?.key === refsKey ? catalogState.map : EMPTY_SPELL_MAP;
+  const openSpell =
+    openId && openSpellState?.id === openId ? openSpellState.spell : null;
 
   useEffect(() => {
     const ids = (block.spellRefs ?? []).map((r) => r.id);
-    if (ids.length === 0) {
-      setCatalog(new Map());
-      setCatalogReady(true);
-      return;
-    }
-    setCatalogReady(false);
+    if (ids.length === 0) return;
     let cancelled = false;
     void (async () => {
       const found = await getSpellsByIds(ids);
       if (cancelled) return;
-      setCatalog(new Map(found.map((s) => [s.id, s])));
-      setCatalogReady(true);
+      setCatalogState({
+        key: refsKey,
+        map: new Map(found.map((s) => [s.id, s])),
+      });
     })();
     return () => {
       cancelled = true;
     };
-  }, [block.spellRefs]);
+  }, [block.spellRefs, refsKey]);
 
   useEffect(() => {
-    if (!openId) {
-      setOpenSpell(null);
-      return;
-    }
+    if (!openId) return;
     let cancelled = false;
     void (async () => {
       const spell = await getSpellById(openId);
-      if (!cancelled) setOpenSpell(spell ?? null);
+      if (!cancelled) setOpenSpellState({ id: openId, spell: spell ?? null });
     })();
     return () => {
       cancelled = true;

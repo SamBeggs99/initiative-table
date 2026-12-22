@@ -5,8 +5,8 @@
     <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%favicon-180.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#121612" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#f7f3ea" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d1015" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)" />
     <meta
       name="description"
       content="A D&amp;D 5e and Pathfinder 2e combat manager and campaign multi-tool for DMs running games live at the table."
@@ -34,10 +34,8 @@
     <title>Dungeon Master MultiTool</title>
     <script>
       /*
-       * Paint in the right theme on the very first frame. The theme lives in
-       * the persisted store and used to be applied by a React effect after
-       * mount, so a night-theme DM got a full-brightness flash on every load —
-       * in a dim room, at a table, which is the whole point of the theme.
+       * Paint in the right theme on the very first frame. Defaults to Obsidian
+       * & Brass dark mode unless the user explicitly saved Day mode.
        */
       (function () {
         try {
@@ -45,9 +43,7 @@
           var saved = raw && JSON.parse(raw);
           var theme = saved && saved.state && saved.state.settings && saved.state.settings.theme;
           if (theme !== 'day' && theme !== 'night') {
-            theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
-              ? 'day'
-              : 'night';
+            theme = 'night';
           }
           document.documentElement.dataset.theme = theme;
         } catch (e) {

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { Clock, Hash, Minus, Plus, X } from 'lucide-react';
 import {
   blankClock,
   blankCounter,
@@ -7,7 +8,7 @@ import {
 import { selectActiveTrackers, useStore } from '../store';
 import type { Tracker } from '../types';
 
-const COLORS = ['#a78bfa', '#3d9cf0', '#3ecf8e', '#e85d5d', '#d4a017'] as const;
+const COLORS = ['#d4a453', '#60a5fa', '#34d399', '#f43f5e', '#a78bfa'] as const;
 
 function ClockSegments({
   tracker,
@@ -43,21 +44,21 @@ function TrackerRow({ tracker }: { tracker: Tracker }) {
   const removeTracker = useStore((s) => s.removeTracker);
 
   return (
-    <li className="card card-hover p-2.5 text-sm transition-colors">
+    <li className="rounded-lg border border-border/90 bg-panel-2/60 p-2.5 text-sm transition-colors hover:border-border">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="truncate font-semibold text-text">{tracker.name}</span>
-            <span
-              className={`badge-soft shrink-0 ${
-                tracker.kind === 'clock' ? 'badge-condition' : 'badge-accent'
-              }`}
-            >
-              {tracker.kind}
+            {tracker.kind === 'clock' ? (
+              <Clock size={12} className="shrink-0 text-accent" aria-hidden />
+            ) : (
+              <Hash size={12} className="shrink-0 text-muted" aria-hidden />
+            )}
+            <span className="truncate text-xs font-semibold text-text">
+              {tracker.name}
             </span>
           </div>
-          <div className="mt-0.5 font-mono-stats text-xs tabular-nums text-muted">
-            <span className="text-base font-bold text-text">{tracker.value}</span>
+          <div className="mt-0.5 font-mono-stats text-[11px] tabular-nums text-muted">
+            <span className="text-sm font-bold text-text">{tracker.value}</span>
             {tracker.max != null ? `/${tracker.max}` : ''}
             {` · ${tracker.scope}`}
             {tracker.autoTick
@@ -68,18 +69,20 @@ function TrackerRow({ tracker }: { tracker: Tracker }) {
         <div className="flex shrink-0 gap-1">
           <button
             type="button"
-            className="btn btn-sm font-mono-stats"
+            className="btn btn-sm px-1.5"
+            aria-label={`Decrease ${tracker.name}`}
             onClick={() =>
               updateTracker(tracker.id, {
                 value: Math.max(0, tracker.value - 1),
               })
             }
           >
-            −
+            <Minus size={11} aria-hidden />
           </button>
           <button
             type="button"
-            className="btn btn-sm font-mono-stats"
+            className="btn btn-sm px-1.5"
+            aria-label={`Increase ${tracker.name}`}
             onClick={() =>
               updateTracker(tracker.id, {
                 value:
@@ -89,15 +92,15 @@ function TrackerRow({ tracker }: { tracker: Tracker }) {
               })
             }
           >
-            +
+            <Plus size={11} aria-hidden />
           </button>
           <button
             type="button"
-            className="btn btn-sm btn-ghost hover:text-damage"
+            className="btn btn-sm btn-ghost px-1.5 hover:text-damage"
             onClick={() => removeTracker(tracker.id)}
             aria-label={`Remove ${tracker.name}`}
           >
-            ×
+            <X size={12} aria-hidden />
           </button>
         </div>
       </div>
@@ -252,14 +255,24 @@ export function TrackersPanel({ trailing }: { trailing?: ReactNode } = {}) {
 
   return (
     <section className="shrink-0 border-b border-border p-3">
-      <div className="mb-1 flex items-center justify-between gap-2">
+      <div className="mb-2 flex items-center justify-between gap-1.5">
         <h2 className="section-title mr-auto">Trackers</h2>
         <button
           type="button"
           className="btn btn-sm btn-ghost"
           onClick={() => setCreating((v) => !v)}
         >
-          {creating ? 'Close' : '+ Add'}
+          {creating ? (
+            <>
+              <X size={12} aria-hidden />
+              <span>Close</span>
+            </>
+          ) : (
+            <>
+              <Plus size={12} aria-hidden />
+              <span>Add</span>
+            </>
+          )}
         </button>
         {trailing}
       </div>

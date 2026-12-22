@@ -1,3 +1,5 @@
+import { sanitizePortraitDataUrl } from './portrait';
+import { safeJsonParse } from './safe-json';
 import type {
   Campaign,
   CombatState,
@@ -5,6 +7,7 @@ import type {
   NpcRecord,
   PartyMember,
   SavedEncounter,
+  StatBlock,
   System,
   Tracker,
   Vendor,
@@ -40,13 +43,12 @@ export function exportCampaignPayload(
 }
 
 export function parseCampaignImport(raw: string): CampaignImportResult {
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    return { ok: false, error: 'Invalid JSON' };
+  const parsed = safeJsonParse(raw);
+  if (!parsed.ok) {
+    return { ok: false, error: parsed.error };
   }
-  if (!data || typeof data !== 'object') {
+  const data = parsed.value;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
     return { ok: false, error: 'Expected an object' };
   }
   const obj = data as Record<string, unknown>;
@@ -115,6 +117,16 @@ function listOf<T>(value: unknown): T[] {
     : [];
 }
 
+function sanitizeStatBlockPortrait(
+  block: StatBlock | undefined,
+): StatBlock | undefined {
+  if (!block || typeof block !== 'object') return undefined;
+  return {
+    ...block,
+    portraitDataUrl: sanitizePortraitDataUrl(block.portraitDataUrl),
+  };
+}
+
 /**
  * Re-key an imported campaign so it cannot collide with existing records.
  * Combatants and NPC relationships travel through the same old→new maps —
@@ -132,7 +144,12 @@ function campaignAsImport(
   const party = listOf<PartyMember>(c.party).map((p) => {
     const id = crypto.randomUUID();
     partyIds.set(p.id, id);
-    return { ...p, id, campaignId };
+    return {
+      ...p,
+      id,
+      campaignId,
+      portraitDataUrl: sanitizePortraitDataUrl(p.portraitDataUrl),
+    };
   });
 
   const npcs = listOf<NpcRecord>(c.npcs).map((n) => {
@@ -141,6 +158,8 @@ function campaignAsImport(
     return {
       ...n,
       id,
+      portraitDataUrl: sanitizePortraitDataUrl(n.portraitDataUrl),
+      statBlock: sanitizeStatBlockPortrait(n.statBlock),
       relationships: listOf<{ partyMemberId: string; note: string }>(
         n.relationships,
       )
@@ -211,6 +230,7 @@ function campaignAsImport(
             combat.combatants,
           ).map((cb) => ({
             ...cb,
+            statBlock: sanitizeStatBlockPortrait(cb.statBlock),
             // An unresolvable link is dropped rather than kept — a dangling id
             // would write HP back onto whoever later takes that uuid.
             sourcePartyMemberId: cb.sourcePartyMemberId

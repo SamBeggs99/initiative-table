@@ -1,5 +1,6 @@
 import { bestiaryDb } from './bestiary/db';
 import { notifyCloudDirty } from './cloud/dirty';
+import { bankPortraitUrl } from './portrait-bank';
 
 /**
  * Portrait bytes live here — a Dexie blob table keyed by content hash — and the
@@ -60,12 +61,16 @@ const urlCache = new Map<string, string>();
 const pending = new Map<string, Promise<string | undefined>>();
 
 export function cachedPortraitUrl(id: string): string | undefined {
+  const bank = bankPortraitUrl(id);
+  if (bank) return bank;
   return urlCache.get(id);
 }
 
 export async function resolvePortraitUrl(
   id: string,
 ): Promise<string | undefined> {
+  const bank = bankPortraitUrl(id);
+  if (bank) return bank;
   const cached = urlCache.get(id);
   if (cached) return cached;
 

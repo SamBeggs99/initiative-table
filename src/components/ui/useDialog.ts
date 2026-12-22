@@ -50,7 +50,9 @@ export function useDialog({
   const ref = useRef<HTMLDivElement>(null);
   const stackId = useRef(Symbol('dialog'));
   const escapeRef = useRef(onEscape ?? onClose);
-  escapeRef.current = onEscape ?? onClose;
+  useEffect(() => {
+    escapeRef.current = onEscape ?? onClose;
+  }, [onEscape, onClose]);
 
   useEffect(() => {
     if (!active) return;

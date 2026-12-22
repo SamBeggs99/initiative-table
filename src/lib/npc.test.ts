@@ -185,3 +185,39 @@ describe('statNpc', () => {
     expect(statNpc(statted, stubBlock('Goblin'))).toBe(statted);
   });
 });
+
+describe('importNpcJson security hardening', () => {
+  it('drops SVG and external portraitDataUrl values on imported NPCs and stat blocks', () => {
+    const res = importNpcJson(
+      JSON.stringify({
+        kind: 'statted',
+        name: 'Suspicious Cultist',
+        portraitDataUrl: 'https://evil.example/track.png',
+        statBlock: {
+          ...stubBlock('Suspicious Cultist'),
+          portraitDataUrl: 'data:image/svg+xml;base64,PHN2Zy8+',
+        },
+        tags: [],
+      }),
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.npc.portraitDataUrl).toBeUndefined();
+    expect(res.npc.statBlock?.portraitDataUrl).toBeUndefined();
+  });
+
+  it('keeps valid raster portraitDataUrl on imported NPCs', () => {
+    const validPng = 'data:image/png;base64,iVBORw0KGgo=';
+    const res = importNpcJson(
+      JSON.stringify({
+        kind: 'character',
+        name: 'Maren',
+        portraitDataUrl: validPng,
+        tags: ['ally'],
+      }),
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.npc.portraitDataUrl).toBe(validPng);
+  });
+});

@@ -57,7 +57,10 @@ function serviceWorker(): Plugin {
       }
 
       const manifest = [...new Set([...PRECACHE_EXTRA, ...shell])]
-      const template = readFileSync('scripts/sw-template.js', 'utf8')
+      const template = readFileSync(
+        new URL('./scripts/sw-template.js', import.meta.url),
+        'utf8',
+      )
       // The worker's own code is part of the version, so a change to its
       // caching rules retires the caches the old rules filled.
       const version = createHash('sha1')

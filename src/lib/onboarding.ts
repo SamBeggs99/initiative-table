@@ -4,10 +4,13 @@ import {
   blankEncounter,
 } from './encounter-library';
 import { blankPartyMember } from './party';
+import { newId } from './uuid';
 import type { PartyMember, SavedEncounter, System } from '../types';
 
 /** Quick-add party row used by the first-campaign wizard. */
 export interface WizardPartyDraft {
+  /** Stable React key for the wizard row; removing a row must not shift focus. */
+  rowId?: string;
   name: string;
   playerName: string;
   class: string;
@@ -102,6 +105,7 @@ export function samplePartyForSystem(system: System): WizardPartyDraft[] {
 
 export function emptyPartyDraft(): WizardPartyDraft {
   return {
+    rowId: newId(),
     name: '',
     playerName: '',
     class: '',

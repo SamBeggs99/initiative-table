@@ -20,6 +20,7 @@ import { getSystemAdapter } from '../systems';
 import type { System } from '../types';
 import { NumberField } from './ui/NumberField';
 import { useDialog } from './ui/useDialog';
+import { newId } from '../lib/uuid';
 
 type Step = 'welcome' | 'party' | 'sample' | 'done';
 
@@ -27,6 +28,18 @@ const STEPS: Step[] = ['welcome', 'party', 'sample', 'done'];
 
 function stepIndex(step: Step): number {
   return STEPS.indexOf(step);
+}
+
+/** Most heroes the wizard seats; more can be added from the roster later. */
+const WIZARD_MAX_PARTY = 6;
+
+/** The sample party as editable wizard rows: no player names, each with a stable key. */
+function sampleDraftsFor(system: System): WizardPartyDraft[] {
+  return samplePartyForSystem(system).map((d) => ({
+    ...d,
+    playerName: '',
+    rowId: newId(),
+  }));
 }
 
 export function FirstCampaignWizard({
@@ -60,7 +73,7 @@ export function FirstCampaignWizard({
   const [name, setName] = useState('My campaign');
   const [system, setSystem] = useState<System>('dnd5e');
   const [drafts, setDrafts] = useState<WizardPartyDraft[]>(() =>
-    samplePartyForSystem('dnd5e').map((d) => ({ ...d, playerName: '' })),
+    sampleDraftsFor('dnd5e'),
   );
   const [importPaste, setImportPaste] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
@@ -115,7 +128,7 @@ export function FirstCampaignWizard({
 
   const onSystemChange = (next: System) => {
     setSystem(next);
-    setDrafts(samplePartyForSystem(next).map((d) => ({ ...d, playerName: '' })));
+    setDrafts(sampleDraftsFor(next));
     setImportPaste('');
     setImportError(null);
     if (campaignId) {
@@ -133,7 +146,7 @@ export function FirstCampaignWizard({
   };
 
   const addBlankRow = () => {
-    if (drafts.length >= 6) return;
+    if (drafts.length >= WIZARD_MAX_PARTY) return;
     setDrafts((list) => [...list, emptyPartyDraft()]);
   };
 
@@ -295,7 +308,7 @@ export function FirstCampaignWizard({
               <ul className="max-h-64 space-y-2 overflow-auto">
                 {drafts.map((d, i) => (
                   <li
-                    key={i}
+                    key={d.rowId ?? i}
                     className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1.5 rounded-lg border border-border bg-panel-2/60 p-2"
                   >
                     <input
@@ -389,7 +402,7 @@ export function FirstCampaignWizard({
                 <button
                   type="button"
                   className="btn btn-sm"
-                  disabled={drafts.length >= 6}
+                  disabled={drafts.length >= WIZARD_MAX_PARTY}
                   onClick={addBlankRow}
                 >
                   + Row
@@ -398,12 +411,7 @@ export function FirstCampaignWizard({
                   type="button"
                   className="btn btn-sm btn-ghost"
                   onClick={() =>
-                    setDrafts(
-                      samplePartyForSystem(system).map((d) => ({
-                        ...d,
-                        playerName: '',
-                      })),
-                    )
+                    setDrafts(sampleDraftsFor(system))
                   }
                 >
                   Reset sample party

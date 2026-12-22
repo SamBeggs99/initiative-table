@@ -72,7 +72,8 @@ export async function commitSyncedSpells(
         .toArray();
 
       for (const old of existingSynced) {
-        if (!stagedById.has(old.id)) {
+        // Count only newly retired rows; ones retired by an earlier sync stay as they are.
+        if (!old.retired && !stagedById.has(old.id)) {
           await spellDb.spells.put({ ...old, retired: true });
           retired += 1;
         }

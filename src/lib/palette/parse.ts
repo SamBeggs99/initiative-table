@@ -1,5 +1,10 @@
 import { fuzzyPick, fuzzyScore } from './fuzzy';
+import { CLOCK_SEGMENT_OPTIONS } from '../trackers';
 import type { Combatant, NpcRecord, PartyMember, Tracker } from '../../types';
+
+function isClockSegmentCount(n: number): boolean {
+  return (CLOCK_SEGMENT_OPTIONS as readonly number[]).includes(n);
+}
 
 export interface PaletteNamed {
   id: string;
@@ -306,6 +311,14 @@ export function parsePaletteInput(raw: string, ctx: PaletteContext): PaletteInte
     if (m) {
       const segments = Number(m[2]);
       const name = m[1]!.trim();
+      if (!isClockSegmentCount(segments)) {
+        return {
+          type: 'unknown',
+          preview: `A clock has ${CLOCK_SEGMENT_OPTIONS.join(', ')} segments — try “clock ${name} 6”`,
+          runnable: false,
+          suggestions: [],
+        };
+      }
       return {
         type: 'clock',
         name,

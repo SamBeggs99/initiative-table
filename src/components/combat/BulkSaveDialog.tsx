@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   damageAfterSave,
+  flatTraitAmount,
   resistanceTier,
   rollAbilitySave,
 } from '../../lib/combat';
@@ -10,13 +11,15 @@ import type { Ability, Combatant } from '../../types';
 import { NumberField } from '../ui/NumberField';
 import { useDialog } from '../ui/useDialog';
 
-interface SaveRow {
-  combatantId: string;
-  name: string;
+/**
+ * One combatant's die roll. Only the dice are frozen here: whether it beat the
+ * DC and how the damage type lands are derived from the current inputs, so
+ * fixing a wrong DC or type after rolling updates the preview.
+ */
+interface SaveRoll {
+  combatant: Combatant;
   roll: number;
   total: number;
-  success: boolean;
-  tier: ReturnType<typeof resistanceTier>;
 }
 
 const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -60,36 +63,40 @@ export function BulkSaveDialog({
   const [damage, setDamage] = useState(0);
   const [damageType, setDamageType] = useState('');
   const [halfOnSuccess, setHalfOnSuccess] = useState(true);
-  const [rows, setRows] = useState<SaveRow[] | null>(null);
+  const [rows, setRows] = useState<SaveRoll[] | null>(null);
+  const usesFlatTraits = campaign?.system === 'pf2e';
 
   const rollAll = () => {
     setRows(
-      combatants.map((c) => {
-        const { roll, total } = rollAbilitySave(c, ability);
-        return {
-          combatantId: c.id,
-          name: c.name,
-          roll,
-          total,
-          success: total >= dc,
-          tier: resistanceTier(c, damageType),
-        };
-      }),
+      combatants.map((c) => ({ combatant: c, ...rollAbilitySave(c, ability) })),
     );
   };
 
   const preview = useMemo(() => {
     if (!rows) return [];
-    return rows.map((r) => ({
-      ...r,
-      applied: damageAfterSave({
-        baseDamage: damage,
-        saved: r.success,
-        halfOnSuccess,
-        tier: r.tier,
-      }),
-    }));
-  }, [rows, damage, halfOnSuccess]);
+    return rows.map(({ combatant, roll, total }) => {
+      const success = total >= dc;
+      const tier = resistanceTier(combatant, damageType);
+      const flatAmount = usesFlatTraits
+        ? flatTraitAmount(combatant, damageType, tier)
+        : null;
+      return {
+        combatantId: combatant.id,
+        name: combatant.name,
+        roll,
+        total,
+        success,
+        tier,
+        applied: damageAfterSave({
+          baseDamage: damage,
+          saved: success,
+          halfOnSuccess,
+          tier,
+          flatAmount,
+        }),
+      };
+    });
+  }, [rows, dc, damageType, damage, halfOnSuccess, usesFlatTraits]);
 
   return (
     <div {...dialog}

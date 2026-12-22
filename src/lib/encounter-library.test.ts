@@ -105,6 +105,9 @@ describe('session log + campaign IO', () => {
     expect(md).toContain('# Session log');
     expect(md).toContain('Goblin dies');
     expect(md).toContain('Clock ritual');
+    // Blank lines survive, so the rule stands alone instead of gluing onto the
+    // first entry or turning the line above it into a heading.
+    expect(md).toMatch(/\n\n---\n\n- \*\*/);
   });
 
   it('round-trips campaign export JSON', () => {

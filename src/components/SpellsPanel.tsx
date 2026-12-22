@@ -18,6 +18,13 @@ import { SpellPreview } from './spells/SpellPreview';
 import { spellLevelLabel } from '../lib/spells';
 import { Modal } from './ui/Modal';
 
+/** Wait this long after the last keystroke before searching. */
+const SEARCH_DEBOUNCE_MS = 120;
+/** Most spells listed at once; the search box narrows the rest. */
+const RESULT_LIMIT = 60;
+const DND5E_MAX_SPELL_LEVEL = 9;
+const PF2E_MAX_SPELL_RANK = 10;
+
 function formatSyncedAt(ts?: number): string {
   if (!ts) return 'never';
   return new Date(ts).toLocaleDateString(undefined, {
@@ -49,7 +56,21 @@ export function SpellsPanel() {
   const autoSyncRef = useRef(false);
 
   const adapter = campaign ? getSystemAdapter(campaign.system) : null;
-  const maxLevel = campaign?.system === 'pf2e' ? 10 : 9;
+  const campaignId = campaign?.id;
+  const system = campaign?.system;
+  const maxLevel = system === 'pf2e' ? PF2E_MAX_SPELL_RANK : DND5E_MAX_SPELL_LEVEL;
+
+  /*
+   * The seed effect runs per campaign, not per keystroke; it reads the filters
+   * through refs so its first search matches what the boxes say when it lands.
+   */
+  const queryRef = useRef(query);
+  queryRef.current = query;
+  const levelRef = useRef(level);
+  levelRef.current = level;
+  /** The system on screen now, so a sync that outlives a campaign switch can tell. */
+  const systemRef = useRef(system);
+  systemRef.current = system;
 
   const refreshStats = async () => {
     if (!campaign) return;
@@ -62,19 +83,19 @@ export function SpellsPanel() {
     (async () => {
       try {
         await ensureSpellsSeeded();
-        if (!campaign || cancelled) return;
+        if (!campaignId || !system || cancelled) return;
         const [nextStats, found] = await Promise.all([
-          getSpellStats(campaign.system),
+          getSpellStats(system),
           searchSpells({
-            system: campaign.system,
-            campaignId: campaign.id,
-            query,
-            level: level === 'all' ? undefined : level,
+            system,
+            campaignId,
+            query: queryRef.current,
+            level: levelRef.current === 'all' ? undefined : levelRef.current,
           }),
         ]);
         if (!cancelled) {
           setStats(nextStats);
-          setResults(found.slice(0, 60));
+          setResults(found.slice(0, RESULT_LIMIT));
           setSelectedId((id) => id ?? found[0]?.spell.id ?? null);
           setReady(true);
         }
@@ -88,31 +109,31 @@ export function SpellsPanel() {
     return () => {
       cancelled = true;
     };
-  }, [campaign?.id, campaign?.system, refreshKey]);
+  }, [campaignId, system, refreshKey]);
 
   useEffect(() => {
-    if (!campaign || !ready) {
-      if (!campaign) setResults([]);
+    if (!campaignId || !system || !ready) {
+      if (!campaignId) setResults([]);
       return;
     }
     let cancelled = false;
     const handle = window.setTimeout(async () => {
       const found = await searchSpells({
-        system: campaign.system,
-        campaignId: campaign.id,
+        system,
+        campaignId,
         query,
         level: level === 'all' ? undefined : level,
       });
       if (!cancelled) {
-        setResults(found.slice(0, 60));
+        setResults(found.slice(0, RESULT_LIMIT));
         if (found[0]) setSelectedId((id) => id ?? found[0]!.spell.id);
       }
-    }, 120);
+    }, SEARCH_DEBOUNCE_MS);
     return () => {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [campaign?.id, campaign?.system, query, level, ready]);
+  }, [campaignId, system, query, level, ready]);
 
   const selected = useMemo(
     () => results.find((r) => r.spell.id === selectedId) ?? results[0],
@@ -121,6 +142,7 @@ export function SpellsPanel() {
 
   const runSync = async () => {
     if (!adapter?.spells.syncEnabled || !adapter.spells.sync) return;
+    const syncedSystem = system;
     setBusy(true);
     setSyncMsg('Fetching catalog…');
     try {
@@ -131,6 +153,8 @@ export function SpellsPanel() {
         `Spells synced: ${result.count} (${result.retired} retired)`,
         'system',
       );
+      // A campaign switch mid-sync must not be handed this system's stats.
+      if (systemRef.current !== syncedSystem) return;
       await refreshStats();
       setRefreshKey((k) => k + 1);
     } catch (err) {
@@ -144,11 +168,15 @@ export function SpellsPanel() {
     }
   };
 
+  // The auto-sync effect calls the latest runSync without re-running on it.
+  const runSyncRef = useRef(runSync);
+  runSyncRef.current = runSync;
+
   useEffect(() => {
     if (!ready || !adapter?.spells.syncEnabled) return;
     if (stats?.lastSyncedAt || autoSyncRef.current) return;
     autoSyncRef.current = true;
-    void runSync();
+    void runSyncRef.current();
   }, [ready, adapter, stats?.lastSyncedAt]);
 
   if (!campaign || !adapter) {

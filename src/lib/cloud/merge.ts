@@ -45,7 +45,7 @@ export function decideSync(input: SyncDecisionInput): SyncDecision {
   // Nothing on this device worth protecting — take the cloud copy.
   if (localEmpty) return { kind: 'pull' };
 
-  const remoteMoved = remoteUpdatedAt !== lastSyncedAt;
+  const remoteMoved = !sameInstant(remoteUpdatedAt, lastSyncedAt);
 
   if (localDirtySince == null) {
     // In step locally; follow the cloud if another device advanced it.
@@ -58,4 +58,18 @@ export function decideSync(input: SyncDecisionInput): SyncDecision {
   if (!remoteMoved && lastSyncedAt != null) return { kind: 'push' };
 
   return { kind: 'conflict' };
+}
+
+/**
+ * Compare two stamps as moments, not strings. The baseline is written by this
+ * device as `…123Z`, while Postgres reads the same `timestamptz` back as
+ * `…123+00:00`: equal instants that a string compare calls different, which
+ * made every sign-in after a push look like another device had written.
+ */
+export function sameInstant(a: string | null, b: string | null): boolean {
+  if (a == null || b == null) return a === b;
+  const ta = Date.parse(a);
+  const tb = Date.parse(b);
+  if (Number.isNaN(ta) || Number.isNaN(tb)) return a === b;
+  return ta === tb;
 }

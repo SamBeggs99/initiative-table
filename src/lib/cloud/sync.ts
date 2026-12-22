@@ -59,7 +59,7 @@ let homebrewCache: {
  */
 let portraitCache: UserBlobPayload['portraits'] | null = null;
 
-function invalidateHomebrewCache(): void {
+function invalidatePayloadCaches(): void {
   homebrewCache = null;
   portraitCache = null;
 }
@@ -123,7 +123,16 @@ export function flushCloudNow(opts?: {
     clearTimeout(timer);
     timer = null;
   }
-  if (!hydrated) return Promise.resolve();
+  if (!hydrated) {
+    // Nothing was pushed. A caller that must know (sign-out) has to hear that,
+    // not a resolved promise it would read as "saved".
+    return opts?.awaitCompletion
+      ? Promise.reject(new Error('Cloud sync has not started on this device'))
+      : Promise.resolve();
+  }
+  // A push that must be certain (sign-out) is built fresh: the homebrew and
+  // portrait caches can miss a change that never sent a dirty notice.
+  if (opts?.awaitCompletion) invalidatePayloadCaches();
   const run = pushCloudNow({ rethrow: opts?.awaitCompletion });
   if (!opts?.awaitCompletion) {
     void run.catch(() => {});
@@ -136,25 +145,35 @@ export async function pushCloudNow(opts?: {
   /** Surface the failure instead of only logging it (used by sign-out). */
   rethrow?: boolean;
 }): Promise<void> {
-  if (!hydrated) return;
+  const rethrow = opts?.rethrow === true;
+  const nothingPushed = (why: string) => {
+    if (rethrow) throw new Error(why);
+  };
+  if (!hydrated) return nothingPushed('Cloud sync has not started on this device');
   if (pushing) {
     dirtyDuringPush = true;
-    // A caller that needs certainty must wait for the in-flight push, not
-    // return as though its own work had been saved.
-    if (opts?.rethrow && inflightPush) await inflightPush;
-    return;
+    if (!rethrow) return;
+    /*
+     * A caller that needs certainty cannot borrow the in-flight push: it may
+     * fail quietly (it was not asked to rethrow), and it was built before the
+     * edits that arrived while it ran. Wait it out, then push for ourselves.
+     */
+    await inflightPush?.catch(() => {});
+    return pushCloudNow(opts);
   }
   const client = getSupabase();
-  if (!client) return;
-  const {
-    data: { session },
-  } = await client.auth.getSession();
-  if (!session) return;
+  if (!client) return nothingPushed('Cloud is not configured');
 
+  // Claim the slot before the first await, so a timer push and a tab-hidden
+  // flush arriving together cannot both get past the `pushing` check.
   pushing = true;
-  const seq = currentEditSeq();
   const run = (async () => {
     try {
+      const {
+        data: { session },
+      } = await client.auth.getSession();
+      if (!session) return nothingPushed('Not signed in');
+      const seq = currentEditSeq();
       setCloudStatus('saving');
       const payload = await buildPayload();
       const updatedAt = await upsertUserBlob(session.user.id, payload);
@@ -207,7 +226,7 @@ async function pullRemote(row: UserBlobRow): Promise<void> {
   // Portraits before anything renders, so a pulled sheet shows its face rather
   // than an empty frame that fills in a moment later.
   await withTimeout(applyPortraitPayload(row.portraits), 'portraits', 20_000);
-  invalidateHomebrewCache();
+  invalidatePayloadCaches();
 }
 
 async function pushLocal(userId: string): Promise<void> {
@@ -351,7 +370,7 @@ function listen(): void {
     if (persistChanged(state, prev)) scheduleCloudPush();
   });
   unsubDirty = onCloudDirty(() => {
-    invalidateHomebrewCache();
+    invalidatePayloadCaches();
     scheduleCloudPush();
   });
 
@@ -372,7 +391,7 @@ function clearListeners(): void {
   pushing = false;
   dirtyDuringPush = false;
   inflightPush = null;
-  invalidateHomebrewCache();
+  invalidatePayloadCaches();
   if (timer != null) {
     clearTimeout(timer);
     timer = null;

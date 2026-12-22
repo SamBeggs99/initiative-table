@@ -1,6 +1,7 @@
 import { bestiaryDb } from './bestiary/db';
 import { spellDb } from './spells/db';
 import { portraitSyncAvailable } from './cloud/blobs';
+import { portraitsLeftOutOfLastPayload } from './cloud/portraits';
 
 /**
  * Remove the account's data from this device's Dexie stores, leaving the SRD
@@ -41,6 +42,13 @@ export async function clearUserOwnedTables(): Promise<void> {
       'Keeping portraits on this device: they are not syncing, so this is ' +
         'the only copy. Run the portraits column migration in ' +
         'supabase/schema.sql to let them follow the account.',
+    );
+    return;
+  }
+  if (portraitsLeftOutOfLastPayload() > 0) {
+    console.warn(
+      'Keeping portraits on this device: some were too large to fit in the ' +
+        'cloud save, so this is their only copy.',
     );
     return;
   }

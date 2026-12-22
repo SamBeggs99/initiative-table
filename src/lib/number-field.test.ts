@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stripLeadingZeros } from '../components/ui/NumberField';
+import { stripLeadingZeros } from './number-field';
 
 /**
  * The leading-zero rule, imported from the component rather than mirrored here.

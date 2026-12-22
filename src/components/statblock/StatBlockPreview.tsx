@@ -18,6 +18,7 @@ import {
 } from '../../lib/pf2e-actions';
 import type { StatBlockFormModel } from '../../systems';
 import type { Ability, Entry, StatBlock } from '../../types';
+import { creatureCatalogLine } from '../../lib/creature-format';
 import { canonicalSkillName } from '../../lib/statblock-skills';
 import { formatRoutine, multiattackRoutine } from '../../lib/multiattack';
 import { AbilityBonusNudge } from './AbilityBonusNudge';
@@ -146,18 +147,6 @@ function EntryBlock({
       </ul>
     </div>
   );
-}
-
-/** Level/CR and source (with page when present) for the creature sheet header. */
-export function creatureCatalogLine(
-  block: StatBlock,
-  showPf2eBlock: boolean,
-): string {
-  const rank = showPf2eBlock
-    ? `Level ${block.pf2e?.level ?? block.cr}`
-    : `CR ${block.cr}`;
-  const source = block.source.trim();
-  return source ? `${rank} · ${source}` : rank;
 }
 
 export function StatBlockPreview({

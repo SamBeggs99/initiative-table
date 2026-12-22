@@ -604,7 +604,8 @@ function CombatantRowView({
               </div>
             )}
 
-          {downedPc && !sharedScreen && (
+          {/* Death-save pips are 5e's; a PF2e character tracks Dying and Wounded. */}
+          {downedPc && !sharedScreen && !form.showPf2eBlock && (
             <div
               className="mt-1.5 flex flex-wrap items-center gap-2"
               onClick={(e) => e.stopPropagation()}

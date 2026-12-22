@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideSync, type SyncDecisionInput } from './merge';
+import { decideSync, sameInstant, type SyncDecisionInput } from './merge';
 
 const base: SyncDecisionInput = {
   localDirtySince: null,
@@ -77,5 +77,26 @@ describe('decideSync', () => {
         expect(decision.kind).not.toBe('pull');
       }
     }
+  });
+});
+
+describe('sameInstant', () => {
+  it('treats Z and +00:00 spellings of one moment as equal', () => {
+    expect(sameInstant('2026-01-01T10:00:00.123Z', '2026-01-01T10:00:00.123+00:00')).toBe(true);
+  });
+
+  it('does not pull just because Postgres spelled our own stamp differently', () => {
+    expect(
+      decide({
+        lastSyncedAt: '2026-01-01T10:00:00.000Z',
+        remoteUpdatedAt: '2026-01-01T10:00:00+00:00',
+      }),
+    ).toBe('noop');
+  });
+
+  it('still tells different moments and nulls apart', () => {
+    expect(sameInstant('2026-01-01T10:00:00Z', '2026-01-01T10:00:01Z')).toBe(false);
+    expect(sameInstant(null, '2026-01-01T10:00:00Z')).toBe(false);
+    expect(sameInstant(null, null)).toBe(true);
   });
 });

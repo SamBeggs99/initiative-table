@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { lazyRetry } from '../lib/lazy-retry';
 /** The panel renders this many rows; passing it down lets the search stop early. */
+/** Wait this long after the last keystroke before searching. */
+const SEARCH_DEBOUNCE_MS = 120;
 const RESULT_LIMIT = 40;
 
 const CreatureEditor = lazyRetry(() =>
@@ -28,10 +30,8 @@ import { useStore } from '../store';
 import type { NpcRecord, StatBlock } from '../types';
 import type { EditorMode } from './statblock/CreatureEditor';
 import { LazyOverlay } from './ui/LazyOverlay';
-import {
-  StatBlockPreview,
-  creatureCatalogLine,
-} from './statblock/StatBlockPreview';
+import { StatBlockPreview } from './statblock/StatBlockPreview';
+import { creatureCatalogLine } from '../lib/creature-format';
 import { NpcQuickEditor } from './NpcPanel';
 import { PortraitField, PortraitThumb } from './ui/Portrait';
 import { Modal } from './ui/Modal';
@@ -78,18 +78,36 @@ export function BestiaryPanel() {
   const autoSyncRef = useRef(false);
 
   const adapter = campaign ? getSystemAdapter(campaign.system) : null;
+  const campaignId = campaign?.id;
+  const system = campaign?.system;
+
+  /*
+   * Effects below read these through refs on purpose. The seed effect runs per
+   * campaign, not per keystroke, but when it finishes it must search for what
+   * the box says now, not what it said when seeding began.
+   */
+  const queryRef = useRef(query);
+  queryRef.current = query;
+  /** The system on screen now, so a sync that outlives a campaign switch can tell. */
+  const systemRef = useRef(system);
+  systemRef.current = system;
 
   const refreshStats = async () => {
     if (!campaign) return;
     setStats(await getBestiaryStats(campaign.system));
   };
 
+  /**
+   * Re-run the search after the catalog changed. Called at the end of a sync,
+   * which can take minutes, so it reads the box as it is now, not as it was
+   * when the sync started.
+   */
   const refreshSearch = async () => {
     if (!campaign) return;
     const found = await searchCreatures({
       system: campaign.system,
       campaignId: campaign.id,
-      query,
+      query: queryRef.current,
       limit: RESULT_LIMIT,
     });
     setResults(found);
@@ -100,17 +118,19 @@ export function BestiaryPanel() {
     setBestiaryReady(false);
     (async () => {
       try {
-        if (!campaign || cancelled) return;
+        if (!campaignId || !system || cancelled) return;
+        const searchNow = () =>
+          searchCreatures({
+            system,
+            campaignId,
+            query: queryRef.current,
+            limit: RESULT_LIMIT,
+          });
         // Do not wait on 5e SRD seeding before showing PF2e (or already-synced 5e).
         const seed = ensureBundledSeeded();
         const [nextStats, found] = await Promise.all([
-          getBestiaryStats(campaign.system),
-          searchCreatures({
-            system: campaign.system,
-            campaignId: campaign.id,
-            query,
-            limit: RESULT_LIMIT,
-          }),
+          getBestiaryStats(system),
+          searchNow(),
         ]);
         if (!cancelled) {
           setStats(nextStats);
@@ -119,15 +139,10 @@ export function BestiaryPanel() {
           setBestiaryReady(true);
         }
         await seed;
-        if (cancelled || campaign.system !== 'dnd5e') return;
+        if (cancelled || system !== 'dnd5e') return;
         const [seededStats, seededFound] = await Promise.all([
-          getBestiaryStats(campaign.system),
-          searchCreatures({
-            system: campaign.system,
-            campaignId: campaign.id,
-            query,
-            limit: RESULT_LIMIT,
-          }),
+          getBestiaryStats(system),
+          searchNow(),
         ]);
         if (!cancelled) {
           setStats(seededStats);
@@ -143,10 +158,10 @@ export function BestiaryPanel() {
     return () => {
       cancelled = true;
     };
-  }, [campaign?.id, campaign?.system, refreshKey]);
+  }, [campaignId, system, refreshKey]);
 
   useEffect(() => {
-    if (!campaign) {
+    if (!campaignId || !system) {
       setResults([]);
       return;
     }
@@ -154,8 +169,8 @@ export function BestiaryPanel() {
     let cancelled = false;
     const handle = window.setTimeout(async () => {
       const found = await searchCreatures({
-        system: campaign.system,
-        campaignId: campaign.id,
+        system,
+        campaignId,
         query,
         limit: RESULT_LIMIT,
       });
@@ -163,12 +178,12 @@ export function BestiaryPanel() {
         setResults(found);
         if (found[0]) setSelectedId((id) => id ?? found[0]!.creature.id);
       }
-    }, 120);
+    }, SEARCH_DEBOUNCE_MS);
     return () => {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [campaign?.id, campaign?.system, query, bestiaryReady]);
+  }, [campaignId, system, query, bestiaryReady]);
 
   const selected = useMemo(
     () => results.find((r) => r.creature.id === selectedId) ?? results[0],
@@ -177,10 +192,11 @@ export function BestiaryPanel() {
 
   useEffect(() => {
     autoSyncRef.current = false;
-  }, [campaign?.id, campaign?.system]);
+  }, [campaignId, system]);
 
   const runSync = async () => {
     if (!adapter?.bestiary.syncEnabled || !adapter.bestiary.sync) return;
+    const syncedSystem = system;
     setBusy(true);
     setSyncMsg('Fetching catalog…');
     try {
@@ -191,6 +207,9 @@ export function BestiaryPanel() {
         `Bestiary synced: ${result.count} creatures (${result.retired} retired)`,
         'system',
       );
+      // The DM may have switched to a campaign in another system meanwhile;
+      // its panel must not be handed this system's stats and results.
+      if (systemRef.current !== syncedSystem) return;
       await refreshStats();
       await refreshSearch();
     } catch (err) {
@@ -204,11 +223,15 @@ export function BestiaryPanel() {
     }
   };
 
+  // The auto-sync effect calls the latest runSync without re-running on it.
+  const runSyncRef = useRef(runSync);
+  runSyncRef.current = runSync;
+
   useEffect(() => {
     if (!bestiaryReady || !adapter?.bestiary.syncEnabled) return;
     if (stats?.lastSyncedAt || autoSyncRef.current) return;
     autoSyncRef.current = true;
-    void runSync();
+    void runSyncRef.current();
   }, [bestiaryReady, adapter, stats?.lastSyncedAt]);
 
   if (!campaign || !adapter) {

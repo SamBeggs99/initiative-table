@@ -153,3 +153,31 @@ describe('entry continuation lines (regressions)', () => {
     expect(statBlock.actions[0]!.damage).toEqual({ expr: '1d6+2', type: 'slashing' });
   });
 });
+
+describe('parseStatBlockText — layouts seen in the wild', () => {
+  const WEREWOLF_2014 = `
+Werewolf
+Medium humanoid (human, shapechanger), chaotic evil
+Armor Class 11 in humanoid form, 12 (natural armor) in wolf or hybrid form
+Hit Points 58 (9d8 + 18)
+Speed 30 ft. (40 ft. in wolf form)
+STR DEX CON INT WIS CHA
+15 (+2) 13 (+1) 14 (+2) 10 (+0) 11 (+0) 10 (+0)
+Senses passive Perception 14
+Languages Common
+Challenge 3 (700 XP)
+Proficiency Bonus +2
+Keen Hearing and Smell. The werewolf has advantage on Wisdom (Perception) checks that rely on hearing or smell.
+`.trim();
+
+  it('keeps a comma inside the type parentheses out of the alignment', () => {
+    const { statBlock } = parseStatBlockText(WEREWOLF_2014);
+    expect(statBlock.type).toBe('humanoid (human, shapechanger)');
+    expect(statBlock.alignment).toBe('chaotic evil');
+  });
+
+  it('does not glue the Proficiency Bonus line onto the first trait', () => {
+    const { statBlock } = parseStatBlockText(WEREWOLF_2014);
+    expect(statBlock.traits[0]?.name).toBe('Keen Hearing and Smell');
+  });
+});

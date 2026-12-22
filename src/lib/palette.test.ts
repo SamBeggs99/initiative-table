@@ -95,6 +95,14 @@ describe('parsePaletteInput', () => {
       segments: 6,
       runnable: true,
     });
+
+    // Trackers only draw 4, 6 or 8 segments; anything else is refused, not created.
+    for (const odd of ['clock ritual 0', 'clock ritual 500']) {
+      expect(parsePaletteInput(odd, emptyCtx())).toMatchObject({
+        type: 'unknown',
+        runnable: false,
+      });
+    }
   });
 
   it('parses spell lookup', () => {

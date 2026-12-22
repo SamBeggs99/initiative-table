@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { crToXp, encounterDifficulty, xpThresholdsForLevel } from './encounter';
+import {
+  crToXp,
+  encounterDifficulty,
+  monsterCountMultiplier,
+  xpThresholdsForLevel,
+} from './encounter';
 
 describe('crToXp', () => {
   it('covers fractions and high CRs', () => {
@@ -47,5 +52,30 @@ describe('encounterDifficulty', () => {
     const result = encounterDifficulty([{ cr: '5' }], [{ level: 5 }, { level: 5 }, { level: 5 }, { level: 5 }]);
     expect(result.rawXp).toBe(1800);
     expect(result.adjustedXp).toBe(1800);
+  });
+});
+
+describe('party size and bad input', () => {
+  it('shifts the multiplier for small and large parties (DMG)', () => {
+    expect(monsterCountMultiplier(3)).toBe(2);
+    expect(monsterCountMultiplier(3, 2)).toBe(2.5);
+    expect(monsterCountMultiplier(1, 2)).toBe(1.5);
+    expect(monsterCountMultiplier(1, 6)).toBe(0.5);
+    expect(monsterCountMultiplier(20, 1)).toBe(5);
+  });
+
+  it('three CR 1/4 monsters against two heroes use the x2.5 step', () => {
+    const result = encounterDifficulty(
+      [{ cr: '1/4' }, { cr: '1/4' }, { cr: '1/4' }],
+      [{ level: 1 }, { level: 1 }],
+    );
+    expect(result.adjustedXp).toBe(375);
+  });
+
+  it('does not throw on a blank CR or an unreadable level', () => {
+    expect(() =>
+      encounterDifficulty([{ cr: '' }, { cr: '1' }], [{ level: Number.NaN }]),
+    ).not.toThrow();
+    expect(xpThresholdsForLevel(Number.NaN)).toEqual(xpThresholdsForLevel(1));
   });
 });

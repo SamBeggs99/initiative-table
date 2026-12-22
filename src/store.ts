@@ -12,6 +12,7 @@ import {
   fillMissingInitiatives,
   foldLegendaryResistance,
   resistanceTier,
+  flatTraitAmount,
   resolveDeathSave,
   rollAbilitySave,
   abilityModFromCombatant,
@@ -146,6 +147,20 @@ const defaultSettings: Settings = {
   onboardingComplete: false,
 };
 
+/** What Ctrl+Z needs to put a combatant back the way it was before an HP change. */
+function undoSnapshotOf(target: Combatant, kind: UndoSnapshot['kind']): UndoSnapshot {
+  return {
+    combatantId: target.id,
+    name: target.name,
+    hp: target.hp,
+    tempHp: target.tempHp,
+    deathSaves: { ...target.deathSaves },
+    unconscious: target.unconscious,
+    concentrating: target.concentrating,
+    kind,
+  };
+}
+
 function pushUndo(stack: UndoSnapshot[], snap: UndoSnapshot): UndoSnapshot[] {
   return [...stack, snap].slice(-UNDO_STACK_LIMIT);
 }
@@ -265,7 +280,7 @@ function stripSystemSpecificCampaign(campaign: Campaign, nextSystem: System): Ca
         adapter.resources.kind === 'slots-legendary'
           ? p.spellSlots
           : Object.fromEntries(
-              Object.entries(p.spellSlots).map(([lvl]) => [lvl, { max: 0, used: 0 }]),
+              Object.entries(p.spellSlots ?? {}).map(([lvl]) => [lvl, { max: 0, used: 0 }]),
             ),
     })),
   };
@@ -1138,6 +1153,12 @@ export const useStore = create<AppState>()(
           };
         }
 
+        // The creature reads above are async. If the DM switched campaigns
+        // meanwhile, everything below would land in the wrong campaign's fight.
+        if (get().activeCampaignId !== activeCampaignId) {
+          return { ok: false, error: 'Campaign changed while the encounter was loading' };
+        }
+
         // Replace current fight — no silent write-back
         get().clearEncounter({ silent: true });
 
@@ -1360,24 +1381,19 @@ export const useStore = create<AppState>()(
         const system = getActiveCampaign()?.system;
         const usesDeathSaves =
           system != null && getSystemAdapter(system).downedModel === 'death-saves';
+        // PF2e resistance and weakness are flat numbers ("fire 5"), not halve / double.
+        const usesFlatTraits = system === 'pf2e';
 
         const resolved = parts.map((part) => {
           const type = part.type?.trim();
           const tier = type ? resistanceTier(target, type) : 'normal';
+          const flat = type && usesFlatTraits ? flatTraitAmount(target, type, tier) : null;
           const incoming = Math.max(0, Math.floor(part.amount));
-          return { type, tier, incoming, dealt: applyResistance(incoming, tier) };
+          return { type, tier, incoming, dealt: applyResistance(incoming, tier, flat) };
         });
         const dealt = resolved.reduce((sum, r) => sum + r.dealt, 0);
 
-        const snapshot: UndoSnapshot = {
-          combatantId: id,
-          name: target.name,
-          hp: target.hp,
-          tempHp: target.tempHp,
-          deathSaves: { ...target.deathSaves },
-          unconscious: target.unconscious,
-          kind: 'damage',
-        };
+        const snapshot = undoSnapshotOf(target, 'damage');
         const next: Partial<Combatant> = applyDamagePure(target, dealt, {
           nonLethal: opts?.nonLethal,
           deathSaves: usesDeathSaves,
@@ -1479,15 +1495,7 @@ export const useStore = create<AppState>()(
         const target = getActiveCombat().combatants.find((c) => c.id === id);
         if (!target) return;
 
-        const snapshot: UndoSnapshot = {
-          combatantId: id,
-          name: target.name,
-          hp: target.hp,
-          tempHp: target.tempHp,
-          deathSaves: { ...target.deathSaves },
-          unconscious: target.unconscious,
-          kind: 'heal',
-        };
+        const snapshot = undoSnapshotOf(target, 'heal');
         const next = applyHealingPure(target, amount);
 
         set((s) => ({
@@ -1509,15 +1517,7 @@ export const useStore = create<AppState>()(
         const target = getActiveCombat().combatants.find((c) => c.id === id);
         if (!target) return;
 
-        const snapshot: UndoSnapshot = {
-          combatantId: id,
-          name: target.name,
-          hp: target.hp,
-          tempHp: target.tempHp,
-          deathSaves: { ...target.deathSaves },
-          unconscious: target.unconscious,
-          kind: 'temp',
-        };
+        const snapshot = undoSnapshotOf(target, 'temp');
         const tempHp = setTempHpPure(amount);
 
         set((s) => ({
@@ -1531,10 +1531,17 @@ export const useStore = create<AppState>()(
       },
 
       rollDeathSave: (id) => {
-        const { activeCampaignId, getActiveCombat } = get();
+        const { activeCampaignId, getActiveCombat, getActiveCampaign } = get();
         if (!activeCampaignId) return;
         const target = getActiveCombat().combatants.find((c) => c.id === id);
         if (!target || target.kind !== 'pc' || target.hp > 0) return;
+        // Death saves are 5e's. PF2e tracks Dying and Wounded instead, and a
+        // shortcut or the palette must not roll a 5e save at a PF2e table.
+        const system = getActiveCampaign()?.system;
+        if (system && getSystemAdapter(system).downedModel !== 'death-saves') {
+          get().pushToast(`${target.name} is dying: track Dying and Wounded as conditions`);
+          return;
+        }
         // Three failures is dead and three successes is stable: neither rolls.
         if (target.deathSaves.failures >= 3 || target.deathSaves.successes >= 3) return;
         // Knocked out is stable: nothing to roll, however the save is reached
@@ -2062,6 +2069,8 @@ export const useStore = create<AppState>()(
                     tempHp: snapshot.tempHp,
                     deathSaves: snapshot.deathSaves,
                     unconscious: snapshot.unconscious,
+                    // A lethal hit drops concentration; undoing the hit restores it.
+                    concentrating: snapshot.concentrating ?? x.concentrating,
                   }
                 : x,
             ),
@@ -2673,6 +2682,20 @@ useStore.subscribe((state, prev) => {
 });
 
 /**
+ * Settings that describe this screen, not the campaign. The tablet facing the
+ * players runs `sharedScreen`; the DM's laptop does not. A pull from another
+ * device must not flip the player-facing tablet into the DM view.
+ */
+export function keepDeviceSettings(incoming: Settings, local: Settings): Settings {
+  return {
+    ...incoming,
+    sharedScreen: local.sharedScreen,
+    theme: local.theme,
+    density: local.density,
+  };
+}
+
+/**
  * Replace local state with a slice pulled from the cloud. `remoteUpdatedAt`
  * becomes the new sync baseline, so the very next mutation is what marks this
  * device dirty again — not the act of hydrating.
@@ -2681,7 +2704,8 @@ export function applyPersistSlice(
   slice: PersistSlice,
   remoteUpdatedAt: string | null = null,
 ): void {
-  const merged = mergePersistedState(slice, useStore.getState());
+  const local = useStore.getState();
+  const merged = mergePersistedState(slice, local);
   suppressDirtyMark = true;
   try {
     useStore.setState({
@@ -2689,7 +2713,7 @@ export function applyPersistSlice(
       activeCampaignId: merged.activeCampaignId,
       encounters: merged.encounters,
       combatByCampaign: merged.combatByCampaign,
-      settings: merged.settings,
+      settings: keepDeviceSettings(merged.settings, local.settings),
       undoStack: [],
       log: [],
       toasts: [],

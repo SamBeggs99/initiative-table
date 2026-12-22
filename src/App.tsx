@@ -113,14 +113,6 @@ function CampaignStrip({
   const listed = campaigns.filter((c) => !c.archived || c.id === activeCampaignId);
   const archivedCount = campaigns.filter((c) => c.archived).length;
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSettingsOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
   return (
     <>
       <header className="rail header-vine flex min-h-12 shrink-0 items-center gap-2 border-b border-border px-3 py-1.5 sm:px-4">

@@ -529,6 +529,8 @@ export interface UndoSnapshot {
   deathSaves: { successes: number; failures: number };
   /** Restored with the HP, so undoing a knockout un-knocks them out. */
   unconscious?: boolean;
+  /** Restored too: a lethal hit drops concentration, and undo should bring it back. */
+  concentrating?: boolean;
   kind: 'damage' | 'heal' | 'temp';
 }
 

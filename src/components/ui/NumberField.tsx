@@ -1,4 +1,11 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
+import {
+  PARTIAL_NUMBER,
+  clampTo,
+  clampWhileTyping,
+  parseNumeric,
+  stripLeadingZeros,
+} from '../../lib/number-field';
 
 /**
  * Numeric inputs that show what the number actually is.
@@ -27,72 +34,33 @@ import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
  *   into `0` and re-rendered over the `-` you had just typed.
  */
 
-/** Digits, at most one leading sign, at most one decimal point. */
-const PARTIAL = /^[+-]?\d*\.?\d*$/;
-
-/**
- * Drop a leading zero the moment a real digit lands behind it.
- *
- * These fields default to 0, so the overwhelmingly common action is 'replace
- * the 0 with a real number' — and waiting until blur to tidy it up is what the
- * original bug looked like from the user's side. '0' on its own and '0.5' are
- * left alone; there is no integer stat where a leading zero means anything.
- */
-export function stripLeadingZeros(raw: string): string {
-  return raw.replace(/^([+-]?)0+(?=\d)/, '$1');
-}
-
-/** '' and a lone sign are legal *while typing*. */
-function parseNumeric(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (trimmed === '' || trimmed === '-' || trimmed === '+') return null;
-  const n = Number(trimmed);
-  return Number.isFinite(n) ? n : null;
-}
-
-interface CoreOptions {
-  text: string;
-  setText: (s: string) => void;
-  focused: React.MutableRefObject<boolean>;
-  min?: number;
-  max?: number;
-}
-
-function clampTo(n: number, min?: number, max?: number): number {
-  let out = n;
-  if (min != null) out = Math.max(min, out);
-  if (max != null) out = Math.min(max, out);
-  return out;
-}
-
-/**
- * Mid-typing clamp: ceiling only.
- *
- * Applying `min` on every keystroke fights the user building a number up. With
- * `min={1}`, typing the 0 of "10" snapped straight to 1 and the next keystroke
- * landed on the wrong value — the same class of bug this component exists to
- * kill. The floor is applied when the value settles instead. The ceiling is
- * safe to apply live, because digits are typed left to right and a number only
- * grows.
- */
-function clampWhileTyping(n: number, max?: number): number {
-  return max != null ? Math.min(max, n) : n;
-}
-
 type PassThrough = Omit<
   InputHTMLAttributes<HTMLInputElement>,
   'value' | 'onChange' | 'min' | 'max' | 'type'
 >;
 
-function useNumericText(display: string): CoreOptions {
+interface NumericText {
+  text: string;
+  setText: (s: string) => void;
+  /** True while the user is the one driving the box. */
+  focused: React.MutableRefObject<boolean>;
+  /**
+   * True once the current text has been committed. Enter commits, and the blur
+   * that follows must not commit the same value a second time.
+   */
+  settled: React.MutableRefObject<boolean>;
+}
+
+function useNumericText(display: string): NumericText {
   const [text, setText] = useState(display);
   const focused = useRef(false);
+  const settled = useRef(true);
   useEffect(() => {
     // Follow the prop when the user is not the one driving it — an undo, a
     // rest, a sheet reload. Never while focused, or it fights their typing.
     if (!focused.current) setText(display);
   }, [display]);
-  return { text, setText, focused };
+  return { text, setText, focused, settled };
 }
 
 /**
@@ -117,10 +85,13 @@ export function NumberField({
   allowEmpty?: boolean;
 } & PassThrough) {
   const display = allowEmpty && value === 0 ? '' : String(value);
-  const { text, setText, focused } = useNumericText(display);
+  const { text, setText, focused, settled } = useNumericText(display);
 
-  const settle = () => {
-    focused.current = false;
+  /** Commit the typed text. `leaving` is a blur: Enter keeps the box focused. */
+  const settle = (leaving: boolean) => {
+    if (leaving) focused.current = false;
+    if (settled.current) return;
+    settled.current = true;
     const parsed = parseNumeric(text);
     const next = clampTo(parsed ?? 0, min, max);
     setText(allowEmpty && next === 0 ? '' : String(next));
@@ -139,22 +110,24 @@ export function NumberField({
       value={text}
       onFocus={(e) => {
         focused.current = true;
+        settled.current = false;
         rest.onFocus?.(e);
       }}
       onChange={(e) => {
         const raw = e.target.value;
         // Reject the keystroke rather than mangling it, so the caret stays put.
-        if (!PARTIAL.test(raw)) return;
+        if (!PARTIAL_NUMBER.test(raw)) return;
         const tidy = stripLeadingZeros(raw);
+        settled.current = false;
         setText(tidy);
         onChange(clampWhileTyping(parseNumeric(tidy) ?? 0, max));
       }}
       onBlur={(e) => {
-        settle();
+        settle(true);
         rest.onBlur?.(e);
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') settle();
+        if (e.key === 'Enter') settle(false);
         rest.onKeyDown?.(e);
       }}
     />
@@ -181,10 +154,13 @@ export function NullableNumberField({
   max?: number;
 } & PassThrough) {
   const display = value == null ? '' : String(value);
-  const { text, setText, focused } = useNumericText(display);
+  const { text, setText, focused, settled } = useNumericText(display);
 
-  const settle = () => {
-    focused.current = false;
+  /** Commit the typed text. `leaving` is a blur: Enter keeps the box focused. */
+  const settle = (leaving: boolean) => {
+    if (leaving) focused.current = false;
+    if (settled.current) return;
+    settled.current = true;
     const parsed = parseNumeric(text);
     const next = parsed == null ? null : clampTo(parsed, min, max);
     setText(next == null ? '' : String(next));
@@ -200,22 +176,24 @@ export function NullableNumberField({
       value={text}
       onFocus={(e) => {
         focused.current = true;
+        settled.current = false;
         rest.onFocus?.(e);
       }}
       onChange={(e) => {
         const raw = e.target.value;
-        if (!PARTIAL.test(raw)) return;
+        if (!PARTIAL_NUMBER.test(raw)) return;
         const tidy = stripLeadingZeros(raw);
+        settled.current = false;
         setText(tidy);
         const parsed = parseNumeric(tidy);
         onChange(parsed == null ? null : clampWhileTyping(parsed, max));
       }}
       onBlur={(e) => {
-        settle();
+        settle(true);
         rest.onBlur?.(e);
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') settle();
+        if (e.key === 'Enter') settle(false);
         rest.onKeyDown?.(e);
       }}
     />

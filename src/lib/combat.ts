@@ -332,6 +332,16 @@ export function expireConditionsForRound(
 
 export type ResistanceTier = 'normal' | 'resistant' | 'immune' | 'vulnerable';
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Whole-word match, so "fire" does not hit "spitfire". */
+function listsDamageType(list: string | undefined, type: string): boolean {
+  if (!list) return false;
+  return new RegExp(`\\b${escapeRegExp(type)}\\b`, 'i').test(list);
+}
+
 export function resistanceTier(
   combatant: Combatant,
   damageType: string,
@@ -340,19 +350,48 @@ export function resistanceTier(
   if (!type) return 'normal';
   const block = combatant.statBlock;
   if (!block) return 'normal';
-  if (block.immunities?.toLowerCase().includes(type)) return 'immune';
-  if (block.resistances?.toLowerCase().includes(type)) return 'resistant';
-  if (block.vulnerabilities?.toLowerCase().includes(type)) return 'vulnerable';
+  if (listsDamageType(block.immunities, type)) return 'immune';
+  if (listsDamageType(block.resistances, type)) return 'resistant';
+  if (listsDamageType(block.vulnerabilities, type)) return 'vulnerable';
   return 'normal';
 }
 
-/** Halve / double / zero a hit after looking up the target's damage traits. */
-export function applyResistance(base: number, tier: ResistanceTier): number {
+/**
+ * Pathfinder writes resistance and weakness as "fire 5": a flat amount taken
+ * off or added, not 5e's halve / double. Returns that number for the tier the
+ * target has, or null when the entry carries none (5e's rule then applies).
+ */
+export function flatTraitAmount(
+  combatant: Combatant,
+  damageType: string,
+  tier: ResistanceTier,
+): number | null {
+  const type = damageType.toLowerCase().trim();
+  const block = combatant.statBlock;
+  if (!type || !block) return null;
+  const list =
+    tier === 'resistant'
+      ? block.resistances
+      : tier === 'vulnerable'
+        ? block.vulnerabilities
+        : undefined;
+  if (!list) return null;
+  const match = new RegExp(`\\b${escapeRegExp(type)}\\s+(\\d+)`, 'i').exec(list);
+  return match ? Number(match[1]) : null;
+}
+
+/** Halve / double / zero a hit, or with a flat amount (PF2e) subtract / add it. */
+export function applyResistance(
+  base: number,
+  tier: ResistanceTier,
+  flatAmount: number | null = null,
+): number {
   return damageAfterSave({
     baseDamage: base,
     saved: false,
     halfOnSuccess: false,
     tier,
+    flatAmount,
   });
 }
 
@@ -362,13 +401,18 @@ export function damageAfterSave(opts: {
   saved: boolean;
   halfOnSuccess: boolean;
   tier: ResistanceTier;
+  /** PF2e: the "5" in "fire 5". Null keeps 5e's halve / double. */
+  flatAmount?: number | null;
 }): number {
+  const flat = opts.flatAmount ?? null;
   let dmg = opts.baseDamage;
   if (opts.saved && opts.halfOnSuccess) dmg = Math.floor(dmg / 2);
   if (opts.saved && !opts.halfOnSuccess) dmg = 0;
   if (opts.tier === 'immune') return 0;
-  if (opts.tier === 'resistant') dmg = Math.floor(dmg / 2);
-  if (opts.tier === 'vulnerable') dmg = dmg * 2;
+  // Weakness adds to damage actually taken; a hit fully saved stays at zero.
+  if (dmg === 0) return 0;
+  if (opts.tier === 'resistant') dmg = flat != null ? dmg - flat : Math.floor(dmg / 2);
+  if (opts.tier === 'vulnerable') dmg = flat != null ? dmg + flat : dmg * 2;
   return Math.max(0, dmg);
 }
 

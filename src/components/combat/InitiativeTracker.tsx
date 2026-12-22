@@ -587,6 +587,7 @@ export function InitiativeTracker({
     lootExit,
     libraryOpen,
     bulkOpen,
+    modalOpen,
   ]);
 
   const promptCondition = (id: string) => {

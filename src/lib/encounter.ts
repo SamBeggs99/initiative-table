@@ -87,19 +87,37 @@ export function crToXp(cr: string): number {
 }
 
 export function xpThresholdsForLevel(level: number): DifficultyThresholds {
-  const clamped = Math.min(20, Math.max(1, Math.floor(level)));
+  // An unreadable level (a blank sheet field) counts as 1 rather than crashing the table.
+  const whole = Number.isFinite(level) ? Math.floor(level) : 1;
+  const clamped = Math.min(20, Math.max(1, whole));
   const row = LEVEL_THRESHOLDS[clamped]!;
   return { easy: row[0], medium: row[1], hard: row[2], deadly: row[3] };
 }
 
-export function monsterCountMultiplier(count: number): number {
+/** The DMG's encounter multipliers, smallest to largest. */
+const MULTIPLIER_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5] as const;
+
+/** Index into MULTIPLIER_STEPS for a group of this many monsters (party of 3-5). */
+function multiplierStepFor(count: number): number {
+  if (count <= 1) return 1;
+  if (count === 2) return 2;
+  if (count <= 6) return 3;
+  if (count <= 10) return 4;
+  if (count <= 14) return 5;
+  return 6;
+}
+
+/**
+ * The DMG multiplier for a group of monsters. A small party (under 3) feels
+ * every extra monster more, so it moves one step up; a large one (6+) one down.
+ */
+export function monsterCountMultiplier(count: number, partySize = 4): number {
   if (count <= 0) return 1;
-  if (count === 1) return 1;
-  if (count === 2) return 1.5;
-  if (count <= 6) return 2;
-  if (count <= 10) return 2.5;
-  if (count <= 14) return 3;
-  return 4;
+  let step = multiplierStepFor(count);
+  if (partySize > 0 && partySize < 3) step += 1;
+  else if (partySize >= 6) step -= 1;
+  const clamped = Math.min(MULTIPLIER_STEPS.length - 1, Math.max(0, step));
+  return MULTIPLIER_STEPS[clamped]!;
 }
 
 function tierFor(adjustedXp: number, t: DifficultyThresholds): DifficultyTier {
@@ -114,8 +132,12 @@ export function encounterDifficulty(
   monsters: { cr: string }[],
   party: { level: number }[],
 ): EncounterDifficulty {
-  const rawXp = monsters.reduce((sum, m) => sum + crToXp(m.cr), 0);
-  const adjustedXp = Math.floor(rawXp * monsterCountMultiplier(monsters.length));
+  // An unknown or blank CR (an unfinished homebrew) adds nothing rather than
+  // throwing and taking the library preview down with it.
+  const rawXp = monsters.reduce((sum, m) => sum + (CR_XP[m.cr.trim()] ?? 0), 0);
+  const adjustedXp = Math.floor(
+    rawXp * monsterCountMultiplier(monsters.length, party.length),
+  );
 
   const thresholds = party.reduce<DifficultyThresholds>(
     (acc, p) => {

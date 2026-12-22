@@ -3,6 +3,7 @@ import {
   combatantRole,
   applyResistance,
   damageAfterSave,
+  flatTraitAmount,
   fillMissingInitiatives,
   foldLegendaryResistance,
   hpBarTone,
@@ -237,6 +238,33 @@ describe('damageAfterSave + resistances', () => {
     expect(applyResistance(21, 'vulnerable')).toBe(42);
     expect(applyResistance(21, 'immune')).toBe(0);
     expect(applyResistance(21, 'normal')).toBe(21);
+  });
+
+  it('PF2e resistance and weakness are flat amounts, not halve / double', () => {
+    expect(applyResistance(20, 'resistant', 5)).toBe(15);
+    expect(applyResistance(20, 'vulnerable', 5)).toBe(25);
+    expect(applyResistance(3, 'resistant', 5)).toBe(0);
+    // A saved-to-zero hit takes no weakness bonus.
+    expect(
+      damageAfterSave({ baseDamage: 10, saved: true, halfOnSuccess: false, tier: 'vulnerable', flatAmount: 5 }),
+    ).toBe(0);
+  });
+});
+
+describe('damage traits read off a stat block', () => {
+  const withTraits = (traits: Partial<StatBlock>) =>
+    createCombatant({ name: 'Target', kind: 'npc', statBlock: { ...monster(), ...traits } });
+
+  it('reads the number after the type for PF2e entries', () => {
+    const c = withTraits({ resistances: 'fire 5, physical 10', vulnerabilities: 'cold iron 3, cold 4' });
+    expect(resistanceTier(c, 'fire')).toBe('resistant');
+    expect(flatTraitAmount(c, 'fire', 'resistant')).toBe(5);
+    expect(flatTraitAmount(c, 'cold', 'vulnerable')).toBe(4);
+  });
+
+  it('matches whole words only', () => {
+    const c = withTraits({ resistances: 'spitfire' });
+    expect(resistanceTier(c, 'fire')).toBe('normal');
   });
 });
 

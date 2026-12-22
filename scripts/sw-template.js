@@ -105,8 +105,15 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         try {
           const fresh = await fetch(request);
-          const cache = await caches.open(SHELL_CACHE);
-          cache.put('/index.html', fresh.clone());
+          // Only a good page becomes the offline shell. A 404 or 502 from the
+          // host used to replace it, and the next offline reload showed that.
+          if (fresh.ok) {
+            const copy = fresh.clone();
+            // waitUntil keeps the worker alive until the copy is written.
+            event.waitUntil(
+              caches.open(SHELL_CACHE).then((cache) => cache.put('/index.html', copy)),
+            );
+          }
           return fresh;
         } catch {
           const cached =
@@ -135,8 +142,10 @@ self.addEventListener('fetch', (event) => {
         if (cached && !isHtml(cached)) return cached;
         const fresh = await fetch(request);
         if (fresh.ok && !isHtml(fresh)) {
-          const cache = await caches.open(RUNTIME_CACHE);
-          cache.put(request, fresh.clone());
+          const copy = fresh.clone();
+          event.waitUntil(
+            caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy)),
+          );
         }
         return fresh;
       })(),
@@ -152,11 +161,13 @@ self.addEventListener('fetch', (event) => {
         .then(async (res) => {
           if (res.ok) {
             const cache = await caches.open(RUNTIME_CACHE);
-            cache.put(request, res.clone());
+            await cache.put(request, res.clone());
           }
           return res;
         })
         .catch(() => undefined);
+      // The refresh runs on after a cached answer; keep the worker alive for it.
+      event.waitUntil(network);
       return cached ?? (await network) ?? Response.error();
     })(),
   );

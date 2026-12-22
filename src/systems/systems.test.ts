@@ -121,6 +121,10 @@ describe('pf2e adapter', () => {
 
     expect(creatureXpForLevelDiff(5, 5)).toBe(40);
     expect(creatureXpForLevelDiff(7, 5)).toBe(80);
+    // A mixed party (levels 3 and 4, mean 3.5) facing a level 3 creature.
+    expect(creatureXpForLevelDiff(3, 3.5)).not.toBe(160);
+    expect(creatureXpForLevelDiff(20, 1)).toBe(160);
+    expect(creatureXpForLevelDiff(-1, 10)).toBe(10);
 
     const result = adapter.encounterBudget(
       [{ level: 5 }, { level: 5 }],

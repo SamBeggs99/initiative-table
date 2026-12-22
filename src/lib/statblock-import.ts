@@ -45,8 +45,10 @@ function parseSizeTypeAlignment(line: string): {
   alignment: string;
   confidence: FieldConfidence;
 } {
+  // The type may carry a parenthesised list ("humanoid (human, shapechanger)"),
+  // so split at the first comma that is not inside parentheses.
   const m = line.match(
-    /^(Tiny|Small|Medium|Large|Huge|Gargantuan)\s+(.+?),\s*(.+)$/i,
+    /^(Tiny|Small|Medium|Large|Huge|Gargantuan)\s+((?:[^,(]|\([^)]*\))+?),\s*(.+)$/i,
   );
   if (!m) {
     return { size: '', type: '', alignment: '', confidence: 'missing' };
@@ -207,7 +209,10 @@ function parseCr(line: string): { cr: string; confidence: FieldConfidence } | nu
 }
 
 /** Clause labels that continue the entry above rather than starting one. */
-const CONTINUATION_LINE_RE = /^(?:Hit|Miss|Failure|Success|Trigger|Response)\s*:/;
+/** "Proficiency Bonus +2", printed under Challenge in 2014-era stat blocks. */
+const PROFICIENCY_BONUS_LINE_RE = /^Proficiency Bonus\s+[+-]?\d+\s*$/i;
+
+const CONTINUATION_LINE_RE =/^(?:Hit|Miss|Failure|Success|Trigger|Response)\s*:/;
 
 /**
  * Re-join lines that continue the previous entry: a clause label like "Hit:",
@@ -425,6 +430,9 @@ export function parseStatBlockText(raw: string): ParseStatBlockResult {
       confidence.cr = crParsed.confidence;
       continue;
     }
+    // Derived from CR, so there is nothing to keep; left in, it fused with the
+    // first trait because it does not end in a full stop.
+    if (PROFICIENCY_BONUS_LINE_RE.test(line)) continue;
 
     // Unlabelled trait paragraphs after CR
     traitLines.push(line);

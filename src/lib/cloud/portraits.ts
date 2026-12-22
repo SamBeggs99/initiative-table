@@ -93,8 +93,19 @@ async function collectPortraitIds(
   return ids;
 }
 
+/**
+ * How many referenced portraits the last payload had to leave out for size.
+ * Sign-out reads it: a portrait that never reached the account is the only copy.
+ */
+let portraitsLeftOut = 0;
+
+export function portraitsLeftOutOfLastPayload(): number {
+  return portraitsLeftOut;
+}
+
 export async function buildPortraitPayload(): Promise<CloudPortrait[]> {
   const wanted = await accountPortraitIds();
+  portraitsLeftOut = 0;
   if (wanted.size === 0) return [];
 
   const rows = await bestiaryDb.portraits.bulkGet([...wanted]);
@@ -102,13 +113,10 @@ export async function buildPortraitPayload(): Promise<CloudPortrait[]> {
   let total = 0;
   for (const row of rows) {
     if (!row) continue;
+    // Skip what does not fit, but keep going: a later, smaller portrait may.
     if (total + row.bytes > PORTRAIT_SYNC_BUDGET_BYTES) {
-      console.warn(
-        `Portrait sync budget reached; ${
-          wanted.size - out.length
-        } portrait(s) stay on this device only`,
-      );
-      break;
+      portraitsLeftOut += 1;
+      continue;
     }
     total += row.bytes;
     const buf = new Uint8Array(await row.blob.arrayBuffer());
@@ -117,6 +125,11 @@ export async function buildPortraitPayload(): Promise<CloudPortrait[]> {
       b64: bytesToBase64(buf),
       type: row.blob.type || 'image/jpeg',
     });
+  }
+  if (portraitsLeftOut > 0) {
+    console.warn(
+      `Portrait sync budget reached; ${portraitsLeftOut} portrait(s) stay on this device only`,
+    );
   }
   return out;
 }

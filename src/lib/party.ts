@@ -272,10 +272,13 @@ export function applySheetPatch(member: PartyMember, patch: PartySheetPatch): Pa
 /** Apply live edits only — never touches ac, maxHp, level, slot maxima, etc. */
 export function applyLivePatch(member: PartyMember, patch: PartyLivePatch): PartyMember {
   const next: PartyMember = { ...member };
-  if (patch.currentHp !== undefined) {
+  // A non-number (a cleared field mid-edit) is ignored, never stored as NaN.
+  if (patch.currentHp !== undefined && Number.isFinite(patch.currentHp)) {
     next.currentHp = Math.max(0, Math.min(member.maxHp, patch.currentHp));
   }
-  if (patch.tempHp !== undefined) next.tempHp = Math.max(0, patch.tempHp);
+  if (patch.tempHp !== undefined && Number.isFinite(patch.tempHp)) {
+    next.tempHp = Math.max(0, patch.tempHp);
+  }
   if (patch.spellSlotsUsed) {
     const slots = { ...member.spellSlots };
     for (let lvl = 1; lvl <= 9; lvl++) {

@@ -99,12 +99,17 @@ export function duplicateEncounter(source: SavedEncounter): SavedEncounter {
   };
 }
 
+/** The smallest scale-down: a quarter of the original count. */
+const MIN_SCALE_FACTOR = 0.25;
+
 /** Scale all entry quantities by factor (min 1 each after scale). */
 export function scaleEncounter(
   source: SavedEncounter,
   factor: number,
 ): SavedEncounter {
-  const f = Math.max(0.25, factor);
+  // A NaN factor would flow through every Math call below and blank the quantities.
+  if (!Number.isFinite(factor)) return source;
+  const f = Math.max(MIN_SCALE_FACTOR, factor);
   return {
     ...source,
     entries: source.entries.map((e) => ({
